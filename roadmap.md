@@ -15,3 +15,23 @@
 - [x] Live-Ergebnisse von aggregierten Gesamtwerten trennen; Abschlussanalyse unverändert lassen
 - [x] Edge-/Frontend-Regressionstests, Typecheck und Build ausführen
 - [x] Geprüfte Edge Functions deployen, ohne das Frontend zu veröffentlichen
+
+# Mehrkamera-/Halbzeit-Integrationsfix
+
+- [x] Beide globalen Writer speichern sortierte cams deckungsgleich mit Frames und Zeitstempeln
+- [x] Reale Storage-Ladefunktion, Legacy, Retry und kameratreues Subsampling testen
+- [x] H1-Phase und h1_intermediate schließen simulierte H2 aus
+- [x] 19 Deno- und 17 Frontend-Tests sowie vollständige Deno-Typechecks bestehen
+- [x] Automatische Buildprüfung grün; camera-ops und analyze-match deployed und Validierungsantworten live geprüft
+- [ ] Separater Produktionsbuild: manuelles Starten ist in dieser Umgebung untersagt; automatische Prüfung meldet nur „build OK“
+
+Prüfumfang: CameraTrackingPage delegiert den globalen Merge an camera-upload;
+camera-ops delegiert an frame-storage. Beide Writer sowie der reale
+loadFramesFromStorage-Pfad und die Auswahl sind getestet. Burst-Erkennung,
+Provenienz-Stempel und Telemetrie in analyze-match wurden gelesen;
+CameraCoverageMap verwendet camera_index, AdminTrackingQuality liest
+Telemetrie und generate-insights verarbeitet ausschließlich vorhandene
+h2_simulated-Ergebnisse. Keine nachträgliche Änderung abgeschlossener Daten,
+keine Schema-/Rechteänderung, kein Frontend-Publish. Kein realer Zwei-Handy-
+oder vollständiger Live-KI-Test: Storage wird in den Integrationsregressionen
+lokal nachgebildet.

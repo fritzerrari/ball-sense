@@ -234,6 +234,7 @@ export async function mergeAllCameraCanonicals(
   await writeJson(supabaseAdmin, `${matchId}.json`, {
     frames: all.map((entry) => entry.frame),
     timestamps: all.map((entry) => entry.timestamp),
+    cams: all.map((entry) => entry.cameraIndex),
     duration_sec: parallelCameraDuration,
     phase: "full",
     camera_count: cameraCount,

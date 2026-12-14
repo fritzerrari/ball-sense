@@ -255,6 +255,7 @@ export async function uploadDirectCaptureToStorage(
   const globalCapture = {
     frames: merged.map((entry) => entry.frame),
     timestamps: merged.map((entry) => entry.timestamp),
+    cams: merged.map((entry) => entry.cameraIndex),
     duration_sec: totalDurationSec,
     phase: "full",
     camera_count: cameraCount,

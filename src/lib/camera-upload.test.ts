@@ -169,6 +169,23 @@ const input = {
 };
 
 describe("uploadDirectCaptureToStorage", () => {
+  it("schreibt zwei zeitgleiche Kameras mit deckungsgleichen cams und bleibt beim Retry stabil", async () => {
+    const bucket = new FakeBucket();
+    await uploadDirectCaptureToStorage(bucket, "match", {
+      frames: ["cam1-b", "cam1-a"], timestamps: [2000, 1000], durationSec: 50, cameraIndex: 1, phase: "full",
+    });
+    const cam0 = { frames: ["cam0-a", "cam0-b"], timestamps: [1000, 2000], durationSec: 50, cameraIndex: 0, phase: "full" };
+    await uploadDirectCaptureToStorage(bucket, "match", cam0);
+    const beforeRetry = JSON.parse(bucket.files.get("match.json")!);
+    await uploadDirectCaptureToStorage(bucket, "match", cam0);
+    const merged = JSON.parse(bucket.files.get("match.json")!);
+    expect(merged).toEqual(beforeRetry);
+    expect(merged.frames).toEqual(["cam0-a", "cam1-a", "cam0-b", "cam1-b"]);
+    expect(merged.timestamps).toEqual([1000, 1000, 2000, 2000]);
+    expect(merged.cams).toEqual([0, 1, 0, 1]);
+    expect(merged.duration_sec).toBe(50);
+  });
+
   it("schreibt bei full keinen Vorab-Snapshot und verdoppelt keine Frames", async () => {
     const bucket = new FakeBucket();
     await uploadDirectCaptureToStorage(bucket, "match", { ...input, phase: "full" });
