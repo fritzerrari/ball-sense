@@ -239,7 +239,8 @@ export async function uploadDirectCaptureToStorage(
       continue;
     }
     cameraCount += 1;
-    totalDurationSec += capture.duration_sec;
+    // Parallel cameras cover the same time period, so the match duration is MAX.
+    totalDurationSec = Math.max(totalDurationSec, capture.duration_sec);
     for (let index = 0; index < capture.frames.length; index += 1) {
       merged.push({
         frame: capture.frames[index],

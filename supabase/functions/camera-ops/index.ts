@@ -1,4 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { durationFromValidTimestamps } from "../_shared/frame-timing.ts";
+import {
+  analysisJobKindForPhase,
+  loadLatestLivePartialPreview,
+  phaseSnapshotPath,
+  updateCanonicalFrameFile,
+} from "./frame-storage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,119 +44,6 @@ async function validateSession(supabaseAdmin: any, sessionToken: string, matchId
     .eq("id", session.id);
 
   return session;
-}
-
-async function updateCanonicalFrameFile(
-  supabaseAdmin: any,
-  matchId: string,
-  newFrames: string[],
-  newTimestamps: number[] | undefined,
-  cameraIndex: number | null,
-) {
-  try {
-    // Write camera-specific canonical file
-    const camIdx = cameraIndex ?? 0;
-    const camPath = `${matchId}_cam${camIdx}.json`;
-
-    const { data: existing } = await supabaseAdmin.storage
-      .from("match-frames")
-      .download(camPath);
-
-    let camFrames: string[] = [];
-    let camTimestamps: number[] = [];
-    let camDuration = 0;
-
-    if (existing) {
-      try {
-        const parsed = JSON.parse(await existing.text());
-        camFrames = parsed.frames ?? [];
-        camTimestamps = parsed.timestamps ?? [];
-        camDuration = parsed.duration_sec ?? 0;
-      } catch { /* start fresh */ }
-    }
-
-    // Synthesize timestamps if uploader didn't send them (legacy clients)
-    const baseTs = camTimestamps.length > 0
-      ? camTimestamps[camTimestamps.length - 1] + 30_000
-      : Date.now() - newFrames.length * 30_000;
-    const tsToAppend = (newTimestamps && newTimestamps.length === newFrames.length)
-      ? newTimestamps
-      : newFrames.map((_, i) => baseTs + i * 30_000);
-
-    camFrames.push(...newFrames);
-    camTimestamps.push(...tsToAppend);
-    camDuration += newFrames.length * 30;
-
-    const camJson = JSON.stringify({
-      frames: camFrames,
-      timestamps: camTimestamps,
-      duration_sec: camDuration,
-      phase: "full",
-      camera_index: camIdx,
-      captured_at: new Date().toISOString(),
-    });
-
-    await supabaseAdmin.storage
-      .from("match-frames")
-      .upload(camPath, new Blob([camJson], { type: "application/json" }), { upsert: true });
-
-    // Now merge all camera canonicals into global {matchId}.json — timestamp-sorted
-    await mergeAllCameraCanonicals(supabaseAdmin, matchId);
-  } catch (err) {
-    console.error("canonical frame file update error:", err);
-  }
-}
-
-async function mergeAllCameraCanonicals(supabaseAdmin: any, matchId: string) {
-  try {
-    type Tagged = { frame: string; ts: number; cam: number };
-    const all: Tagged[] = [];
-    let foundAnyCam = false;
-    let totalDuration = 0;
-
-    for (let cam = 0; cam < 4; cam++) {
-      const { data: camFile } = await supabaseAdmin.storage
-        .from("match-frames")
-        .download(`${matchId}_cam${cam}.json`);
-      if (!camFile) continue;
-      foundAnyCam = true;
-      try {
-        const parsed = JSON.parse(await camFile.text());
-        const frames: string[] = parsed.frames ?? [];
-        const timestamps: number[] = parsed.timestamps ?? [];
-        totalDuration += parsed.duration_sec ?? 0;
-        // Synthesize timestamps if missing so we can still order something stable.
-        const baseTs = timestamps.length === frames.length
-          ? timestamps
-          : frames.map((_, i) => i * 30_000 + cam * 1_000);
-        for (let i = 0; i < frames.length; i++) {
-          all.push({ frame: frames[i], ts: baseTs[i] ?? i * 30_000, cam });
-        }
-      } catch { /* skip corrupt */ }
-    }
-
-    if (!foundAnyCam) return;
-
-    // Time-sorted interleave across all cameras
-    all.sort((a, b) => a.ts - b.ts);
-    const allFrames = all.map((x) => x.frame);
-    const allTimestamps = all.map((x) => x.ts);
-
-    const globalJson = JSON.stringify({
-      frames: allFrames,
-      timestamps: allTimestamps,
-      duration_sec: totalDuration,
-      phase: "full",
-      camera_count: new Set(all.map((x) => x.cam)).size,
-      captured_at: new Date().toISOString(),
-    });
-
-    await supabaseAdmin.storage
-      .from("match-frames")
-      .upload(`${matchId}.json`, new Blob([globalJson], { type: "application/json" }), { upsert: true });
-  } catch (err) {
-    console.error("merge camera canonicals error:", err);
-  }
 }
 
 Deno.serve(async (req) => {
@@ -496,62 +390,88 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-
-      const camIdx = session.camera_index ?? 0;
-      const camSuffix = `_cam${camIdx}`;
-      const suffix = phase && phase !== "full" ? `${camSuffix}_${phase}` : camSuffix;
-      const filePath = `${match_id}${suffix}.json`;
-
-      // Phase-specific snapshot file (kept for audit / half-time replays).
-      const framesJson = JSON.stringify({
-        frames,
-        timestamps: Array.isArray(timestamps) && timestamps.length === frames.length ? timestamps : undefined,
-        duration_sec: duration_sec ?? 0,
-        phase: phase ?? "full",
-        camera_index: camIdx,
-        captured_at: new Date().toISOString(),
-      });
-
-      console.log(`Uploading ${frames.length} frames (${(framesJson.length / 1024 / 1024).toFixed(2)} MB) to ${filePath}`);
-
-      const { error: uploadError } = await supabaseAdmin.storage
-        .from("match-frames")
-        .upload(filePath, new Blob([framesJson], { type: "application/json" }), {
-          upsert: true,
+      const normalizedPhase = typeof phase === "string" ? phase : "full";
+      if (!["h1", "h2", "full"].includes(normalizedPhase)) {
+        return new Response(JSON.stringify({ error: "Ungültige Aufnahmephase" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
-
-      if (uploadError) {
-        console.error("Frame upload error:", uploadError);
-        return new Response(JSON.stringify({ error: "Frame upload failed", detail: uploadError.message }), {
-          status: 500,
+      }
+      const normalizedDuration = Number(duration_sec ?? 0);
+      if (!Number.isFinite(normalizedDuration) || normalizedDuration < 0) {
+        return new Response(JSON.stringify({ error: "Ungültige Aufnahmedauer" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const tsArr = timestamps === undefined ? undefined : timestamps;
+      if (tsArr !== undefined && (!Array.isArray(tsArr) || tsArr.length !== frames.length
+        || tsArr.some((timestamp) => !Number.isFinite(timestamp) || timestamp < 0))) {
+        return new Response(JSON.stringify({ error: "Ungültige Frame-Zeitstempel" }), {
+          status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      // Append to camera-canonical and time-merge across all cameras.
-      const tsArr = Array.isArray(timestamps) && timestamps.length === frames.length ? timestamps : undefined;
-      await updateCanonicalFrameFile(supabaseAdmin, match_id, frames, tsArr, session.camera_index);
+      const camIdx = session.camera_index ?? 0;
+      const snapshotPath = phaseSnapshotPath(match_id, camIdx, normalizedPhase);
+      // Full darf den kanonischen Pfad niemals vor dem Lesen als Snapshot beschreiben.
+      if (snapshotPath) {
+        const framesJson = JSON.stringify({
+          frames,
+          timestamps: tsArr,
+          duration_sec: normalizedDuration,
+          phase: normalizedPhase,
+          camera_index: camIdx,
+          captured_at: new Date(tsArr?.[0] ?? Date.now()).toISOString(),
+        });
+        console.log(`Uploading ${frames.length} frames to phase snapshot ${snapshotPath}`);
+        const { error: uploadError } = await supabaseAdmin.storage
+          .from("match-frames")
+          .upload(snapshotPath, new Blob([framesJson], { type: "application/json" }), { upsert: true });
+        if (uploadError) {
+          return new Response(JSON.stringify({ error: "Frame upload failed", detail: uploadError.message }), {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+
+      await updateCanonicalFrameFile(
+        supabaseAdmin,
+        match_id,
+        frames,
+        tsArr,
+        session.camera_index,
+        normalizedDuration,
+      );
 
       const { data: job, error: jobError } = await supabaseAdmin
         .from("analysis_jobs")
-        .insert({ match_id, status: "queued", progress: 0, job_kind: "final" })
+        .insert({
+          match_id,
+          status: "queued",
+          progress: 0,
+          job_kind: analysisJobKindForPhase(normalizedPhase),
+        })
         .select()
         .single();
 
       if (jobError) {
-        console.error("Job creation error:", jobError);
         return new Response(JSON.stringify({ error: "Job creation failed", detail: jobError.message }), {
           status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      await supabaseAdmin.from("matches").update({ status: "processing" }).eq("id", match_id);
+      const { error: matchStatusError } = await supabaseAdmin
+        .from("matches")
+        .update({ status: "processing" })
+        .eq("id", match_id);
+      if (matchStatusError) throw new Error(`Match-Status konnte nicht gespeichert werden: ${matchStatusError.message}`);
 
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-      // analyze-match loads time-merged canonical from storage (all cameras combined).
       fetch(`${supabaseUrl}/functions/v1/analyze-match`, {
         method: "POST",
         headers: {
@@ -561,8 +481,8 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           match_id,
           job_id: job.id,
-          duration_sec: duration_sec ?? 0,
-          phase: phase ?? "full",
+          duration_sec: normalizedDuration,
+          phase: normalizedPhase,
         }),
       }).catch((err) => console.error("analyze-match invoke error:", err));
 
@@ -671,101 +591,115 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      const normalizedChunk = Number(chunk_index ?? 0);
+      if (!Number.isInteger(normalizedChunk) || normalizedChunk < 0) {
+        return new Response(JSON.stringify({ error: "Ungültiger Chunk-Index" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const tsArr = timestamps === undefined ? undefined : timestamps;
+      if (tsArr !== undefined && (!Array.isArray(tsArr) || tsArr.length !== frames.length
+        || tsArr.some((timestamp) => !Number.isFinite(timestamp) || timestamp < 0))) {
+        return new Response(JSON.stringify({ error: "Ungültige Frame-Zeitstempel" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       const camIdx = session.camera_index ?? 0;
-      const filePath = `${match_id}_cam${camIdx}_chunk_${chunk_index ?? 0}.json`;
-      const tsArr = Array.isArray(timestamps) && timestamps.length === frames.length ? timestamps : undefined;
+      const filePath = `${match_id}_cam${camIdx}_chunk_${normalizedChunk}.json`;
       const framesJson = JSON.stringify({
         frames,
         timestamps: tsArr,
-        chunk_index: chunk_index ?? 0,
+        chunk_index: normalizedChunk,
         camera_index: camIdx,
-        captured_at: new Date().toISOString(),
+        captured_at: new Date(tsArr?.[0] ?? Date.now()).toISOString(),
       });
 
-      console.log(`Appending ${frames.length} frames (${(framesJson.length / 1024 / 1024).toFixed(2)} MB) as chunk ${chunk_index ?? 0} cam${camIdx}`);
-
+      console.log(`Appending ${frames.length} frames as chunk ${normalizedChunk} cam${camIdx}`);
       const { error: uploadError } = await supabaseAdmin.storage
         .from("match-frames")
-        .upload(filePath, new Blob([framesJson], { type: "application/json" }), {
-          upsert: true,
-        });
-
+        .upload(filePath, new Blob([framesJson], { type: "application/json" }), { upsert: true });
       if (uploadError) {
-        console.error("Chunk upload error:", uploadError);
         return new Response(JSON.stringify({ error: "Chunk upload failed", detail: uploadError.message }), {
           status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      await updateCanonicalFrameFile(supabaseAdmin, match_id, frames, tsArr, session.camera_index);
+      const chunkDuration = durationFromValidTimestamps(tsArr ?? [], frames.length);
+      await updateCanonicalFrameFile(
+        supabaseAdmin,
+        match_id,
+        frames,
+        tsArr,
+        session.camera_index,
+        chunkDuration,
+      );
 
-      const { data: currentSession } = await supabaseAdmin
+      const { data: currentSession, error: sessionReadError } = await supabaseAdmin
         .from("camera_access_sessions")
         .select("status_data")
         .eq("id", session.id)
         .maybeSingle();
-      
+      if (sessionReadError) throw new Error(`Kamera-Status konnte nicht gelesen werden: ${sessionReadError.message}`);
+
       const currentStatusData = (currentSession?.status_data as any) ?? {};
       const previousSynced = currentStatusData.synced_frames ?? 0;
       const newSyncedTotal = previousSynced + frames.length;
-
-      await supabaseAdmin
+      const { error: sessionWriteError } = await supabaseAdmin
         .from("camera_access_sessions")
         .update({
           status_data: { ...currentStatusData, synced_frames: newSyncedTotal },
         })
         .eq("id", session.id);
+      if (sessionWriteError) throw new Error(`Kamera-Status konnte nicht gespeichert werden: ${sessionWriteError.message}`);
 
-      if (newSyncedTotal >= 5 && (chunk_index ?? 0) % 3 === 2) {
+      if (newSyncedTotal >= 5 && normalizedChunk % 3 === 2) {
         const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
         const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        // Nur die Live-Vorschau ist auf sechs neue Chunks begrenzt. Der kanonische
+        // Abschluss-Upload oben enthält weiterhin alle Frames seit Anpfiff.
+        const preview = await loadLatestLivePartialPreview(
+          supabaseAdmin,
+          match_id,
+          camIdx,
+          normalizedChunk,
+          6,
+          3,
+        );
 
-        const allFrames: string[] = [];
-        for (let i = 0; i <= (chunk_index ?? 0); i++) {
-          const chunkPath = `${match_id}_cam${camIdx}_chunk_${i}.json`;
-          const { data: chunkData } = await supabaseAdmin.storage
-            .from("match-frames")
-            .download(chunkPath);
-          if (chunkData) {
-            try {
-              const parsed = JSON.parse(await chunkData.text());
-              if (parsed.frames) allFrames.push(...parsed.frames);
-            } catch { /* skip corrupt chunks */ }
-          }
-        }
-
-        if (allFrames.length >= 5) {
-          console.log(`Triggering live partial analysis with ${allFrames.length} frames`);
-          
-          const { data: job } = await supabaseAdmin
+        if (preview && preview.frames.length >= 5) {
+          console.log(
+            `Triggering live partial with ${preview.frames.length} frames from chunks ${preview.chunkIndices[0]}..${preview.chunkIndices.at(-1)}, ${preview.durationSec}s`,
+          );
+          const { data: job, error: liveJobError } = await supabaseAdmin
             .from("analysis_jobs")
             .insert({ match_id, status: "queued", progress: 0, job_kind: "live_partial" })
             .select()
             .single();
+          if (liveJobError) throw new Error(`Live-Analysejob konnte nicht erstellt werden: ${liveJobError.message}`);
 
-          if (job) {
-            fetch(`${supabaseUrl}/functions/v1/analyze-match`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${serviceKey}`,
-              },
-              body: JSON.stringify({
-                match_id,
-                job_id: job.id,
-                frames: allFrames,
-                duration_sec: allFrames.length * 30,
-                phase: "live_partial",
-              }),
-            }).catch((err) => console.error("live partial analyze error:", err));
-          }
+          fetch(`${supabaseUrl}/functions/v1/analyze-match`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${serviceKey}`,
+            },
+            body: JSON.stringify({
+              match_id,
+              job_id: job.id,
+              frames: preview.frames,
+              duration_sec: preview.durationSec,
+              phase: "live_partial",
+            }),
+          }).catch((err) => console.error("live partial analyze error:", err));
         }
       }
 
       return new Response(
-        JSON.stringify({ success: true, chunk_index: chunk_index ?? 0, frames_in_chunk: frames.length, synced_total: newSyncedTotal }),
+        JSON.stringify({ success: true, chunk_index: normalizedChunk, frames_in_chunk: frames.length, synced_total: newSyncedTotal }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }

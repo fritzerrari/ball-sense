@@ -220,6 +220,22 @@ describe("uploadDirectCaptureToStorage", () => {
     expect(canonical.duration_sec).toBe(60);
   });
 
+  it("verwendet bei parallelen Kameras die maximale statt die summierte Dauer", async () => {
+    const bucket = new FakeBucket();
+    bucket.files.set("match_cam1.json", JSON.stringify({
+      frames: ["other-camera"],
+      timestamps: [1_700_000_000_000],
+      duration_sec: 120,
+      phase: "full",
+      camera_index: 1,
+      captured_at: new Date(1_700_000_000_000).toISOString(),
+    }));
+    const result = await uploadDirectCaptureToStorage(bucket, "match", { ...input, phase: "full" });
+    const merged = JSON.parse(bucket.files.get("match.json")!);
+    expect(result.totalDurationSec).toBe(120);
+    expect(merged.duration_sec).toBe(120);
+  });
+
   it("unterscheidet fehlende Dateien von echten Lesefehlern", async () => {
     const bucket = new FakeBucket();
     bucket.readErrors.set("match_cam0.json", new Error("Forbidden"));

@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { shouldPersistAnalysisResult } from "./result-scope.ts";
+import { fallbackChunkDuration } from "./frame-duration.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -315,7 +317,7 @@ async function loadFramesFromStorage(
   }
 
   // 2. Re-merge camera-specific canonical files (cam0-3) by timestamp.
-  type Tagged = { frame: string; ts: number; cam: number };
+  type Tagged = { frame: string; ts: number; cam: number; realTs?: boolean };
   const taggedCam: Tagged[] = [];
   let camDuration = 0;
   for (let cam = 0; cam < 4; cam++) {
@@ -326,7 +328,8 @@ async function loadFramesFromStorage(
       mergeTelemetry(telemetry, parsed.telemetry);
       const fr: string[] = parsed.frames ?? [];
       const ts: number[] = parsed.timestamps ?? [];
-      camDuration += parsed.duration_sec ?? 0;
+      // Parallel cameras cover the same match time; never sum their durations.
+      camDuration = Math.max(camDuration, Number(parsed.duration_sec ?? 0));
       for (let i = 0; i < fr.length; i++) {
         taggedCam.push({ frame: fr[i], ts: ts[i] ?? i * 30_000 + cam * 1_000, cam });
       }
@@ -389,8 +392,15 @@ async function loadFramesFromStorage(
         const fr: string[] = parsed.frames ?? [];
         const ts: number[] = parsed.timestamps ?? [];
         const chunkIndex = Number(chunkName.match(/_chunk_(\d+)\.json$/)?.[1] ?? 0);
+        const hasRealTimestamps = Array.isArray(ts) && ts.length === fr.length
+          && ts.every((timestamp) => Number.isFinite(timestamp) && timestamp >= 0);
         for (let j = 0; j < fr.length; j++) {
-          taggedChunks.push({ frame: fr[j], ts: ts[j] ?? (chunkIndex * 100 + j) * 30_000 + cam * 1_000, cam });
+          taggedChunks.push({
+            frame: fr[j],
+            ts: hasRealTimestamps ? ts[j] : (chunkIndex * 100 + j) * 30_000 + cam * 1_000,
+            cam,
+            realTs: hasRealTimestamps,
+          });
         }
       } catch { /* skip corrupt */ }
     }
@@ -411,7 +421,7 @@ async function loadFramesFromStorage(
       const fr: string[] = parsed.frames ?? [];
       const chunkIndex = Number(chunkName.match(/_chunk_(\d+)\.json$/)?.[1] ?? 0);
       for (let j = 0; j < fr.length; j++) {
-        taggedChunks.push({ frame: fr[j], ts: (chunkIndex * 100 + j) * 30_000, cam: -1 });
+        taggedChunks.push({ frame: fr[j], ts: (chunkIndex * 100 + j) * 30_000, cam: -1, realTs: false });
       }
     } catch { /* skip corrupt */ }
   }
@@ -420,7 +430,7 @@ async function loadFramesFromStorage(
     return {
       frames: taggedChunks.map((t) => t.frame),
       meta: taggedChunks.map((t) => ({ cam: t.cam, ts: t.ts })),
-      duration_sec: taggedChunks.length * 30,
+      duration_sec: fallbackChunkDuration(taggedChunks),
       telemetry,
     };
   }
@@ -1291,6 +1301,9 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     }
 
     for (const result of resultTypes) {
+      // Live previews contribute raw observations only. Aggregate totals and
+      // player/team stats remain exclusively with non-live analysis jobs.
+      if (!shouldPersistAnalysisResult(phase, result.type)) continue;
       await supabase.from("analysis_results").insert({
         job_id, match_id,
         result_type: result.type,
@@ -1341,13 +1354,14 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
         }
       }
       const usage = aiResult.usage ?? {};
+      const telemetry = frameTelemetry ?? emptyTelemetry();
       const telemetryPayload = {
         frames_total: selectedFrames.length,
-        frames_skipped_quality: frameTelemetry.total_skipped,
-        skipped_reasons: frameTelemetry.skipped_reasons,
+        frames_skipped_quality: telemetry.total_skipped,
+        skipped_reasons: telemetry.skipped_reasons,
         avg_players_detected: frameCount > 0 ? Math.round((totalDetected / frameCount) * 10) / 10 : null,
-        avg_adaptive_interval_sec: frameTelemetry.adaptive_intervals_seen.length
-          ? Math.round(frameTelemetry.adaptive_intervals_seen.reduce((a, b) => a + b, 0) / frameTelemetry.adaptive_intervals_seen.length)
+        avg_adaptive_interval_sec: telemetry.adaptive_intervals_seen.length
+          ? Math.round(telemetry.adaptive_intervals_seen.reduce((a, b) => a + b, 0) / telemetry.adaptive_intervals_seen.length)
           : null,
         ai_model: modelName,
         ai_tokens_total: usage.total_tokens ?? null,
