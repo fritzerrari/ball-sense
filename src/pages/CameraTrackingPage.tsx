@@ -21,8 +21,21 @@ import BatteryWarning from "@/components/BatteryWarning";
 import { useBatteryStatus, batterySeverity } from "@/hooks/use-battery-status";
 import { persistFrames, readPendingFrames, clearPendingFrames, isOrphaned } from "@/lib/frame-persistence";
 import PendingFramesRecoveryBanner from "@/components/PendingFramesRecoveryBanner";
+import {
+  DeltaUploadCoordinator,
+  clearBackupAfterConfirmedUpload,
+  uploadDirectCaptureToStorage,
+  uploadErrorMessage,
+} from "@/lib/camera-upload";
 
 type Phase = "code" | "restoring" | "setup" | "ready" | "recording" | "halftime_pause" | "stopped" | "analyzing" | "done";
+type StoppedCapture = {
+  frames: string[];
+  timestamps: number[];
+  durationSec: number;
+  phaseStr: "h1" | "h2" | "full";
+  startedAt: number;
+};
 
 const SESSION_STORAGE_KEY = "fieldiq_camera_session";
 
@@ -75,6 +88,46 @@ function formatTimer(totalSeconds: number, isSecondHalf: boolean): string {
   return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 
+function HelperBackupStatus({
+  confirmed,
+  pending,
+  error,
+  onRetry,
+  compact = false,
+}: {
+  confirmed: number;
+  pending: number;
+  error: string | null;
+  onRetry: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`rounded-lg border bg-background/90 text-foreground shadow-lg backdrop-blur-md ${
+        error ? "border-destructive/60" : pending > 0 ? "border-warning/50" : "border-primary/40"
+      } ${compact ? "max-w-[230px] px-2.5 py-1.5" : "w-full max-w-sm px-3 py-2"}`}
+    >
+      <div className="flex items-center gap-1.5 text-[11px] font-medium">
+        <CloudUpload className={`h-3.5 w-3.5 shrink-0 ${error ? "text-destructive" : "text-primary"}`} />
+        <span>{confirmed} bestätigt · {pending} ausstehend</span>
+      </div>
+      {error && (
+        <div className="mt-1 space-y-1">
+          <p className="text-[10px] leading-snug text-destructive">{error}</p>
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            Bilder bleiben lokal erhalten. Seite nicht schließen.
+          </p>
+          <button type="button" onClick={onRetry} className="text-[10px] font-semibold text-primary underline">
+            Erneut sichern
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CameraTrackingPage() {
   const { id: matchIdParam } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -94,7 +147,8 @@ export default function CameraTrackingPage() {
   const [showSideSwapDialog, setShowSideSwapDialog] = useState(false);
   const [autoDetectedSwap, setAutoDetectedSwap] = useState<boolean | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const stoppedCaptureRef = useRef<{ frames: string[]; timestamps: number[]; durationSec: number } | null>(null);
+  const stoppedCaptureRef = useRef<StoppedCapture | null>(null);
+  const resumedDurationRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const liveCaptureRef = useRef<ReturnType<typeof startLiveCapture> | null>(null);
@@ -104,10 +158,12 @@ export default function CameraTrackingPage() {
   const { hasAccess: hasHighlights } = useModuleAccess("video_highlights");
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const deltaUploadRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastUploadedIndexRef = useRef(0);
-  const chunkIndexRef = useRef(0);
-  const deltaRetryCountRef = useRef(0);
+  const deltaCoordinatorRef = useRef<DeltaUploadCoordinator | null>(null);
+  if (!deltaCoordinatorRef.current) deltaCoordinatorRef.current = new DeltaUploadCoordinator(30_000);
+  const [deltaFailures, setDeltaFailures] = useState(0);
+  const [backupError, setBackupError] = useState<string | null>(null);
 
   const ultraWide = useUltraWideCamera(videoRef);
 
@@ -450,21 +506,21 @@ export default function CameraTrackingPage() {
     return null;
   }, [isHelper, matchId, sessionToken, captureThumbnail, deviceLabel]);
 
+  const clearCaptureIntervals = useCallback(() => {
+    if (countIntervalRef.current) {
+      clearInterval(countIntervalRef.current);
+      countIntervalRef.current = null;
+    }
+    if (deltaUploadRef.current) {
+      clearInterval(deltaUploadRef.current);
+      deltaUploadRef.current = null;
+    }
+  }, []);
+
   // ── Incremental delta upload during recording ──
   const uploadDelta = useCallback(async () => {
-    if (!liveCaptureRef.current || !matchId || !isHelper || !sessionToken) return;
-    const cap = liveCaptureRef.current;
-    const newFrames = cap.getNewFramesSince(lastUploadedIndexRef.current);
-    const newTimestamps = cap.getNewTimestampsSince(lastUploadedIndexRef.current);
-    if (newFrames.length === 0) return;
-
-    // Phase-1 telemetry: skip-reasons + adaptive interval + frame count baseline.
-    // Backend may ignore unknown fields; we send them best-effort for diagnostics.
-    const skippedReasons = cap.getSkippedReasons?.() ?? null;
-    const currentIntervalSec = cap.getCurrentIntervalSec?.() ?? null;
-    const totalSkipped = cap.getSkippedCount?.() ?? 0;
-
-    try {
+    if (!matchId || !isHelper || !sessionToken) return;
+    const result = await deltaCoordinatorRef.current!.flush(async (request, signal) => {
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
         {
@@ -473,34 +529,51 @@ export default function CameraTrackingPage() {
             "Content-Type": "application/json",
             apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           },
+          signal,
           body: JSON.stringify({
             action: "append-frames",
             session_token: sessionToken,
             match_id: matchId,
-            frames: newFrames,
-            timestamps: newTimestamps,
-            chunk_index: chunkIndexRef.current,
-            telemetry: {
-              skipped_total: totalSkipped,
-              skipped_reasons: skippedReasons,
-              adaptive_interval_sec: currentIntervalSec,
-              uploaded_so_far: lastUploadedIndexRef.current + newFrames.length,
-            },
+            frames: request.frames,
+            timestamps: request.timestamps,
+            chunk_index: request.chunkIndex,
+            telemetry: request.telemetry,
           }),
         },
       );
-      if (res.ok) {
-        lastUploadedIndexRef.current += newFrames.length;
-        chunkIndexRef.current += 1;
-        deltaRetryCountRef.current = 0;
-        setSyncedFrames(lastUploadedIndexRef.current);
-      } else {
-        deltaRetryCountRef.current += 1;
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error ?? data?.detail ?? `Upload fehlgeschlagen (${res.status})`);
       }
-    } catch {
-      deltaRetryCountRef.current += 1;
+      return data ?? {};
+    });
+
+    if (result.status === "confirmed") {
+      setSyncedFrames(result.confirmedFrames);
+      setDeltaFailures(0);
+      setBackupError(null);
+    } else if (result.status === "error") {
+      setDeltaFailures(result.failures);
+      setBackupError(`Sicherung fehlgeschlagen: ${result.error}`);
+      if (result.failures === 2 || result.failures % 5 === 0) {
+        toast.error("Sicherung wiederholt fehlgeschlagen", {
+          description: `${result.pendingFrames} Bilder warten auf Bestätigung und bleiben auf diesem Gerät. Internet prüfen und Seite geöffnet lassen.`,
+          duration: 9000,
+        });
+      }
     }
   }, [matchId, isHelper, sessionToken]);
+
+  const startDeltaInterval = useCallback(() => {
+    if (!isHelper) return;
+    if (deltaUploadRef.current) clearInterval(deltaUploadRef.current);
+    deltaUploadRef.current = setInterval(() => { void uploadDelta(); }, 15_000);
+  }, [isHelper, uploadDelta]);
+
+  useEffect(() => () => {
+    clearCaptureIntervals();
+    deltaCoordinatorRef.current?.cancel();
+  }, [clearCaptureIntervals]);
 
   // ── Heartbeat interval ──
   useEffect(() => {
@@ -587,10 +660,16 @@ export default function CameraTrackingPage() {
   }, [ultraWide, matchId, isHelper]);
 
   const startRecording = useCallback(() => {
+    clearCaptureIntervals();
+    deltaCoordinatorRef.current?.cancel();
+    resumedDurationRef.current = 0;
+
     if (videoRef.current) {
       setTimeout(() => {
-        if (videoRef.current) {
-          liveCaptureRef.current = startLiveCapture(videoRef.current);
+        if (videoRef.current && phase !== "stopped") {
+          const capture = startLiveCapture(videoRef.current);
+          liveCaptureRef.current = capture;
+          deltaCoordinatorRef.current!.beginCapture(capture, { resetChunk: true, initialCursor: 0 });
         }
       }, 300);
     }
@@ -605,31 +684,20 @@ export default function CameraTrackingPage() {
     setFrameCount(0);
     setSyncedFrames(0);
     setElapsedSeconds(0);
-    lastUploadedIndexRef.current = 0;
-    chunkIndexRef.current = 0;
-    deltaRetryCountRef.current = 0;
+    setDeltaFailures(0);
+    setBackupError(null);
     if (navigator.vibrate) navigator.vibrate(50);
 
-    // Persist timing
     updateMatchTiming({
       recording_started_at: now,
       h1_started_at: now,
     });
 
-    const countInterval = setInterval(() => {
+    countIntervalRef.current = setInterval(() => {
       setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
     }, 5000);
-    (streamRef as any)._countInterval = countInterval;
-
-    // Delta upload every 15s — tighter window minimizes data loss on crash/battery-out
-    if (isHelper) {
-      deltaUploadRef.current = setInterval(() => {
-        if (deltaRetryCountRef.current < 3) {
-          uploadDelta();
-        }
-      }, 15000);
-    }
-  }, [hasHighlights, isHelper, uploadDelta, updateMatchTiming]);
+    startDeltaInterval();
+  }, [hasHighlights, isHelper, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, phase]);
 
   const handleSetupComplete = useCallback(async (coverage: import("@/lib/types").FieldCoverage, leadOnly: boolean, label: string) => {
     setEventLeadOnly(leadOnly);
@@ -682,11 +750,14 @@ export default function CameraTrackingPage() {
         }),
       },
     );
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error ?? `Upload fehlgeschlagen (${res.status})`);
+      throw new Error(data?.error ?? data?.detail ?? `Upload fehlgeschlagen (${res.status})`);
     }
-    return res.json();
+    if (data?.success !== true || !data?.job_id) {
+      throw new Error("Server hat Upload und Analyseauftrag nicht bestätigt");
+    }
+    return data;
   }, [sessionToken, matchId]);
 
   // ── Upload frames directly (authenticated trainer = camera 0) ──
@@ -696,108 +767,31 @@ export default function CameraTrackingPage() {
     frames: string[],
     timestamps: number[] | undefined,
     durationSec: number,
-    phaseStr: string,
+    phaseStr: "h1" | "h2" | "full",
   ) => {
-    const TRAINER_CAM_INDEX = 0;
-    // 1. Phase-specific snapshot (kept for audit/halftime debugging).
-    const phaseSuffix = phaseStr !== "full" ? `_${phaseStr}` : "";
-    const phasePath = `${matchId}_cam${TRAINER_CAM_INDEX}${phaseSuffix}.json`;
-    const phaseJson = JSON.stringify({
+    if (!matchId) throw new Error("Match-ID fehlt");
+    const fallbackStartedAt = timestamps?.[0] ?? recordingStartTime ?? Date.now();
+    await uploadDirectCaptureToStorage(supabase.storage.from("match-frames"), matchId, {
       frames,
       timestamps,
-      duration_sec: durationSec,
+      durationSec,
       phase: phaseStr,
-      camera_index: TRAINER_CAM_INDEX,
-      captured_at: new Date().toISOString(),
+      cameraIndex: 0,
+      fallbackStartedAt,
     });
-    await supabase.storage
-      .from("match-frames")
-      .upload(phasePath, new Blob([phaseJson], { type: "application/json" }), { upsert: true });
 
-    // 2. Append to camera-canonical _cam0.json (load existing, merge, write back).
-    const camPath = `${matchId}_cam${TRAINER_CAM_INDEX}.json`;
-    let camFrames: string[] = [];
-    let camTimestamps: number[] = [];
-    let camDuration = 0;
-    try {
-      const { data: existing } = await supabase.storage.from("match-frames").download(camPath);
-      if (existing) {
-        const parsed = JSON.parse(await existing.text());
-        camFrames = parsed.frames ?? [];
-        camTimestamps = parsed.timestamps ?? [];
-        camDuration = parsed.duration_sec ?? 0;
-      }
-    } catch { /* first half */ }
-
-    const baseTs = camTimestamps.length > 0
-      ? camTimestamps[camTimestamps.length - 1] + 30_000
-      : Date.now() - frames.length * 30_000;
-    const tsToAppend = (timestamps && timestamps.length === frames.length)
-      ? timestamps
-      : frames.map((_, i) => baseTs + i * 30_000);
-
-    camFrames = [...camFrames, ...frames];
-    camTimestamps = [...camTimestamps, ...tsToAppend];
-    camDuration += durationSec;
-
-    const camJson = JSON.stringify({
-      frames: camFrames,
-      timestamps: camTimestamps,
-      duration_sec: camDuration,
-      phase: "full",
-      camera_index: TRAINER_CAM_INDEX,
-      captured_at: new Date().toISOString(),
-    });
-    await supabase.storage
-      .from("match-frames")
-      .upload(camPath, new Blob([camJson], { type: "application/json" }), { upsert: true });
-
-    // 3. Time-merge ALL _cam*.json into the global {matchId}.json so analyze-match
-    //    sees a chronologically interleaved feed across trainer + helpers.
-    type Tagged = { frame: string; ts: number };
-    const all: Tagged[] = [];
-    let totalDuration = 0;
-    for (let cam = 0; cam < 4; cam++) {
-      try {
-        const { data: f } = await supabase.storage.from("match-frames").download(`${matchId}_cam${cam}.json`);
-        if (!f) continue;
-        const parsed = JSON.parse(await f.text());
-        const fr: string[] = parsed.frames ?? [];
-        const ts: number[] = parsed.timestamps ?? [];
-        totalDuration += parsed.duration_sec ?? 0;
-        for (let i = 0; i < fr.length; i++) {
-          all.push({ frame: fr[i], ts: ts[i] ?? i * 30_000 + cam * 1_000 });
-        }
-      } catch { /* skip */ }
-    }
-    if (all.length > 0) {
-      all.sort((a, b) => a.ts - b.ts);
-      const mergedJson = JSON.stringify({
-        frames: all.map((x) => x.frame),
-        timestamps: all.map((x) => x.ts),
-        duration_sec: totalDuration,
-        phase: "full",
-        captured_at: new Date().toISOString(),
-      });
-      await supabase.storage
-        .from("match-frames")
-        .upload(`${matchId}.json`, new Blob([mergedJson], { type: "application/json" }), { upsert: true });
-    }
-
-    // 4. Determine job_kind: intermediate for H1, final for H2/full
     const jobKind = phaseStr === "h1" ? "h1_intermediate" : "final";
-
     const { data: job, error: jobError } = await supabase.from("analysis_jobs").insert({
-      match_id: matchId!,
+      match_id: matchId,
       status: "queued",
       progress: 0,
       job_kind: jobKind,
     }).select().single();
     if (jobError) throw jobError;
 
-    await supabase.from("matches").update({ status: "processing" }).eq("id", matchId!);
+    const { error: matchError } = await supabase.from("matches").update({ status: "processing" }).eq("id", matchId);
+    if (matchError) throw matchError;
 
-    // 5. Invoke analyze-match WITHOUT inline frames — it loads time-merged canonical from storage.
     const { error: fnError } = await supabase.functions.invoke("analyze-match", {
       body: {
         match_id: matchId,
@@ -809,47 +803,79 @@ export default function CameraTrackingPage() {
     if (fnError) throw fnError;
 
     return { job_id: job.id };
-  }, [matchId]);
-
+  }, [matchId, recordingStartTime]);
   // ── Halftime: upload first half, pause, keep camera stream alive ──
   const triggerHalftime = useCallback(async () => {
     if (!matchId || !liveCaptureRef.current || uploading) return;
 
     const captureResult = liveCaptureRef.current.stop();
     liveCaptureRef.current = null;
-    if ((streamRef as any)._countInterval) clearInterval((streamRef as any)._countInterval);
+    deltaCoordinatorRef.current?.cancel();
+    clearCaptureIntervals();
 
     if (captureResult.frames.length === 0) {
       toast.error("Keine Frames für Halbzeit-Analyse");
+      if (videoRef.current) {
+        const capture = startLiveCapture(videoRef.current);
+        liveCaptureRef.current = capture;
+        deltaCoordinatorRef.current!.beginCapture(capture, { initialCursor: 0 });
+      }
+      countIntervalRef.current = setInterval(() => {
+        setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
+      }, 5000);
+      startDeltaInterval();
       return;
     }
 
-    // Persist h1_ended_at
+    const stoppedCapture: StoppedCapture = {
+      frames: captureResult.frames,
+      timestamps: captureResult.timestamps,
+      durationSec: resumedDurationRef.current + captureResult.durationSec,
+      phaseStr: "h1",
+      startedAt: captureResult.timestamps[0] ?? recordingStartTime ?? Date.now(),
+    };
+    resumedDurationRef.current = 0;
+    stoppedCaptureRef.current = stoppedCapture;
+    await persistFrames({
+      matchId,
+      sessionToken: isHelper ? sessionToken : undefined,
+      cameraIndex: 0,
+      halfNumber: 1,
+      frames: stoppedCapture.frames,
+      timestamps: stoppedCapture.timestamps,
+      startedAt: stoppedCapture.startedAt,
+    });
     updateMatchTiming({ h1_ended_at: new Date().toISOString() });
 
     setUploading(true);
+    setBackupError(null);
     try {
-      if (isHelper) {
-        await uploadViaEdgeFunction(captureResult.frames, captureResult.timestamps, captureResult.durationSec, "h1");
-      } else {
-        await uploadDirect(captureResult.frames, captureResult.timestamps, captureResult.durationSec, "h1");
-      }
+      await clearBackupAfterConfirmedUpload(async () => {
+        if (isHelper) {
+          return uploadViaEdgeFunction(stoppedCapture.frames, stoppedCapture.timestamps, stoppedCapture.durationSec, "h1");
+        }
+        return uploadDirect(stoppedCapture.frames, stoppedCapture.timestamps, stoppedCapture.durationSec, "h1");
+      }, clearPersistedFrames);
 
+      stoppedCaptureRef.current = null;
       setPhase("halftime_pause");
       setHalfNumber(2);
       setFrameCount(0);
       setSyncedFrames(0);
+      setDeltaFailures(0);
       if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
-      toast.success("1. Halbzeit hochgeladen — Analyse läuft!");
-    } catch (err: any) {
-      toast.error(err.message ?? "Halbzeit-Upload fehlgeschlagen");
-      if (videoRef.current) {
-        liveCaptureRef.current = startLiveCapture(videoRef.current);
-      }
+      toast.success("1. Halbzeit sicher hochgeladen — Analyseauftrag erstellt");
+    } catch (err: unknown) {
+      const message = uploadErrorMessage(err);
+      setBackupError(`Halbzeit-Sicherung fehlgeschlagen: ${message}`);
+      setPhase("stopped");
+      toast.error("Halbzeit-Upload fehlgeschlagen", {
+        description: "Alle H1-Bilder bleiben erhalten. Du kannst den Upload direkt wiederholen.",
+      });
     } finally {
       setUploading(false);
     }
-  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, uploading, updateMatchTiming]);
+  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, uploading, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, recordingStartTime, sessionToken, clearPersistedFrames]);
 
   // ── Auto-detect side swap by comparing average player x-positions ──
   // Heuristic: query latest frame_positions before pause; if home avg-x is now in opposite half, suggest swap.
@@ -890,8 +916,13 @@ export default function CameraTrackingPage() {
 
   // ── Start second half (called after side-swap dialog confirms) ──
   const startSecondHalf = useCallback(async (sidesSwapped: boolean) => {
+    clearCaptureIntervals();
+    deltaCoordinatorRef.current?.cancel();
+    resumedDurationRef.current = 0;
     if (videoRef.current) {
-      liveCaptureRef.current = startLiveCapture(videoRef.current);
+      const capture = startLiveCapture(videoRef.current);
+      liveCaptureRef.current = capture;
+      deltaCoordinatorRef.current!.beginCapture(capture, { resetChunk: false, initialCursor: 0 });
     }
 
     if (hasHighlights && !isHelper && streamRef.current) {
@@ -904,16 +935,15 @@ export default function CameraTrackingPage() {
     setFrameCount(0);
     setSyncedFrames(0);
     setElapsedSeconds(0);
-    lastUploadedIndexRef.current = 0;
-    chunkIndexRef.current = 0;
+    setDeltaFailures(0);
+    setBackupError(null);
     if (navigator.vibrate) navigator.vibrate(50);
 
-    // Persist h2_started_at AND swap flag
     updateMatchTiming({ h2_started_at: now });
     if (matchId && !isHelper) {
-      await supabase.from("matches").update({ h2_sides_swapped: sidesSwapped } as any).eq("id", matchId);
+      const { error } = await supabase.from("matches").update({ h2_sides_swapped: sidesSwapped } as any).eq("id", matchId);
+      if (error) toast.warning("Seitenwechsel konnte nicht gespeichert werden", { description: error.message });
     } else if (matchId && isHelper && sessionToken) {
-      // Route through edge function so anonymous helpers can persist this flag too
       try {
         await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
@@ -936,11 +966,11 @@ export default function CameraTrackingPage() {
 
     toast.success(sidesSwapped ? "2. Halbzeit gestartet — Seiten getauscht ↔" : "2. Halbzeit gestartet — gleiche Seiten");
 
-    const countInterval = setInterval(() => {
+    countIntervalRef.current = setInterval(() => {
       setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
     }, 5000);
-    (streamRef as any)._countInterval = countInterval;
-  }, [hasHighlights, isHelper, updateMatchTiming, matchId, sessionToken]);
+    startDeltaInterval();
+  }, [hasHighlights, isHelper, updateMatchTiming, matchId, sessionToken, clearCaptureIntervals, startDeltaInterval]);
 
   const requestStop = useCallback(() => {
     if (!canStopRecording(frameCount)) {
@@ -955,13 +985,11 @@ export default function CameraTrackingPage() {
     if (!matchId) return;
     setShowStopConfirm(false);
 
-    // Stop frame capture but DON'T kill the camera stream yet
     const captureResult = liveCaptureRef.current?.stop();
     liveCaptureRef.current = null;
-
-    if ((streamRef as any)._countInterval) clearInterval((streamRef as any)._countInterval);
+    deltaCoordinatorRef.current?.cancel();
+    clearCaptureIntervals();
     if (heartbeatRef.current) clearInterval(heartbeatRef.current);
-    if (deltaUploadRef.current) clearInterval(deltaUploadRef.current);
     if (timerRef.current) clearInterval(timerRef.current);
 
     if (!captureResult || captureResult.frames.length === 0) {
@@ -970,17 +998,43 @@ export default function CameraTrackingPage() {
       return;
     }
 
-    // Store captured frames for later finalize or resume
-    stoppedCaptureRef.current = { frames: captureResult.frames, timestamps: captureResult.timestamps, durationSec: captureResult.durationSec };
+    const stoppedCapture: StoppedCapture = {
+      frames: captureResult.frames,
+      timestamps: captureResult.timestamps,
+      durationSec: resumedDurationRef.current + captureResult.durationSec,
+      phaseStr: halfNumber === 2 ? "h2" : "full",
+      startedAt: captureResult.timestamps[0] ?? recordingStartTime ?? Date.now(),
+    };
+    resumedDurationRef.current = 0;
+    stoppedCaptureRef.current = stoppedCapture;
+    await persistFrames({
+      matchId,
+      sessionToken: isHelper ? sessionToken : undefined,
+      cameraIndex: 0,
+      halfNumber,
+      frames: stoppedCapture.frames,
+      timestamps: stoppedCapture.timestamps,
+      startedAt: stoppedCapture.startedAt,
+    });
+    setBackupError(null);
     setPhase("stopped");
     if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
-  }, [matchId]);
+  }, [matchId, halfNumber, recordingStartTime, isHelper, sessionToken, clearCaptureIntervals]);
 
   // Resume recording after accidental stop — re-start capture with existing stream
   const resumeRecording = useCallback(() => {
-    if (videoRef.current) {
-      liveCaptureRef.current = startLiveCapture(videoRef.current, stoppedCaptureRef.current?.frames, stoppedCaptureRef.current?.timestamps);
-    }
+    const stoppedCapture = stoppedCaptureRef.current;
+    if (!stoppedCapture || !videoRef.current) return;
+    clearCaptureIntervals();
+
+    const capture = startLiveCapture(videoRef.current, stoppedCapture.frames, stoppedCapture.timestamps);
+    liveCaptureRef.current = capture;
+    const confirmedFrames = Math.min(syncedFrames, stoppedCapture.frames.length);
+    deltaCoordinatorRef.current!.beginCapture(capture, {
+      resetChunk: false,
+      initialCursor: confirmedFrames,
+    });
+    resumedDurationRef.current = stoppedCapture.durationSec;
 
     if (hasHighlights && !isHelper && streamRef.current) {
       videoRecorderRef.current = startVideoRecorder(streamRef.current);
@@ -989,75 +1043,78 @@ export default function CameraTrackingPage() {
     stoppedCaptureRef.current = null;
     setPhase("recording");
     setRecordingStartTime(Date.now());
+    setFrameCount(stoppedCapture.frames.length);
+    setSyncedFrames(confirmedFrames);
     setElapsedSeconds(0);
-    lastUploadedIndexRef.current = 0;
-    chunkIndexRef.current = 0;
+    setDeltaFailures(0);
+    setBackupError(null);
     if (navigator.vibrate) navigator.vibrate(50);
 
-    const countInterval = setInterval(() => {
+    countIntervalRef.current = setInterval(() => {
       setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
     }, 5000);
-    (streamRef as any)._countInterval = countInterval;
+    startDeltaInterval();
 
-    if (isHelper) {
-      deltaUploadRef.current = setInterval(() => {
-        if (deltaRetryCountRef.current < 3) uploadDelta();
-      }, 15000);
-    }
-
-    toast.success("Aufnahme fortgesetzt!");
-  }, [hasHighlights, isHelper, uploadDelta]);
+    toast.success("Aufnahme fortgesetzt — bereits bestätigte Bilder werden nicht doppelt hochgeladen");
+  }, [hasHighlights, isHelper, startDeltaInterval, clearCaptureIntervals, syncedFrames]);
 
   // Finalize: destroy stream, upload, start analysis
   const finalizeStop = useCallback(async () => {
     if (!matchId || !stoppedCaptureRef.current) return;
 
     const captureResult = stoppedCaptureRef.current;
-    stoppedCaptureRef.current = null;
-
-    // Now kill everything
-    videoRecorderRef.current?.stop();
-    videoRecorderRef.current = null;
-    streamRef.current?.getTracks().forEach(t => t.stop());
-    if (videoRef.current) videoRef.current.srcObject = null;
-
-    // Persist end timing
+    const phaseStr = captureResult.phaseStr;
     const now = new Date().toISOString();
     const timingFields: Record<string, string> = { recording_ended_at: now };
-    if (halfNumber === 2) {
-      timingFields.h2_ended_at = now;
-    } else {
-      timingFields.h1_ended_at = now;
-    }
+    if (phaseStr === "h2") timingFields.h2_ended_at = now;
+    else timingFields.h1_ended_at = now;
     updateMatchTiming(timingFields);
 
     setPhase("analyzing");
     setProgress(20);
-
-    // Frames are now uploaded — drop the IndexedDB safety copy
-    void clearPersistedFrames();
-
-    const phaseStr = halfNumber === 2 ? "h2" : "full";
+    setBackupError(null);
 
     try {
       setProgress(40);
+      await clearBackupAfterConfirmedUpload(async () => {
+        if (isHelper) {
+          return uploadViaEdgeFunction(captureResult.frames, captureResult.timestamps, captureResult.durationSec, phaseStr);
+        }
+        return uploadDirect(captureResult.frames, captureResult.timestamps, captureResult.durationSec, phaseStr);
+      }, clearPersistedFrames);
 
-      if (isHelper) {
-        await uploadViaEdgeFunction(captureResult.frames, captureResult.timestamps, captureResult.durationSec, phaseStr);
-      } else {
-        await uploadDirect(captureResult.frames, captureResult.timestamps, captureResult.durationSec, phaseStr);
+      stoppedCaptureRef.current = null;
+      setProgress(100);
+      if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
+
+      if (phaseStr === "h1") {
+        setPhase("halftime_pause");
+        setHalfNumber(2);
+        setFrameCount(0);
+        setSyncedFrames(0);
+        setDeltaFailures(0);
+        toast.success("1. Halbzeit sicher hochgeladen — Analyseauftrag erstellt");
+        return;
       }
 
-      setProgress(100);
+      videoRecorderRef.current?.stop();
+      videoRecorderRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (videoRef.current) videoRef.current.srcObject = null;
       setPhase("done");
       clearSession();
-      if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
-      toast.success("Endanalyse gestartet!");
-    } catch (err: any) {
-      toast.error(err.message ?? "Analyse fehlgeschlagen");
-      setPhase("setup");
+      toast.success("Aufnahme sicher hochgeladen — Analyseauftrag bestätigt");
+    } catch (err: unknown) {
+      const message = uploadErrorMessage(err);
+      setBackupError(`Abschluss-Upload fehlgeschlagen: ${message}`);
+      setProgress(0);
+      setPhase("stopped");
+      toast.error("Aufnahme konnte nicht vollständig gesichert werden", {
+        description: "Die gestoppten Daten bleiben erhalten. Bitte Verbindung prüfen und erneut versuchen.",
+        duration: 9000,
+      });
     }
-  }, [matchId, halfNumber, isHelper, uploadViaEdgeFunction, uploadDirect, updateMatchTiming]);
+  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, updateMatchTiming, clearPersistedFrames]);
 
   // Code entry or restoring phase
   if (phase === "code" || phase === "restoring") {
@@ -1080,6 +1137,9 @@ export default function CameraTrackingPage() {
 
   const progressPct = Math.min(100, Math.round((frameCount / RECOMMENDED_FRAMES) * 100));
   const timerDisplay = formatTimer(elapsedSeconds, halfNumber === 2);
+  const stoppedFrameCount = stoppedCaptureRef.current?.frames.length ?? frameCount;
+  const backupFrameCount = phase === "stopped" || phase === "analyzing" ? stoppedFrameCount : frameCount;
+  const pendingBackupFrames = Math.max(0, backupFrameCount - syncedFrames);
 
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
@@ -1265,11 +1325,14 @@ export default function CameraTrackingPage() {
                 <span className="text-xs text-white font-medium">{frameCount} Frames</span>
               </div>
               <BatteryWarning variant="pill" />
-              {isHelper && syncedFrames > 0 && (
-                <div className="flex items-center gap-1 bg-primary/80 rounded-full px-2 py-0.5">
-                  <CloudUpload className="h-2.5 w-2.5 text-white" />
-                  <span className="text-[10px] text-white">{syncedFrames} sync</span>
-                </div>
+              {isHelper && (
+                <HelperBackupStatus
+                  confirmed={syncedFrames}
+                  pending={pendingBackupFrames}
+                  error={backupError}
+                  onRetry={() => { void uploadDelta(); }}
+                  compact
+                />
               )}
             </div>
 
@@ -1321,8 +1384,8 @@ export default function CameraTrackingPage() {
             <CheckCircle2 className="h-12 w-12 text-primary" />
             <p className="text-lg font-semibold text-white">Halbzeit-Pause</p>
             <p className="text-sm text-white/60 text-center px-8">
-              1. Halbzeit wurde hochgeladen.<br />
-              Analyse läuft im Hintergrund.
+              1. Halbzeit wurde bestätigt hochgeladen.<br />
+              Der Analyseauftrag wurde erstellt.
             </p>
             <Link to={`/matches/${matchId}/report`} className="flex items-center gap-2 bg-white/90 rounded-full px-4 py-2">
               <Eye className="h-4 w-4 text-primary" />
@@ -1336,16 +1399,32 @@ export default function CameraTrackingPage() {
             <Pause className="h-14 w-14 text-amber-400" />
             <p className="text-lg font-semibold text-white">Aufnahme pausiert</p>
             <p className="text-sm text-white/60 text-center">
-              {frameCount} Frames aufgenommen. Fortsetzen oder Analyse starten?
+              {stoppedCaptureRef.current?.phaseStr === "h1"
+                ? `${stoppedFrameCount} H1-Bilder sind lokal gesichert. Halbzeit-Upload wiederholen oder Aufnahme fortsetzen.`
+                : `${stoppedFrameCount} Frames aufgenommen. Fortsetzen oder sicher hochladen?`}
             </p>
+            {backupError && !isHelper && (
+              <p className="max-w-md text-center text-sm text-destructive">{backupError}</p>
+            )}
+            {isHelper && (
+              <HelperBackupStatus
+                confirmed={syncedFrames}
+                pending={pendingBackupFrames}
+                error={backupError}
+                onRetry={() => { void finalizeStop(); }}
+              />
+            )}
+            {isHelper && deltaFailures > 1 && (
+              <p className="text-xs text-warning">{deltaFailures} Sicherungsversuche fehlgeschlagen — erneuter Versuch bleibt möglich.</p>
+            )}
           </div>
         )}
 
         {phase === "done" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/90 gap-4">
             <CheckCircle2 className="h-16 w-16 text-primary" />
-            <p className="text-lg font-semibold">Analyse gestartet!</p>
-            <p className="text-sm text-muted-foreground">Die Analyse wird automatisch durchgeführt.</p>
+            <p className="text-lg font-semibold">Upload bestätigt</p>
+            <p className="text-sm text-muted-foreground">Der Analyseauftrag wurde erfolgreich erstellt.</p>
           </div>
         )}
       </div>
@@ -1424,7 +1503,12 @@ export default function CameraTrackingPage() {
               variant="destructive"
               className="w-full gap-2 h-12 text-base"
             >
-              <Square className="h-4 w-4" /> Endgültig stoppen & Analyse starten
+              <Square className="h-4 w-4" />
+              {stoppedCaptureRef.current?.phaseStr === "h1"
+                ? "Halbzeit-Upload erneut versuchen"
+                : backupError
+                  ? "Sicherung & Analyse erneut versuchen"
+                  : "Endgültig stoppen & Analyse starten"}
             </Button>
           </div>
         )}
@@ -1449,9 +1533,17 @@ export default function CameraTrackingPage() {
           <div className="space-y-3">
             <div className="flex items-center gap-2 justify-center">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span className="text-sm font-medium">Frames werden hochgeladen…</span>
+              <span className="text-sm font-medium">Aufnahme wird gesichert und Analyseauftrag erstellt…</span>
             </div>
             <Progress value={progress} />
+            {isHelper && (
+              <HelperBackupStatus
+                confirmed={syncedFrames}
+                pending={pendingBackupFrames}
+                error={backupError}
+                onRetry={() => { void finalizeStop(); }}
+              />
+            )}
           </div>
         )}
         {phase === "done" && (
