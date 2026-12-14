@@ -35,3 +35,18 @@ h2_simulated-Ergebnisse. Keine nachträgliche Änderung abgeschlossener Daten,
 keine Schema-/Rechteänderung, kein Frontend-Publish. Kein realer Zwei-Handy-
 oder vollständiger Live-KI-Test: Storage wird in den Integrationsregressionen
 lokal nachgebildet.
+
+# Burstbewusstes Sampling
+
+- [x] 360-Frame-Regression reproduzieren; synchronisierte Paare statt unabhängiger Kameraquoten auswählen
+- [x] Anfang/Ende, 3/4-Kamera-Fairness, gemischte und Legacy-/Single-Fälle testen
+- [x] 29 Edge-Tests, 17 Frontend-Tests und vollständiger analyze-match-Deno-Typecheck bestanden
+- [x] Nur analyze-match deployed; erwartete Live-Validierungsantwort 400 geprüft, kein Frontend-Publish
+
+Sampling-Prüfumfang: Der einzige produktive Aufrufer in analyze-match führt
+die pure Auswahl vor detectSyncBursts aus. Prompt, Kamerastempel und Telemetrie
+verwenden dieselbe selectedMeta-Liste (Code gelesen); Auswahl und Burst-Erkennung
+sind gemeinsam getestet. 360 Frames → 20 Bilder, zehn Paare, Zeitspanne
+0–5.370.000 ms; Kameraanteile bei 2/3/4 Kameras: 10/10, 7/6/7, 5/5/5/5.
+Live geprüft wurde nur die sichere Eingabevalidierung, keine echte KI-Analyse
+oder Zwei-Handy-Aufnahme. Bestehende abgeschlossene Daten bleiben unverändert.
