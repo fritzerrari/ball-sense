@@ -153,7 +153,7 @@ export default function Login() {
         }
 
         if (signUpData.session) {
-          await createClubForUser(signUpData.user.id);
+          await createClubForUser();
           toast.success("Konto erstellt! Willkommen bei FieldIQ.");
           navigate("/onboarding");
         } else {
@@ -167,26 +167,9 @@ export default function Login() {
     }
   };
 
-  const createClubForUser = async (userId: string) => {
-    const { data: club, error: clubError } = await supabase
-      .from("clubs")
-      .insert({ name: clubName.trim() })
-      .select("id")
-      .single();
-
-    if (clubError || !club) {
-      console.error("Club creation failed:", clubError);
-      return;
-    }
-
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({ club_id: club.id })
-      .eq("user_id", userId);
-
-    if (profileError) {
-      console.error("Profile update failed:", profileError);
-    }
+  const createClubForUser = async () => {
+    const { error } = await supabase.rpc("create_user_club", { _name: clubName.trim() });
+    if (error) throw error;
   };
 
   if (showInstallScreen) {

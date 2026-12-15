@@ -8,6 +8,13 @@
       "when": 1797263604947,
       "tag": "0000_tighten_storage_and_insert_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797313707118,
+      "tag": "0001_create_user_club_rpc",
+      "breakpoints": true
     }
   ]
 }

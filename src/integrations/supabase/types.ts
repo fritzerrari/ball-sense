@@ -2826,6 +2826,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      create_user_club: { Args: { _name: string }; Returns: string }
       current_portal_player_id: {
         Args: Record<PropertyKey, never>
         Returns: string

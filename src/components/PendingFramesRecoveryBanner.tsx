@@ -29,7 +29,7 @@ import {
   isOrphaned,
   type PendingFrameSession,
 } from "@/lib/frame-persistence";
-import { supabase } from "@/integrations/supabase/client";
+import { uploadPendingFrameSession } from "@/lib/frame-recovery";
 
 interface Props {
   /** Optional className for outer wrapper. */
@@ -45,41 +45,6 @@ function formatAge(ms: number): string {
   if (hours < 24) return `vor ${hours} Std`;
   const days = Math.floor(hours / 24);
   return `vor ${days} Tag${days === 1 ? "" : "en"}`;
-}
-
-async function uploadSession(session: PendingFrameSession): Promise<void> {
-  const camIdx = session.cameraIndex ?? 0;
-  // High chunk number to avoid colliding with live chunks 0..N
-  const chunkSuffix = 900 + (Math.floor(Date.now() / 1000) % 99);
-  const filePath = `${session.matchId}_cam${camIdx}_chunk_${chunkSuffix}.json`;
-  const body = JSON.stringify({
-    frames: session.frames,
-    timestamps: session.timestamps,
-    camera_index: camIdx,
-    captured_at: new Date(session.startedAt).toISOString(),
-    recovered: true,
-    half_number: session.halfNumber,
-  });
-  const { error } = await supabase.storage
-    .from("match-frames")
-    .upload(filePath, new Blob([body], { type: "application/json" }), { upsert: true });
-  if (error) throw error;
-
-  // Register a tracking_uploads row so the coverage UI sees this camera.
-  // Best-effort — may fail if user isn't authenticated for this match (e.g. helper without trainer JWT).
-  try {
-    await supabase.from("tracking_uploads").insert({
-      match_id: session.matchId,
-      camera_index: camIdx,
-      status: "uploaded",
-      upload_mode: "recovery",
-      chunks_received: 1,
-      frames_count: session.frames.length,
-      last_chunk_at: new Date().toISOString(),
-    });
-  } catch {
-    // Ignored — RLS may block, but the frames themselves are safely uploaded.
-  }
 }
 
 export default function PendingFramesRecoveryBanner({ className, variant = "default" }: Props) {
@@ -101,12 +66,12 @@ export default function PendingFramesRecoveryBanner({ className, variant = "defa
   const handleUpload = useCallback(async (session: PendingFrameSession) => {
     setBusyMatchId(session.matchId);
     try {
-      await uploadSession(session);
+      await uploadPendingFrameSession(session);
       await clearPendingFrames(session.matchId);
       toast.success(`${session.frames.length} Frames hochgeladen — werden in nächste Analyse einbezogen`);
       await refresh();
     } catch (err: any) {
-      toast.error(`Upload fehlgeschlagen: ${err?.message ?? "unbekannt"}`);
+      toast.error(`Upload fehlgeschlagen: ${err?.message ?? "unbekannt"}. Bilder bleiben lokal erhalten.`);
     } finally {
       setBusyMatchId(null);
     }

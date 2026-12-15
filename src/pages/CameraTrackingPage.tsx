@@ -21,6 +21,7 @@ import BatteryWarning from "@/components/BatteryWarning";
 import { useBatteryStatus, batterySeverity } from "@/hooks/use-battery-status";
 import { persistFrames, readPendingFrames, clearPendingFrames, isOrphaned } from "@/lib/frame-persistence";
 import PendingFramesRecoveryBanner from "@/components/PendingFramesRecoveryBanner";
+import { uploadPendingFrameSession } from "@/lib/frame-recovery";
 import {
   DeltaUploadCoordinator,
   clearBackupAfterConfirmedUpload,
@@ -385,7 +386,8 @@ export default function CameraTrackingPage() {
     })();
   }, [matchId, phase]);
 
-  // Recovery action: upload pending frames as a backfill chunk + clear local copy
+  // Recovery uses the same authenticated storage or validated helper gateway as
+  // normal uploads. The IndexedDB copy survives every unconfirmed attempt.
   const recoverPendingFrames = useCallback(async () => {
     if (!matchId) return;
     const pending = await readPendingFrames(matchId);
@@ -395,29 +397,16 @@ export default function CameraTrackingPage() {
     }
     setRecovering(true);
     try {
-      const camIdx = pending.cameraIndex ?? 0;
-      // Use a high chunk number to avoid colliding with existing chunks
-      const filePath = `${matchId}_cam${camIdx}_chunk_${900 + Math.floor(Date.now() / 1000) % 99}.json`;
-      const body = JSON.stringify({
-        frames: pending.frames,
-        timestamps: pending.timestamps,
-        camera_index: camIdx,
-        captured_at: new Date(pending.startedAt).toISOString(),
-        recovered: true,
-      });
-      const { error } = await supabase.storage
-        .from("match-frames")
-        .upload(filePath, new Blob([body], { type: "application/json" }), { upsert: true });
-      if (error) throw error;
+      await uploadPendingFrameSession(pending, { sessionToken: isHelper ? sessionToken : undefined });
       await clearPendingFrames(matchId);
       setPendingRecovery(null);
       toast.success(`${pending.frames.length} gerettete Frames hochgeladen`);
     } catch (err: any) {
-      toast.error(`Recovery fehlgeschlagen: ${err?.message ?? "unbekannt"}`);
+      toast.error(`Wiederherstellung fehlgeschlagen: ${err?.message ?? "unbekannt"}. Bilder bleiben lokal erhalten.`);
     } finally {
       setRecovering(false);
     }
-  }, [matchId]);
+  }, [matchId, isHelper, sessionToken]);
 
   // Clear persisted frames after successful finalize (called from finalizeStop below)
   const clearPersistedFrames = useCallback(async () => {

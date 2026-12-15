@@ -33,20 +33,44 @@ export default function RecordingGuard({ isRecording, frameCount, onVisibilityLo
     };
   }, [isRecording]);
 
-  // Wake lock
+  // Wake lock: browsers release it when the app goes to background. Re-acquire
+  // it on return, and invalidate late responses when recording has stopped.
   useEffect(() => {
     if (!isRecording) return;
+    let active = true;
+    let generation = 0;
+
     const requestWakeLock = async () => {
+      if (!active || document.hidden || wakeLockRef.current || !("wakeLock" in navigator)) return;
+      const requestGeneration = ++generation;
       try {
-        if ("wakeLock" in navigator) {
-          wakeLockRef.current = await (navigator as any).wakeLock.request("screen");
+        const sentinel: WakeLockSentinel = await (navigator as any).wakeLock.request("screen");
+        if (!active || document.hidden || requestGeneration !== generation) {
+          await sentinel.release();
+          return;
         }
-      } catch {}
+        wakeLockRef.current = sentinel;
+        sentinel.addEventListener("release", () => {
+          if (wakeLockRef.current === sentinel) wakeLockRef.current = null;
+          if (active && !document.hidden) void requestWakeLock();
+        }, { once: true });
+      } catch {
+        // Unsupported or temporarily denied — recording remains usable.
+      }
     };
-    requestWakeLock();
+    const handleWakeLockVisibility = () => {
+      if (!document.hidden) void requestWakeLock();
+    };
+
+    document.addEventListener("visibilitychange", handleWakeLockVisibility);
+    void requestWakeLock();
     return () => {
-      wakeLockRef.current?.release();
+      active = false;
+      generation += 1;
+      document.removeEventListener("visibilitychange", handleWakeLockVisibility);
+      const sentinel = wakeLockRef.current;
       wakeLockRef.current = null;
+      void sentinel?.release();
     };
   }, [isRecording]);
 

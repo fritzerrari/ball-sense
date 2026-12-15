@@ -50,3 +50,11 @@ sind gemeinsam getestet. 360 Frames → 20 Bilder, zehn Paare, Zeitspanne
 0–5.370.000 ms; Kameraanteile bei 2/3/4 Kameras: 10/10, 7/6/7, 5/5/5/5.
 Live geprüft wurde nur die sichere Eingabevalidierung, keine echte KI-Analyse
 oder Zwei-Handy-Aufnahme. Bestehende abgeschlossene Daten bleiben unverändert.
+
+# Onboarding- und Tracking-Härtung
+
+- [x] Vereinsanlage und Profilverknüpfung atomar sowie bei Wiederholung idempotent machen
+- [x] Helfer-Wiederherstellung über camera-ops bestätigen lassen; lokale Bilder bei Fehlern behalten
+- [x] Wake Lock nach App-Wechsel erneut anfordern und verspätete Antworten nach Stopp verwerfen
+- [ ] Regressionstests und automatische Buildprüfung auswerten
+- [ ] Vereinsanlage und Helfer-Wiederherstellung im realen Ablauf verifizieren

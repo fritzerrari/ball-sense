@@ -32,7 +32,7 @@ const STEPS = [
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { user, clubId, clubName, refreshClubData } = useAuth();
+  const { clubId, clubName, refreshClubData } = useAuth();
   const createPlayer = useCreatePlayer();
   const createField = useCreateField();
 
@@ -154,32 +154,17 @@ export default function Onboarding() {
   const saveClubDetails = async () => {
     let currentClubId = clubId;
 
-    // If no club exists, create one
+    // Create and link the club atomically. Returning the ID directly avoids a
+    // SELECT before the profile points at the new club.
     if (!currentClubId) {
       const name = newClubName.trim() || "Mein Verein";
-      const { data: club, error: clubError } = await supabase
-        .from("clubs")
-        .insert({ name })
-        .select("id")
-        .single();
-      if (clubError || !club) {
+      const { data: createdClubId, error: clubError } = await supabase
+        .rpc("create_user_club", { _name: name });
+      if (clubError || !createdClubId) {
         toast.error("Verein konnte nicht erstellt werden.");
-        throw clubError;
+        throw clubError ?? new Error("Vereins-ID fehlt");
       }
-      currentClubId = club.id;
-
-      // Link profile to club
-      if (user) {
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .update({ club_id: currentClubId })
-          .eq("user_id", user.id);
-        if (profileError) {
-          console.error("Profile update failed:", profileError);
-        }
-      }
-
-      // Refresh auth context so clubId is available for subsequent steps
+      currentClubId = createdClubId;
       await refreshClubData();
     }
 
@@ -244,21 +229,13 @@ export default function Onboarding() {
     if (saving) return;
     setSaving(true);
     try {
-      // Ensure a club exists so ProtectedRoute lets us through
+      // Ensure a club exists so ProtectedRoute lets us through. The RPC is
+      // idempotent, so a retry cannot leave a duplicate club behind.
       if (!clubId) {
         const name = newClubName.trim() || "Mein Verein";
-        const { data: club, error: clubError } = await supabase
-          .from("clubs")
-          .insert({ name })
-          .select("id")
-          .single();
-        if (clubError || !club) throw clubError;
-        if (user) {
-          await supabase
-            .from("profiles")
-            .update({ club_id: club.id })
-            .eq("user_id", user.id);
-        }
+        const { data: createdClubId, error: clubError } = await supabase
+          .rpc("create_user_club", { _name: name });
+        if (clubError || !createdClubId) throw clubError ?? new Error("Vereins-ID fehlt");
         await refreshClubData();
       }
       toast.success("Einrichtung übersprungen – du kannst alles später ergänzen.");
