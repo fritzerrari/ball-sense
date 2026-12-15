@@ -21,6 +21,8 @@ import BatteryWarning from "@/components/BatteryWarning";
 import { useBatteryStatus, batterySeverity } from "@/hooks/use-battery-status";
 import { persistFrames, readPendingFrames, clearPendingFrames, isOrphaned } from "@/lib/frame-persistence";
 import PendingFramesRecoveryBanner from "@/components/PendingFramesRecoveryBanner";
+import RecordingPowerSaver from "@/components/RecordingPowerSaver";
+import { recordingCameraConstraints } from "@/lib/recording-power";
 import { uploadPendingFrameSession } from "@/lib/frame-recovery";
 import {
   DeltaUploadCoordinator,
@@ -39,6 +41,7 @@ type StoppedCapture = {
 };
 
 const SESSION_STORAGE_KEY = "fieldiq_camera_session";
+const LOW_POWER_CAMERA = recordingCameraConstraints();
 
 interface StoredSession {
   matchId: string;
@@ -166,7 +169,9 @@ export default function CameraTrackingPage() {
   const [deltaFailures, setDeltaFailures] = useState(0);
   const [backupError, setBackupError] = useState<string | null>(null);
 
-  const ultraWide = useUltraWideCamera(videoRef);
+  const ultraWide = useUltraWideCamera(videoRef, LOW_POWER_CAMERA);
+  const [previewDimmed, setPreviewDimmed] = useState(false);
+  const recoveryAttemptedRef = useRef(new Set<string>());
 
   const [homeTeamName, setHomeTeamName] = useState("Heim");
   const [awayTeamName, setAwayTeamName] = useState("Gegner");
@@ -408,6 +413,13 @@ export default function CameraTrackingPage() {
     }
   }, [matchId, isHelper, sessionToken]);
 
+  useEffect(() => {
+    if (phase !== "setup" || !pendingRecovery || recovering || !navigator.onLine) return;
+    if (recoveryAttemptedRef.current.has(pendingRecovery.matchId)) return;
+    recoveryAttemptedRef.current.add(pendingRecovery.matchId);
+    void recoverPendingFrames();
+  }, [phase, pendingRecovery, recovering, recoverPendingFrames]);
+
   // Clear persisted frames after successful finalize (called from finalizeStop below)
   const clearPersistedFrames = useCallback(async () => {
     if (matchId) await clearPendingFrames(matchId);
@@ -626,7 +638,7 @@ export default function CameraTrackingPage() {
       } else {
         // Fallback: try standard getUserMedia
         const fallback = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { facingMode: "environment", ...LOW_POWER_CAMERA },
           audio: false,
         });
         streamRef.current = fallback;
@@ -1117,7 +1129,7 @@ export default function CameraTrackingPage() {
     ) : (
       <div className="min-h-[100dvh] bg-background">
         <div className="mx-auto max-w-md px-4 pt-4">
-          <PendingFramesRecoveryBanner className="mb-4" />
+          <PendingFramesRecoveryBanner className="mb-4" autoRecover />
         </div>
         <CameraCodeEntry onSuccess={handleCodeSuccess} />
       </div>
@@ -1140,6 +1152,13 @@ export default function CameraTrackingPage() {
         />
       )}
       <RecordingGuard isRecording={phase === "recording"} frameCount={frameCount} />
+      <RecordingPowerSaver
+        active={phase === "recording"}
+        confirmed={syncedFrames}
+        pending={pendingBackupFrames}
+        error={backupError}
+        onDimChange={setPreviewDimmed}
+      />
       <StopConfirmDialog
         open={showStopConfirm}
         onOpenChange={setShowStopConfirm}
@@ -1156,7 +1175,7 @@ export default function CameraTrackingPage() {
       />
 
       <div className="relative flex-1 bg-black">
-        <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay />
+        <video ref={videoRef} className={`absolute inset-0 w-full h-full object-cover ${previewDimmed ? "opacity-0" : ""}`} playsInline muted autoPlay />
 
         {/* Persistent role/device badge — visible in all live phases so trainer & helpers always know who is who */}
         {(phase === "ready" || phase === "recording" || phase === "halftime_pause" || phase === "stopped") && (

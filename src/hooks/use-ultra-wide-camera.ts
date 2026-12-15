@@ -39,7 +39,7 @@ type ZoomCapability = { min: number; max: number; step?: number };
  * 2. Fallback: Cycle through enumerated rear devices (older Android, some
  *    custom ROMs) when the active track has no `zoom` capability.
  */
-export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | null>) {
+export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | null>, lowPowerConstraints?: MediaTrackConstraints) {
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
   const [activeCameraIndex, setActiveCameraIndex] = useState(0);
   const [switching, setSwitching] = useState(false);
@@ -138,11 +138,13 @@ export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | 
               deviceId: { exact: targetDevice.deviceId },
               width: { ideal: 1920 },
               height: { ideal: 1080 },
+              ...lowPowerConstraints,
             }
           : {
               facingMode: "environment",
               width: { ideal: 1920 },
               height: { ideal: 1080 },
+              ...lowPowerConstraints,
             },
         audio: false,
       };
@@ -163,7 +165,7 @@ export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | 
         return null;
       }
     },
-    [detectCameras, activeCameraIndex, videoRef, inspectZoom],
+    [detectCameras, activeCameraIndex, videoRef, inspectZoom, lowPowerConstraints],
   );
 
   /**

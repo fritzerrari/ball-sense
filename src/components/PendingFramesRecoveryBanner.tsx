@@ -18,7 +18,7 @@
  *   - CameraTrackingPage (visible BEFORE code entry, so helpers see it instantly)
  *   - MatchReport (so the trainer can recover frames from any device they used)
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, CloudUpload, Trash2, LifeBuoy } from "lucide-react";
@@ -36,6 +36,7 @@ interface Props {
   className?: string;
   /** When true, banner is rendered with light-on-dark styling (over camera viewfinder). */
   variant?: "default" | "overlay";
+  autoRecover?: boolean;
 }
 
 function formatAge(ms: number): string {
@@ -47,10 +48,11 @@ function formatAge(ms: number): string {
   return `vor ${days} Tag${days === 1 ? "" : "en"}`;
 }
 
-export default function PendingFramesRecoveryBanner({ className, variant = "default" }: Props) {
+export default function PendingFramesRecoveryBanner({ className, variant = "default", autoRecover = false }: Props) {
   const [sessions, setSessions] = useState<PendingFrameSession[]>([]);
   const [busyMatchId, setBusyMatchId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const attempted = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     const all = await listPendingSessions();
@@ -76,6 +78,22 @@ export default function PendingFramesRecoveryBanner({ className, variant = "defa
       setBusyMatchId(null);
     }
   }, [refresh]);
+
+  useEffect(() => {
+    if (!autoRecover || busyMatchId || !navigator.onLine) return;
+    const next = sessions.find((session) => !attempted.current.has(session.matchId));
+    if (!next) return;
+    attempted.current.add(next.matchId);
+    void handleUpload(next);
+  }, [autoRecover, sessions, busyMatchId, handleUpload]);
+
+  useEffect(() => {
+    if (!autoRecover) return;
+    const retry = () => { attempted.current.clear(); void refresh(); };
+    const timer = window.setInterval(() => { void refresh(); }, 30_000);
+    window.addEventListener("online", retry);
+    return () => { window.clearInterval(timer); window.removeEventListener("online", retry); };
+  }, [autoRecover, refresh]);
 
   const handleDiscard = useCallback(async (session: PendingFrameSession) => {
     const ok = window.confirm(

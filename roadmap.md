@@ -59,3 +59,12 @@ oder Zwei-Handy-Aufnahme. Bestehende abgeschlossene Daten bleiben unverändert.
 - [x] 21 gezielte Regressionstests, vollständiger Lauf mit 22 Tests und automatische Buildprüfung bestanden
 - [x] Vereinsanlage, Überspringen und anonyme Helfer-Wiederherstellung mit echten Testkonten verifiziert
 - [x] Zusätzlich gefundene Klickblockade über dem Wiederherstellungshinweis behoben und erneut live getestet
+
+# Schutz bei langen Kameraaufnahmen
+
+- [x] Dunkelmodus nach 60 Sekunden mit sichtbarem Sicherungsstatus und Rückkehr zur Vorschau
+- [x] Kameralast durch 15 fps bei unveränderter Zielauflösung senken
+- [x] Unterbrochene Sicherungen beim Wiederöffnen automatisch versuchen; Fehler behalten
+- [x] 27 Tests bestanden, neue Dateien lint-geprüft, automatischer Build grün; mobiler/Desktop-Browser mit Testkamera und nachgebildeter Uploadbestätigung geprüft; keine Temperaturgarantie und kein Frontend-Publish
+
+Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht die Hardwarehelligkeit; Wirkung hängt vom Display ab. Live-Cloud-Rettung wurde in diesem Auftrag nicht erneut getestet.

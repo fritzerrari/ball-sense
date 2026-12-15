@@ -60,6 +60,8 @@
 
     --font-display: 'Space Grotesk', sans-serif;
     --font-body: 'Inter', sans-serif;
+    --recording-dark: 0 0% 0%;
+    --recording-dark-foreground: 160 5% 65%;
   }
 
   .dark {
@@ -149,6 +151,10 @@
 }
 
 @layer components {
+  .recording-dark-screen {
+    background: hsl(var(--recording-dark));
+    color: hsl(var(--recording-dark-foreground));
+  }
   .glass-card {
     @apply bg-card border border-border rounded-lg;
     box-shadow: var(--shadow-card);
