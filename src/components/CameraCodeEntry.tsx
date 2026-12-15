@@ -118,8 +118,8 @@ export default function CameraCodeEntry({ onSuccess }: CameraCodeEntryProps) {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col items-center justify-center p-6 safe-area-pad">
       {/* Background effects */}
-      <div className="absolute inset-0 field-grid opacity-10" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-primary/5 rounded-full blur-[80px]" />
+      <div className="pointer-events-none absolute inset-0 field-grid opacity-10" />
+      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-primary/5 rounded-full blur-[80px]" />
 
       <div className="w-full max-w-sm relative z-10 space-y-8 text-center">
         {/* Logo */}

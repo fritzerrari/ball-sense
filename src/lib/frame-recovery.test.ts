@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe("Helfer-Frame-Wiederherstellung", () => {
   it("nutzt die Kamera-Session und löscht lokale Bilder erst nach vollständiger Bestätigung", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
       success: true,
       chunk_index: recoveryChunkIndex(pending.startedAt),
       frames_in_chunk: 2,
