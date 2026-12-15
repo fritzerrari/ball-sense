@@ -56,5 +56,6 @@ oder Zwei-Handy-Aufnahme. Bestehende abgeschlossene Daten bleiben unverändert.
 - [x] Vereinsanlage und Profilverknüpfung atomar sowie bei Wiederholung idempotent machen
 - [x] Helfer-Wiederherstellung über camera-ops bestätigen lassen; lokale Bilder bei Fehlern behalten
 - [x] Wake Lock nach App-Wechsel erneut anfordern und verspätete Antworten nach Stopp verwerfen
-- [ ] Regressionstests und automatische Buildprüfung auswerten
-- [ ] Vereinsanlage und Helfer-Wiederherstellung im realen Ablauf verifizieren
+- [x] 21 gezielte Regressionstests, vollständiger Lauf mit 22 Tests und automatische Buildprüfung bestanden
+- [x] Vereinsanlage, Überspringen und anonyme Helfer-Wiederherstellung mit echten Testkonten verifiziert
+- [x] Zusätzlich gefundene Klickblockade über dem Wiederherstellungshinweis behoben und erneut live getestet
