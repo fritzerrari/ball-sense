@@ -294,7 +294,7 @@ export default function NewMatch() {
               <div>
                 <label className="mb-1 block text-sm text-muted-foreground flex items-center gap-2">
                   Mannschaft
-                  <span className="rounded-full bg-primary/15 text-primary text-[10px] px-1.5 py-0.5 font-semibold">NEU</span>
+                  <span className="rounded-full bg-primary/15 text-primary text-xs px-1.5 py-0.5 font-semibold">NEU</span>
                 </label>
                 <select
                   value={selectedTeamId}
@@ -327,7 +327,7 @@ export default function NewMatch() {
                     onChange={(e) => { setAwayName(e.target.value); setSelectedOpp(null); }}
                     onBlur={() => awayName.length >= 3 && !selectedOpp && searchOpponent()}
                     placeholder="z.B. FC Musterstadt"
-                    className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 pr-10 text-sm text-foreground placeholder:text-muted-foreground/50"
+                    className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 pr-10 text-sm text-foreground placeholder:text-muted-foreground"
                   />
                   <button
                     type="button"
@@ -392,7 +392,7 @@ export default function NewMatch() {
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">
                 Trikotfarben
-                <span className="text-xs text-muted-foreground/70 ml-1">— hilft der KI bei der Team-Zuordnung</span>
+                <span className="text-xs text-muted-foreground ml-1">— hilft der KI bei der Team-Zuordnung</span>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-3 py-2.5 h-12">
@@ -421,7 +421,7 @@ export default function NewMatch() {
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">
                 Spielidentität (Team-DNA)
-                <span className="text-xs text-muted-foreground/70 ml-1">— wie wollt ihr spielen?</span>
+                <span className="text-xs text-muted-foreground ml-1">— wie wollt ihr spielen?</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -445,7 +445,7 @@ export default function NewMatch() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground/70 mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 Optional — das Cockpit bewertet dann, wie nah ihr an eurer DNA gespielt habt.
               </p>
             </div>

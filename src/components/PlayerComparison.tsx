@@ -110,10 +110,10 @@ export default function PlayerComparison({ preselectedPlayer1, preselectedPlayer
             <ResponsiveContainer width="100%" height={300}>
               <RadarChart data={radarData}>
                 <PolarGrid stroke="hsl(var(--border))" />
-                <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                <PolarAngleAxis dataKey="metric" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
                 <Radar name={p1Name} dataKey="p1" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.2} strokeWidth={2} />
                 <Radar name={p2Name} dataKey="p2" stroke="hsl(0,70%,55%)" fill="hsl(0,70%,55%)" fillOpacity={0.15} strokeWidth={2} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
               </RadarChart>
             </ResponsiveContainer>
 
@@ -122,8 +122,8 @@ export default function PlayerComparison({ preselectedPlayer1, preselectedPlayer
                 <p className="text-xs text-muted-foreground mb-2">{de ? "Rating-Trend" : "Rating trend"}</p>
                 <ResponsiveContainer width="100%" height={160}>
                   <LineChart data={trendData}>
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                    <YAxis domain={[0, 10]} tick={{ fontSize: 10 }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                    <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
                     <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
                     <Line type="monotone" dataKey="p1Rating" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} name={p1Name} />
                     <Line type="monotone" dataKey="p2Rating" stroke="hsl(0,70%,55%)" strokeWidth={2} dot={{ r: 3 }} name={p2Name} />

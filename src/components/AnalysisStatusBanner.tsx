@@ -29,9 +29,9 @@ const colorMap = {
     border: "border-amber-500/30",
     bg: "bg-amber-500/8",
     iconBg: "bg-amber-500/15",
-    iconText: "text-amber-600 dark:text-amber-400",
-    text: "text-amber-700 dark:text-amber-300",
-    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+    iconText: "text-warning dark:text-warning",
+    text: "text-warning dark:text-warning",
+    badge: "bg-amber-500/15 text-warning dark:text-warning",
     progress: "[&>div]:bg-amber-500",
   },
   blue: {
@@ -47,9 +47,9 @@ const colorMap = {
     border: "border-emerald-500/30",
     bg: "bg-emerald-500/8",
     iconBg: "bg-emerald-500/15",
-    iconText: "text-emerald-600 dark:text-emerald-400",
-    text: "text-emerald-700 dark:text-emerald-300",
-    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    iconText: "text-success dark:text-success",
+    text: "text-success dark:text-success",
+    badge: "bg-emerald-500/15 text-success dark:text-success",
     progress: "[&>div]:bg-emerald-500",
   },
 };
@@ -61,7 +61,7 @@ export function AnalysisStatusBanner({ stage, coverageRatio = 1, isExtrapolated 
 
   if (compact) {
     return (
-      <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${colors.badge}`}>
+      <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${colors.badge}`}>
         <Icon className="h-3 w-3" />
         {info.label}
       </div>
@@ -79,7 +79,7 @@ export function AnalysisStatusBanner({ stage, coverageRatio = 1, isExtrapolated 
             <p className={`text-sm font-semibold ${colors.text}`}>
               Analyse-Status: {info.label}
             </p>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${colors.badge}`}>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${colors.badge}`}>
               {stage === "prognose" ? "LIVE" : stage === "vorläufig" ? "WIRD KORRIGIERT" : "VERIFIZIERT"}
             </span>
           </div>
@@ -89,7 +89,7 @@ export function AnalysisStatusBanner({ stage, coverageRatio = 1, isExtrapolated 
 
       {/* Progress bar */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-xs">
           <span className="text-muted-foreground">Datenqualität</span>
           <span className={`font-medium ${colors.text}`}>{info.progress}%</span>
         </div>
@@ -99,40 +99,40 @@ export function AnalysisStatusBanner({ stage, coverageRatio = 1, isExtrapolated 
       {/* Status details */}
       <div className="flex flex-wrap gap-2">
         {isExtrapolated && coverageRatio < 1 && (
-          <div className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/5 px-2.5 py-1 text-[10px] text-amber-700 dark:text-amber-400">
+          <div className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/5 px-2.5 py-1 text-xs text-warning dark:text-warning">
             <TrendingUp className="h-3 w-3" />
             {Math.round(coverageRatio * 100)}% Feld · Hochgerechnet
           </div>
         )}
         {playerCount !== undefined && (
-          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground">
             {playerCount > 32 ? `${playerCount} Tracks (unrealistisch)` : `${playerCount} Spieler zugeordnet`}
           </div>
         )}
         {framesAnalyzed !== undefined && (
-          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground">
             {framesAnalyzed} Frames analysiert
           </div>
         )}
         {camerasUsed !== undefined && camerasUsed > 0 && (
-          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground">
             {camerasUsed} Kamera{camerasUsed > 1 ? "s" : ""}
           </div>
         )}
         {stage === "prognose" && (
-          <div className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/5 px-2.5 py-1 text-[10px] text-amber-700 dark:text-amber-400">
+          <div className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/5 px-2.5 py-1 text-xs text-warning dark:text-warning">
             <AlertTriangle className="h-3 w-3" />
             Werte können sich noch ändern
           </div>
         )}
         {stage === "vorläufig" && (
-          <div className="flex items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/5 px-2.5 py-1 text-[10px] text-blue-700 dark:text-blue-400">
+          <div className="flex items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/5 px-2.5 py-1 text-xs text-blue-700 dark:text-blue-400">
             <RefreshCw className="h-3 w-3" />
             Auto-Nachberechnung aktiv
           </div>
         )}
         {stage === "final" && (
-          <div className="flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1 text-[10px] text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1 text-xs text-success dark:text-success">
             <CheckCircle2 className="h-3 w-3" />
             Qualitätsgeprüft
           </div>
@@ -152,7 +152,7 @@ export function MetricStatusIndicator({ stage, className = "" }: { stage: Analys
   const Icon = iconMap[info.icon];
 
   return (
-    <span className={`inline-flex items-center gap-0.5 text-[9px] font-medium ${colors.text} ${className}`} title={info.description}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${colors.text} ${className}`} title={info.description}>
       <Icon className="h-2.5 w-2.5" />
       {stage === "prognose" ? "~" : stage === "vorläufig" ? "○" : "✓"}
     </span>

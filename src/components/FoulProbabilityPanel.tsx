@@ -27,9 +27,9 @@ interface FoulEvent {
 
 const SEVERITY_STYLE: Record<FoulEvent["severity"], string> = {
   none: "bg-muted text-muted-foreground border-border",
-  foul: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-  yellow: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30",
-  red: "bg-red-500/15 text-red-400 border-red-500/30",
+  foul: "bg-amber-500/15 text-warning border-amber-500/30",
+  yellow: "bg-yellow-500/15 text-warning border-yellow-500/30",
+  red: "bg-red-500/15 text-red-card border-red-500/30",
 };
 
 const SEVERITY_LABEL: Record<FoulEvent["severity"], string> = {
@@ -70,7 +70,7 @@ export default function FoulProbabilityPanel({ matchId }: Props) {
         <CardContent className="py-8 text-center space-y-2">
           <Whistle className="h-8 w-8 text-muted-foreground/30 mx-auto" />
           <p className="text-sm text-muted-foreground">Keine Schiri-Assist-Bewertungen für dieses Spiel vorhanden.</p>
-          <p className="text-xs text-muted-foreground/70">Trainer können während/nach dem Spiel Zweikampfszenen zur Bewertung einreichen.</p>
+          <p className="text-xs text-muted-foreground">Trainer können während/nach dem Spiel Zweikampfszenen zur Bewertung einreichen.</p>
         </CardContent>
       </Card>
     );
@@ -82,27 +82,27 @@ export default function FoulProbabilityPanel({ matchId }: Props) {
         <div className="flex items-center gap-2">
           <Whistle className="h-4 w-4 text-primary" />
           <h3 className="font-semibold font-display text-sm">Schiri-Assist (KI)</h3>
-          <Badge variant="outline" className="text-[10px]">Beta</Badge>
+          <Badge variant="outline" className="text-xs">Beta</Badge>
         </div>
         <div className="rounded-md bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs flex items-start gap-2">
-          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-400" />
-          <span className="text-amber-400/90">KI-Einschätzung — kein Ersatz für Schiedsrichterentscheidungen.</span>
+          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-warning" />
+          <span className="text-warning/90">KI-Einschätzung — kein Ersatz für Schiedsrichterentscheidungen.</span>
         </div>
         <div className="space-y-2">
           {events.map((e) => (
             <div key={e.id} className="flex items-center gap-3 rounded-lg border border-border/50 bg-card/60 p-3">
-              <Badge variant="outline" className="text-[10px] shrink-0">{e.minute}'</Badge>
+              <Badge variant="outline" className="text-xs shrink-0">{e.minute}'</Badge>
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{e.description ?? "Zweikampfbewertung"}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {e.team !== "unknown" ? (e.team === "home" ? "Heim" : "Gast") : "—"}{e.zone ? ` · ${e.zone}` : ""}
                 </p>
               </div>
               <div className="text-right">
-                <Badge className={`text-[10px] ${SEVERITY_STYLE[e.severity]}`} variant="outline">
+                <Badge className={`text-xs ${SEVERITY_STYLE[e.severity]}`} variant="outline">
                   {SEVERITY_LABEL[e.severity]}
                 </Badge>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{Math.round(e.probability * 100)}%</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{Math.round(e.probability * 100)}%</p>
               </div>
             </div>
           ))}

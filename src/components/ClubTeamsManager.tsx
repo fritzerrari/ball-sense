@@ -176,11 +176,11 @@ export function ClubTeamsManager() {
               </div>
               <div className="flex gap-1">
                 {!t.is_default && (
-                  <Button size="sm" variant="ghost" onClick={() => setDefault(t.id)}>
+                  <Button size="icon" variant="ghost" onClick={() => setDefault(t.id)} aria-label={`${t.name} als Standard-Mannschaft festlegen`}>
                     <Star className="h-4 w-4" />
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => remove(t.id)}>
+                <Button size="icon" variant="ghost" onClick={() => remove(t.id)} aria-label={`${t.name} entfernen`}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

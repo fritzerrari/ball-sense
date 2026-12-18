@@ -29,7 +29,7 @@ export default function OpponentScoutReport({ data }: Props) {
         <div className="flex items-center gap-2">
           <Eye className="h-5 w-5 text-accent-foreground" />
           <h2 className="font-semibold font-display">{de ? "Gegner-Scouting" : "Opponent Scouting"}</h2>
-          <Badge variant="outline" className="text-[9px] border-accent/30 text-accent-foreground">
+          <Badge variant="outline" className="text-xs border-accent/30 text-accent-foreground">
             {de ? "KI-generiert" : "AI-generated"}
           </Badge>
         </div>
@@ -38,7 +38,7 @@ export default function OpponentScoutReport({ data }: Props) {
           <div className="rounded-xl border border-border bg-muted/30 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Target className="h-4 w-4 text-primary" />
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">
                 {de ? "Bevorzugte Angriffsseite" : "Preferred attack side"}
               </p>
             </div>
@@ -49,7 +49,7 @@ export default function OpponentScoutReport({ data }: Props) {
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Shield className="h-4 w-4 text-primary" />
-                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">
                   {de ? "Pressing-Verhalten" : "Pressing behavior"}
                 </p>
               </div>
@@ -61,7 +61,7 @@ export default function OpponentScoutReport({ data }: Props) {
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <div className="flex items-center gap-2 mb-2">
                 <ArrowRight className="h-4 w-4 text-primary" />
-                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">
                   {de ? "Umschalt-Tempo" : "Transition speed"}
                 </p>
               </div>

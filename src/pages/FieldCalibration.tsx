@@ -571,7 +571,7 @@ export default function FieldCalibration() {
             {/* This overlay MUST NOT intercept touches — pointer-events:none on every element */}
             <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center">
               {!imageUrl && (
-                <span className="pointer-events-none px-4 text-center text-sm text-muted-foreground/50">
+                <span className="pointer-events-none px-4 text-center text-sm text-muted-foreground">
                   Lade ein Bild hoch und klicke Ecke {Math.min(points.length + 1, 4)} von 4
                 </span>
               )}
@@ -669,7 +669,7 @@ export default function FieldCalibration() {
               ))}
             </div>
             {coverage !== "full" && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <p className="text-xs text-warning dark:text-warning flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 Teilfeld-Kalibrierung: Das Backend transformiert die Koordinaten automatisch auf das Gesamtfeld.
               </p>

@@ -24,7 +24,7 @@ export default function ShapeRecommendationCard({ data }: Props) {
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="rounded-2xl bg-primary/10 border border-primary/30 px-5 py-3 text-center min-w-[120px]">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Aufstellung</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Aufstellung</p>
               <p className="text-3xl font-bold font-display text-primary">{data.formation}</p>
             </div>
             <p className="text-sm leading-relaxed text-foreground/85 flex-1">{data.reasoning}</p>
@@ -33,7 +33,7 @@ export default function ShapeRecommendationCard({ data }: Props) {
             <div className="space-y-2 pt-2 border-t border-border/40">
               <div className="flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-semibold">Schlüsselrollen</p>
+                <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">Schlüsselrollen</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {data.key_roles.map((r, i) => (

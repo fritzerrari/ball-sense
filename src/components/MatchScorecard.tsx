@@ -53,7 +53,7 @@ function RadialGauge({ value, max = 10, size = 52, color, delay = 0 }: { value: 
 }
 
 export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kickoff }: Props) {
-  const ratingColor = rating.overall >= 7 ? "text-emerald-400" : rating.overall >= 5 ? "text-amber-400" : "text-red-400";
+  const ratingColor = rating.overall >= 7 ? "text-success" : rating.overall >= 5 ? "text-warning" : "text-red-card";
   const hasScore = rating.home_goals !== undefined && rating.away_goals !== undefined;
 
   return (
@@ -79,7 +79,7 @@ export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kicko
             >
               {rating.overall.toFixed(1)}
             </motion.div>
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Rating</span>
+            <span className="text-xs uppercase tracking-widest text-muted-foreground">Rating</span>
           </div>
 
           {/* Match Info + Score */}
@@ -88,7 +88,7 @@ export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kicko
               <div className="flex items-center gap-3 sm:gap-4">
                 <div className="flex-1 text-right min-w-0">
                   <p className="font-bold font-display text-sm sm:text-base truncate text-primary">{homeTeam}</p>
-                  <p className="text-[9px] text-primary/60 uppercase tracking-wider">Heim</p>
+                  <p className="text-xs text-primary/60 uppercase tracking-wider">Heim</p>
                 </div>
                 <motion.div
                   initial={{ scale: 0 }}
@@ -102,7 +102,7 @@ export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kicko
                 </motion.div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold font-display text-sm sm:text-base truncate text-destructive">{awayTeam}</p>
-                  <p className="text-[9px] text-destructive/60 uppercase tracking-wider">Gegner</p>
+                  <p className="text-xs text-destructive/60 uppercase tracking-wider">Gegner</p>
                 </div>
               </div>
             ) : (
@@ -114,7 +114,7 @@ export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kicko
                 </h2>
               </div>
             )}
-            <p className="text-[11px] text-muted-foreground mt-1 text-center">
+            <p className="text-xs text-muted-foreground mt-1 text-center">
               {new Date(date).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
               {kickoff && ` · ${kickoff}`}
             </p>
@@ -126,7 +126,7 @@ export default function MatchScorecard({ rating, homeTeam, awayTeam, date, kicko
           {SUB_SCORES.map((s, i) => (
             <div key={s.key} className="flex flex-col items-center gap-1">
               <RadialGauge value={rating[s.key]} color={s.color} delay={0.3 + i * 0.12} />
-              <span className="text-[9px] text-muted-foreground font-medium">{s.label}</span>
+              <span className="text-xs text-muted-foreground font-medium">{s.label}</span>
             </div>
           ))}
         </div>

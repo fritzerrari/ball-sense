@@ -74,9 +74,9 @@ const CATEGORY_ICONS: Record<string, typeof Target> = {
 };
 
 const CONFIDENCE_STYLES: Record<string, { bg: string; text: string; label: string; reason: string }> = {
-  high: { bg: "bg-emerald-500/10", text: "text-emerald-500", label: "Belastbar", reason: "Hohe Datendichte und konsistente Muster erkannt" },
-  medium: { bg: "bg-amber-500/10", text: "text-amber-500", label: "Eingeschränkt", reason: "Teilweise Datenlücken, Muster plausibel aber nicht eindeutig" },
-  estimated: { bg: "bg-orange-500/10", text: "text-orange-500", label: "Geschätzt", reason: "Wenig Datenpunkte, KI-Hochrechnung auf Basis verfügbarer Frames" },
+  high: { bg: "bg-emerald-500/10", text: "text-success", label: "Belastbar", reason: "Hohe Datendichte und konsistente Muster erkannt" },
+  medium: { bg: "bg-amber-500/10", text: "text-warning", label: "Eingeschränkt", reason: "Teilweise Datenlücken, Muster plausibel aber nicht eindeutig" },
+  estimated: { bg: "bg-orange-500/10", text: "text-warning", label: "Geschätzt", reason: "Wenig Datenpunkte, KI-Hochrechnung auf Basis verfügbarer Frames" },
 };
 
 interface ReportSection {
@@ -547,7 +547,7 @@ export default function MatchReport() {
                   const highConf = sections.filter(s => s.confidence === "high").length;
                   const qualityPct = totalSections > 0 ? Math.round((highConf / totalSections) * 100) : 0;
                   const qualityLabel = qualityPct >= 80 ? "Sehr gut" : qualityPct >= 60 ? "Gut" : qualityPct >= 40 ? "Ausreichend" : "Eingeschränkt";
-                  const qualityColor = qualityPct >= 80 ? "text-emerald-500" : qualityPct >= 60 ? "text-primary" : qualityPct >= 40 ? "text-amber-500" : "text-orange-500";
+                  const qualityColor = qualityPct >= 80 ? "text-success" : qualityPct >= 60 ? "text-primary" : qualityPct >= 40 ? "text-warning" : "text-warning";
                   return (
                     <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm px-4 py-2.5">
                       <div className="flex items-center gap-2">
@@ -556,7 +556,7 @@ export default function MatchReport() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className={`text-sm font-bold font-display ${qualityColor}`}>{qualityPct}% {qualityLabel}</span>
-                        <span className="text-[10px] text-muted-foreground">{highConf}/{totalSections} belastbar</span>
+                        <span className="text-xs text-muted-foreground">{highConf}/{totalSections} belastbar</span>
                       </div>
                     </div>
                   );
@@ -617,14 +617,14 @@ export default function MatchReport() {
                                       <h3 className="font-medium text-sm flex-1">{ins.title}</h3>
                                       {typeof impactScore === "number" && (
                                         <span className={`text-xs font-bold font-display ${
-                                          impactScore >= 8 ? "text-emerald-500" : impactScore >= 5 ? "text-amber-500" : "text-muted-foreground"
+                                          impactScore >= 8 ? "text-success" : impactScore >= 5 ? "text-warning" : "text-muted-foreground"
                                         }`}>
                                           {impactScore}/10
                                         </span>
                                       )}
                                     </div>
                                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{description}</p>
-                                    <Badge variant="outline" className={`mt-2 text-[10px] ${conf.bg} ${conf.text} border-0 cursor-help`} title={conf.reason}>
+                                    <Badge variant="outline" className={`mt-2 text-xs ${conf.bg} ${conf.text} border-0 cursor-help`} title={conf.reason}>
                                       {conf.label}
                                     </Badge>
                                   </div>
@@ -656,12 +656,12 @@ export default function MatchReport() {
                         <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
                           <CardContent className="pt-5">
                             <div className="flex items-center gap-2 mb-3">
-                              <AlertTriangle className="h-4 w-4 text-amber-500" />
+                              <AlertTriangle className="h-4 w-4 text-warning" />
                               <h3 className="font-medium text-sm">Gefährdungszonen</h3>
                             </div>
                             <div className="space-y-2">
                               <div>
-                                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
+                                <p className="text-xs uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
                                 <div className="flex gap-1.5 mt-1">
                                   {(dangerZones.data?.home_attack_zones ?? []).map((z: string) => (
                                     <Badge key={z} variant="secondary" className="capitalize">{z === "left" ? "Links" : z === "right" ? "Rechts" : "Zentrum"}</Badge>
@@ -670,10 +670,10 @@ export default function MatchReport() {
                               </div>
                               {dangerZones.data?.home_vulnerable_zones?.length > 0 && (
                                 <div>
-                                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground mt-2">Verwundbar</p>
+                                  <p className="text-xs uppercase tracking-widest text-muted-foreground mt-2">Verwundbar</p>
                                   <div className="flex gap-1.5 mt-1">
                                     {dangerZones.data.home_vulnerable_zones.map((z: string) => (
-                                      <Badge key={z} variant="outline" className="text-amber-500 border-amber-500/30">{z}</Badge>
+                                      <Badge key={z} variant="outline" className="text-warning border-amber-500/30">{z}</Badge>
                                     ))}
                                   </div>
                                 </div>
@@ -692,11 +692,11 @@ export default function MatchReport() {
                             <div className="grid grid-cols-2 gap-3">
                               <div className="rounded-lg bg-muted/30 p-2.5 text-center">
                                 <p className="text-2xl font-bold font-display">{chances.data?.home_chances ?? "?"}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase">Heim</p>
+                                <p className="text-xs text-muted-foreground uppercase">Heim</p>
                               </div>
                               <div className="rounded-lg bg-muted/30 p-2.5 text-center">
                                 <p className="text-2xl font-bold font-display">{chances.data?.away_chances ?? "?"}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase">Gast</p>
+                                <p className="text-xs text-muted-foreground uppercase">Gast</p>
                               </div>
                             </div>
                             {chances.data?.pattern_notes && (
@@ -714,12 +714,12 @@ export default function MatchReport() {
                   <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
                     <CardContent className="pt-5">
                       <div className="flex items-center gap-2 mb-3">
-                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                        <AlertTriangle className="h-4 w-4 text-warning" />
                         <h3 className="font-medium text-sm">Gefährdungszonen</h3>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
-                          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
                           <div className="flex gap-1.5 mt-1 flex-wrap">
                             {(dangerZones.data?.home_attack_zones ?? []).map((z: string) => (
                               <Badge key={z} variant="secondary" className="capitalize">{z === "left" ? "Links" : z === "right" ? "Rechts" : "Zentrum"}</Badge>
@@ -728,10 +728,10 @@ export default function MatchReport() {
                         </div>
                         {dangerZones.data?.home_vulnerable_zones?.length > 0 && (
                           <div>
-                            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Verwundbar</p>
+                            <p className="text-xs uppercase tracking-widest text-muted-foreground">Verwundbar</p>
                             <div className="flex gap-1.5 mt-1 flex-wrap">
                               {dangerZones.data.home_vulnerable_zones.map((z: string) => (
-                                <Badge key={z} variant="outline" className="text-amber-500 border-amber-500/30">{z}</Badge>
+                                <Badge key={z} variant="outline" className="text-warning border-amber-500/30">{z}</Badge>
                               ))}
                             </div>
                           </div>
@@ -792,7 +792,7 @@ export default function MatchReport() {
                 {/* 5. KI-Gamechanger + Visualisierungen */}
                 <div className="flex items-center gap-2 pt-2">
                   <div className="h-px flex-1 bg-border/50" />
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">KI-Gamechanger</span>
+                  <span className="text-xs uppercase tracking-widest text-muted-foreground">KI-Gamechanger</span>
                   <div className="h-px flex-1 bg-border/50" />
                 </div>
 
@@ -820,7 +820,7 @@ export default function MatchReport() {
                   <>
                     <div className="flex items-center gap-2 pt-2">
                       <div className="h-px flex-1 bg-border/50" />
-                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">Visuelle Analysen</span>
+                      <span className="text-xs uppercase tracking-widest text-muted-foreground">Visuelle Analysen</span>
                       <div className="h-px flex-1 bg-border/50" />
                     </div>
                     {hasHighlights && id && (
@@ -930,12 +930,12 @@ export default function MatchReport() {
                                 <div className="flex items-center gap-2">
                                   <h3 className="font-medium text-sm">{rec.title}</h3>
                                   {rec.priority === 1 && (
-                                    <Badge className="bg-primary/10 text-primary border-0 text-[10px]">Priorität</Badge>
+                                    <Badge className="bg-primary/10 text-primary border-0 text-xs">Priorität</Badge>
                                   )}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{rec.description}</p>
                                 {rec.linked_pattern && (
-                                  <p className="text-[10px] text-muted-foreground/70 mt-2 flex items-center gap-1">
+                                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
                                     <ChevronRight className="h-3 w-3" />
                                     Basiert auf: {rec.linked_pattern}
                                   </p>

@@ -267,7 +267,7 @@ Antworte NUR mit dem JSON-Array, kein anderer Text.`,
                 <td className="py-3 px-4 font-medium">{g.brand}</td>
                 <td className="py-3 px-4 text-muted-foreground">{g.model}</td>
                 <td className="py-3 px-4">
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-xs">
                     {Array.isArray(g.guide_chapters) ? g.guide_chapters.length : 0} Kapitel
                   </Badge>
                 </td>
@@ -328,7 +328,7 @@ Antworte NUR mit dem JSON-Array, kein anderer Text.`,
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Kapitel ({chapters.length})</span>
-            <Button variant="outline" size="sm" onClick={addChapter} className="text-xs h-7">
+            <Button variant="outline" size="sm" onClick={addChapter} className="text-xs h-11 md:h-7">
               <Plus className="h-3 w-3 mr-1" /> Kapitel hinzufügen
             </Button>
           </div>
@@ -381,7 +381,7 @@ Antworte NUR mit dem JSON-Array, kein anderer Text.`,
                     <img src={ch.image_url} alt="" className="h-8 w-8 rounded object-cover border border-border" />
                     <button
                       onClick={() => updateChapter(i, "image_url", "")}
-                      className="text-[10px] text-destructive hover:underline"
+                      className="text-xs text-destructive hover:underline"
                     >
                       Entfernen
                     </button>

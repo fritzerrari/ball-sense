@@ -249,7 +249,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                     <select
                       value={eventType}
                       onChange={(e) => setEventType(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                     >
                       {EVENT_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
@@ -263,7 +263,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                       value={minute}
                       onChange={(e) => setMinute(e.target.value)}
                       placeholder="z.B. 67"
-                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                     />
                   </div>
                 </div>
@@ -296,7 +296,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                     value={playerName}
                     onChange={(e) => setPlayerName(e.target.value)}
                     placeholder="Name eingeben…"
-                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                   />
                 </div>
 
@@ -308,7 +308,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                       value={relatedPlayerName}
                       onChange={(e) => setRelatedPlayerName(e.target.value)}
                       placeholder="Name eingeben…"
-                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                     />
                   </div>
                 )}
@@ -320,7 +320,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                      className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                     />
                   </div>
                 )}
@@ -337,7 +337,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
             <Card className="border-amber-500/20">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-display flex items-center gap-2">
-                  <Camera className="h-4 w-4 text-amber-500" />
+                  <Camera className="h-4 w-4 text-warning" />
                   Erkannte Events ({suggestions.length})
                 </CardTitle>
               </CardHeader>
@@ -351,16 +351,16 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                         {EVENT_LABELS[ev.event_type] ?? ev.event_type}
                         {ev.player_name && ` · ${ev.player_name}`}
                         {lowConfidence && (
-                          <span className="ml-2 inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                          <span className="ml-2 inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-warning dark:text-warning">
                             Bitte prüfen
                           </span>
                         )}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">{ev.team === "home" ? "H" : "G"}</span>
+                      <span className="text-xs text-muted-foreground">{ev.team === "home" ? "H" : "G"}</span>
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 w-7 p-0"
+                        className="h-11 md:h-7 w-11 md:w-7 p-0"
                         disabled={importingIdx === idx}
                         onClick={() => importSuggestion(idx)}
                       >
@@ -373,7 +373,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 w-7 p-0"
+                        className="h-11 md:h-7 w-11 md:w-7 p-0"
                         onClick={() => setSuggestions((prev) => prev.filter((_, i) => i !== idx))}
                       >
                         <X className="h-3.5 w-3.5 text-muted-foreground" />
@@ -454,7 +454,7 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                 {scoreSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                 Ergebnis speichern
               </Button>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Das korrigierte Ergebnis wird in der Analyse als „Ground Truth" verwendet.
               </p>
             </CardContent>
@@ -480,11 +480,11 @@ export default function PostMatchEventEditor({ matchId, onEventsChanged }: Props
                         <span className="text-muted-foreground"> → {ev.related_player_name}</span>
                       )}
                     </span>
-                    <span className="text-[10px] text-muted-foreground">{ev.team === "home" ? "H" : "G"}</span>
+                    <span className="text-xs text-muted-foreground">{ev.team === "home" ? "H" : "G"}</span>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                      className="h-11 md:h-7 w-11 md:w-7 p-0 text-destructive hover:text-destructive"
                       onClick={() => handleDelete(ev.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />

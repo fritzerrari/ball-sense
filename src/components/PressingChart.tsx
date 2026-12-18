@@ -41,14 +41,14 @@ export default function PressingChart({ data, intervalSec }: Props) {
 
         <div className="grid sm:grid-cols-2 gap-3 mb-2">
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Ø Pressing-Höhe Heim" : "Avg pressing height home"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Ø Pressing-Höhe Heim" : "Avg pressing height home"}</p>
             <p className="text-lg font-bold font-display mt-1">{avgHomePressing.toFixed(0)}%</p>
-            <p className="text-[10px] text-muted-foreground">{avgHomePressing > 60 ? (de ? "Hohes Pressing" : "High pressing") : avgHomePressing > 40 ? (de ? "Mittleres Pressing" : "Medium pressing") : (de ? "Tiefes Pressing" : "Low pressing")}</p>
+            <p className="text-xs text-muted-foreground">{avgHomePressing > 60 ? (de ? "Hohes Pressing" : "High pressing") : avgHomePressing > 40 ? (de ? "Mittleres Pressing" : "Medium pressing") : (de ? "Tiefes Pressing" : "Low pressing")}</p>
           </div>
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Ø Pressing-Höhe Gast" : "Avg pressing height away"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Ø Pressing-Höhe Gast" : "Avg pressing height away"}</p>
             <p className="text-lg font-bold font-display mt-1">{avgAwayPressing.toFixed(0)}%</p>
-            <p className="text-[10px] text-muted-foreground">{avgAwayPressing > 60 ? (de ? "Hohes Pressing" : "High pressing") : avgAwayPressing > 40 ? (de ? "Mittleres Pressing" : "Medium pressing") : (de ? "Tiefes Pressing" : "Low pressing")}</p>
+            <p className="text-xs text-muted-foreground">{avgAwayPressing > 60 ? (de ? "Hohes Pressing" : "High pressing") : avgAwayPressing > 40 ? (de ? "Mittleres Pressing" : "Medium pressing") : (de ? "Tiefes Pressing" : "Low pressing")}</p>
           </div>
         </div>
 
@@ -56,8 +56,8 @@ export default function PressingChart({ data, intervalSec }: Props) {
           <p className="text-xs text-muted-foreground mb-2">{de ? "Pressing-Höhe im Spielverlauf" : "Pressing height over time"}</p>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={chartData}>
-              <XAxis dataKey="minute" tick={{ fontSize: 10 }} label={{ value: "Min", position: "insideBottomRight", offset: -5, fontSize: 10 }} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+              <XAxis dataKey="minute" tick={{ fontSize: 12 }} label={{ value: "Min", position: "insideBottomRight", offset: -5, fontSize: 12 }} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
               <Line type="monotone" dataKey="homePress" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} name={de ? "Heim" : "Home"} />
               <Line type="monotone" dataKey="awayPress" stroke="hsl(0,70%,55%)" strokeWidth={2} dot={{ r: 3 }} name={de ? "Gast" : "Away"} />
@@ -69,8 +69,8 @@ export default function PressingChart({ data, intervalSec }: Props) {
           <p className="text-xs text-muted-foreground mb-2">{de ? "Kompaktheit (je niedriger, desto kompakter)" : "Compactness (lower = more compact)"}</p>
           <ResponsiveContainer width="100%" height={160}>
             <AreaChart data={chartData}>
-              <XAxis dataKey="minute" tick={{ fontSize: 10 }} />
-              <YAxis domain={[0, 80]} tick={{ fontSize: 10 }} />
+              <XAxis dataKey="minute" tick={{ fontSize: 12 }} />
+              <YAxis domain={[0, 80]} tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
               <Area type="monotone" dataKey="homeCompact" fill="hsl(var(--primary) / 0.15)" stroke="hsl(var(--primary))" strokeWidth={1.5} name={de ? "Heim" : "Home"} />
               <Area type="monotone" dataKey="awayCompact" fill="hsl(0,70%,55%, 0.1)" stroke="hsl(0,70%,55%)" strokeWidth={1.5} name={de ? "Gast" : "Away"} />

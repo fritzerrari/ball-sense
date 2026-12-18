@@ -142,7 +142,7 @@ export function CoachSummary({
       <div className="relative space-y-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 py-1 text-[10px] uppercase tracking-[0.24em] text-muted-foreground backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 py-1 text-xs uppercase tracking-[0.24em] text-muted-foreground backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               Coach Summary
             </div>
@@ -168,7 +168,7 @@ export function CoachSummary({
           <div className="rounded-3xl border border-border bg-background/70 p-4 backdrop-blur-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Spielkontrolle</p>
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Spielkontrolle</p>
                 <h3 className="mt-2 text-lg font-semibold font-display">{controlLeader}</h3>
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -183,7 +183,7 @@ export function CoachSummary({
           <div className="rounded-3xl border border-border bg-background/70 p-4 backdrop-blur-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Risiko & Datenqualität</p>
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Risiko & Datenqualität</p>
                 <h3 className="mt-2 text-lg font-semibold font-display">
                   {qualityCandidate?.players?.name ? qualityCandidate.players.name : "Keine Auffälligkeit"}
                 </h3>
@@ -231,7 +231,7 @@ export function CoachSummary({
           <div className="rounded-3xl border border-border bg-background/70 p-4 backdrop-blur-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Coaching-Empfehlung</p>
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Coaching-Empfehlung</p>
                 <h3 className="mt-2 text-lg font-semibold font-display">Nächste Aktion</h3>
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -244,24 +244,24 @@ export function CoachSummary({
 
         <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-4">
           <div className="rounded-2xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Ballbesitz</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Ballbesitz</p>
             <p className="mt-2 text-lg font-bold font-display">{homeTeamStats?.possession_pct ? `${round(homeTeamStats.possession_pct, 0)}%` : "—"}</p>
             <p className="text-xs text-muted-foreground">{clubName}</p>
           </div>
           <div className="rounded-2xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Passquote</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Passquote</p>
             <p className="mt-2 text-lg font-bold font-display">{homeAgg.hasTacticalData && homeAgg.passAccuracy ? `${homeAgg.passAccuracy}%` : "—"}</p>
             <p className="text-xs text-muted-foreground">{homeAgg.hasTacticalData ? "Aufbauqualität" : "Keine Ballerkennung"}</p>
           </div>
           <div className="rounded-2xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Zweikampfquote</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Zweikampfquote</p>
             <p className="mt-2 text-lg font-bold font-display">{homeAgg.hasTacticalData && homeAgg.duelRate ? `${homeAgg.duelRate}%` : "—"}</p>
             <p className="text-xs text-muted-foreground">{homeAgg.hasTacticalData ? "Defensivpräsenz" : "Keine Ballerkennung"}</p>
           </div>
           <div className="rounded-2xl border border-border bg-background/60 p-3 sm:col-span-3 xl:col-span-1">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Fokusspieler</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Fokusspieler</p>
                 <p className="mt-2 truncate text-lg font-bold font-display">{focusPlayer?.players?.name ?? "—"}</p>
                 <p className="text-xs text-muted-foreground">{focusPlayer?.ball_recoveries ?? 0} Ballgewinne · Rating {focusPlayer?.rating ? round(focusPlayer.rating, 1) : "—"}</p>
               </div>
@@ -274,8 +274,8 @@ export function CoachSummary({
 
         {!homeAgg.hasTacticalData && homePlayerStats.length > 0 && (
           <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
-            <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">⚠ Taktische KPIs nicht verfügbar</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-warning dark:text-warning font-medium">⚠ Taktische KPIs nicht verfügbar</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
               Ballkontakte, Pässe und Zweikämpfe erfordern Ballerkennung. Tore und Karten müssen über den Event-Ticker während des Spiels erfasst werden.
             </p>
           </div>

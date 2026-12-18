@@ -143,7 +143,7 @@ export default function ParentManage() {
           </h2>
           {sub.has_push ? (
             <>
-              <div className="flex items-center gap-2 text-sm text-emerald-600">
+              <div className="flex items-center gap-2 text-sm text-success">
                 <CheckCircle2 className="h-4 w-4" /> Auf diesem Gerät aktiviert
               </div>
               <Button variant="outline" onClick={disablePush} disabled={saving}>

@@ -36,9 +36,9 @@ export default function PlayerFormCurve({ data }: PlayerFormCurveProps) {
       <CardContent>
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={chartData}>
-            <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-            <YAxis yAxisId="left" domain={[0, 10]} tick={{ fontSize: 10 }} />
-            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} hide />
+            <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+            <YAxis yAxisId="left" domain={[0, 10]} tick={{ fontSize: 12 }} />
+            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} hide />
             <Tooltip
               contentStyle={{
                 fontSize: 12,

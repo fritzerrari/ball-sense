@@ -278,7 +278,7 @@ export default function AdminUsers() {
                       <div className="flex items-center gap-2">
                         <div className={`w-2 h-2 rounded-full shrink-0 ${u.banned ? "bg-destructive" : u.confirmed ? "bg-emerald-400" : "bg-yellow-400"}`} />
                         <span className="font-medium text-xs sm:text-sm truncate max-w-[180px]">{u.email}</span>
-                        {isSelf && <Badge variant="outline" className="text-[9px] px-1">Du</Badge>}
+                        {isSelf && <Badge variant="outline" className="text-xs px-1">Du</Badge>}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground text-xs hidden md:table-cell">
@@ -293,7 +293,7 @@ export default function AdminUsers() {
                           <Badge
                             key={r.id}
                             variant={r.role === "admin" ? "default" : "secondary"}
-                            className="text-[10px] gap-0.5 cursor-pointer hover:bg-destructive/20"
+                            className="text-xs gap-0.5 cursor-pointer hover:bg-destructive/20"
                             onClick={() => {
                               if (isSelf && r.role === "admin") {
                                 toast.error("Du kannst dir nicht selbst die Admin-Rolle entziehen");
@@ -311,11 +311,11 @@ export default function AdminUsers() {
                     </td>
                     <td className="py-3 px-4 hidden sm:table-cell">
                       {u.banned ? (
-                        <Badge variant="destructive" className="text-[10px]"><ShieldAlert className="h-2.5 w-2.5 mr-0.5" />Gesperrt</Badge>
+                        <Badge variant="destructive" className="text-xs"><ShieldAlert className="h-2.5 w-2.5 mr-0.5" />Gesperrt</Badge>
                       ) : u.confirmed ? (
-                        <Badge variant="secondary" className="text-[10px]"><ShieldCheck className="h-2.5 w-2.5 mr-0.5" />Aktiv</Badge>
+                        <Badge variant="secondary" className="text-xs"><ShieldCheck className="h-2.5 w-2.5 mr-0.5" />Aktiv</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">Unbestätigt</Badge>
+                        <Badge variant="outline" className="text-xs">Unbestätigt</Badge>
                       )}
                     </td>
                     <td className="py-3 px-4 text-muted-foreground text-xs hidden lg:table-cell">
@@ -324,14 +324,14 @@ export default function AdminUsers() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1">
                         <Button
-                          variant="ghost" size="icon" className="h-7 w-7"
+                          variant="ghost" size="icon" className="h-11 md:h-7 w-11 md:w-7"
                           onClick={() => setEditingUser(u)}
                           title="Bearbeiten"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         <Select onValueChange={(val) => addRole.mutate({ userId: u.id, role: val })}>
-                          <SelectTrigger className="h-7 w-24 text-[10px]">
+                          <SelectTrigger className="h-7 w-24 text-xs">
                             <SelectValue placeholder="Rolle +" />
                           </SelectTrigger>
                           <SelectContent>
@@ -341,22 +341,22 @@ export default function AdminUsers() {
                           </SelectContent>
                         </Select>
                         <Button
-                          variant="ghost" size="icon" className="h-7 w-7"
+                          variant="ghost" size="icon" className="h-11 md:h-7 w-11 md:w-7"
                           onClick={() => setBanUserId({ id: u.id, ban: !u.banned })}
                           disabled={isSelf}
                           title={u.banned ? "Entsperren" : "Sperren"}
                         >
-                          {u.banned ? <Unlock className="h-3.5 w-3.5 text-emerald-400" /> : <Lock className="h-3.5 w-3.5 text-yellow-400" />}
+                          {u.banned ? <Unlock className="h-3.5 w-3.5 text-success" /> : <Lock className="h-3.5 w-3.5 text-warning" />}
                         </Button>
                         <Button
-                          variant="ghost" size="icon" className="h-7 w-7"
+                          variant="ghost" size="icon" className="h-11 md:h-7 w-11 md:w-7"
                           onClick={() => resetPassword.mutate(u.email)}
                           title="Passwort zurücksetzen"
                         >
                           <KeyRound className="h-3.5 w-3.5" />
                         </Button>
                         <Button
-                          variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
+                          variant="ghost" size="icon" className="h-11 md:h-7 w-11 md:w-7 text-destructive hover:text-destructive"
                           onClick={() => setDeleteUserId(u.id)}
                           disabled={isSelf}
                           title="Löschen"

@@ -101,7 +101,7 @@ export default function PreMatchBriefing({ matchId }: Props) {
             <div className="flex items-center gap-2 mb-1">
               <FileText className="h-4 w-4 text-primary" />
               <h3 className="font-semibold font-display">Pre-Match-Briefing</h3>
-              <Badge variant="outline" className="text-[10px]">3 Seiten</Badge>
+              <Badge variant="outline" className="text-xs">3 Seiten</Badge>
             </div>
             <h2 className="text-lg font-bold font-display">{b.title}</h2>
             <p className="text-sm text-muted-foreground italic mt-1">"{b.summary_1_sentence}"</p>
@@ -139,7 +139,7 @@ export default function PreMatchBriefing({ matchId }: Props) {
               {page.tactical_keywords && (
                 <div className="flex flex-wrap gap-1">
                   {page.tactical_keywords.map((k, j) => (
-                    <Badge key={j} variant="outline" className="text-[10px]">{k}</Badge>
+                    <Badge key={j} variant="outline" className="text-xs">{k}</Badge>
                   ))}
                 </div>
               )}
@@ -149,10 +149,10 @@ export default function PreMatchBriefing({ matchId }: Props) {
                   {page.key_players.map((p, j) => (
                     <div key={j} className="rounded-md bg-amber-500/10 border border-amber-500/30 p-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-amber-400">{p.name}</span>
-                        <Badge variant="outline" className="text-[10px]">{p.role}</Badge>
+                        <span className="text-xs font-semibold text-warning">{p.name}</span>
+                        <Badge variant="outline" className="text-xs">{p.role}</Badge>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1">{p.threat}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{p.threat}</p>
                     </div>
                   ))}
                 </div>
@@ -162,9 +162,9 @@ export default function PreMatchBriefing({ matchId }: Props) {
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {page.phases.map((ph, j) => (
                     <div key={j} className="rounded-md border border-border/40 p-2">
-                      <Badge variant="outline" className="text-[10px] mb-1">{ph.phase}</Badge>
+                      <Badge variant="outline" className="text-xs mb-1">{ph.phase}</Badge>
                       <p className="text-xs font-medium">{ph.approach}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{ph.focus}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{ph.focus}</p>
                     </div>
                   ))}
                 </div>

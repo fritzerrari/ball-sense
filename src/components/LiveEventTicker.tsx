@@ -40,14 +40,14 @@ const EVENT_CATEGORIES: EventCategory[] = [
   {
     label: "Tore & Schüsse",
     events: [
-      { type: "goal", label: "Tor", icon: <Goal className="h-4 w-4" />, color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30", needsPlayer: true },
-      { type: "own_goal", label: "Eigentor", icon: <Goal className="h-4 w-4" />, color: "bg-red-500/20 text-red-400 border-red-500/30", needsPlayer: true },
+      { type: "goal", label: "Tor", icon: <Goal className="h-4 w-4" />, color: "bg-emerald-500/20 text-success border-emerald-500/30", needsPlayer: true },
+      { type: "own_goal", label: "Eigentor", icon: <Goal className="h-4 w-4" />, color: "bg-red-500/20 text-red-card border-red-500/30", needsPlayer: true },
       { type: "shot", label: "Schuss", icon: <Crosshair className="h-4 w-4" />, color: "bg-blue-500/20 text-blue-400 border-blue-500/30", needsPlayer: true },
       { type: "shot_on_target", label: "Torschuss", icon: <Crosshair className="h-4 w-4" />, color: "bg-blue-500/20 text-blue-400 border-blue-500/30", needsPlayer: true },
       { type: "blocked_shot", label: "Geblockter Schuss", icon: <Shield className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30", needsPlayer: true },
       { type: "header", label: "Kopfball", icon: <Circle className="h-4 w-4" />, color: "bg-blue-500/20 text-blue-400 border-blue-500/30", needsPlayer: true },
-      { type: "assist", label: "Vorlage", icon: <Zap className="h-4 w-4" />, color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30", needsPlayer: true },
-      { type: "save", label: "Parade", icon: <Shield className="h-4 w-4" />, color: "bg-amber-500/20 text-amber-400 border-amber-500/30", needsPlayer: true },
+      { type: "assist", label: "Vorlage", icon: <Zap className="h-4 w-4" />, color: "bg-emerald-500/20 text-success border-emerald-500/30", needsPlayer: true },
+      { type: "save", label: "Parade", icon: <Shield className="h-4 w-4" />, color: "bg-amber-500/20 text-warning border-amber-500/30", needsPlayer: true },
     ],
   },
   {
@@ -55,7 +55,7 @@ const EVENT_CATEGORIES: EventCategory[] = [
     events: [
       { type: "corner", label: "Ecke", icon: <CornerDownRight className="h-4 w-4" />, color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
       { type: "free_kick", label: "Freistoß", icon: <Flag className="h-4 w-4" />, color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
-      { type: "penalty", label: "Elfmeter", icon: <Crosshair className="h-4 w-4" />, color: "bg-amber-500/20 text-amber-400 border-amber-500/30", needsPlayer: true },
+      { type: "penalty", label: "Elfmeter", icon: <Crosshair className="h-4 w-4" />, color: "bg-amber-500/20 text-warning border-amber-500/30", needsPlayer: true },
       { type: "throw_in", label: "Einwurf", icon: <ArrowRightLeft className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30" },
       { type: "set_piece", label: "Standardsituation", icon: <Flag className="h-4 w-4" />, color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
       { type: "kickoff", label: "Anstoß", icon: <Circle className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30" },
@@ -64,12 +64,12 @@ const EVENT_CATEGORIES: EventCategory[] = [
   {
     label: "Zweikämpfe & Defensive",
     events: [
-      { type: "tackle", label: "Tackling", icon: <Swords className="h-4 w-4" />, color: "bg-orange-500/20 text-orange-400 border-orange-500/30", needsPlayer: true },
+      { type: "tackle", label: "Tackling", icon: <Swords className="h-4 w-4" />, color: "bg-orange-500/20 text-warning border-orange-500/30", needsPlayer: true },
       { type: "interception", label: "Abfangen", icon: <Shield className="h-4 w-4" />, color: "bg-teal-500/20 text-teal-400 border-teal-500/30", needsPlayer: true },
       { type: "ball_recovery", label: "Ballgewinn", icon: <Zap className="h-4 w-4" />, color: "bg-teal-500/20 text-teal-400 border-teal-500/30", needsPlayer: true },
       { type: "clearance", label: "Klärung", icon: <X className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30", needsPlayer: true },
-      { type: "won_duel", label: "Zweikampf gewonnen", icon: <Swords className="h-4 w-4" />, color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30", needsPlayer: true },
-      { type: "lost_duel", label: "Zweikampf verloren", icon: <Swords className="h-4 w-4" />, color: "bg-red-500/20 text-red-400 border-red-500/30", needsPlayer: true },
+      { type: "won_duel", label: "Zweikampf gewonnen", icon: <Swords className="h-4 w-4" />, color: "bg-emerald-500/20 text-success border-emerald-500/30", needsPlayer: true },
+      { type: "lost_duel", label: "Zweikampf verloren", icon: <Swords className="h-4 w-4" />, color: "bg-red-500/20 text-red-card border-red-500/30", needsPlayer: true },
       { type: "dribble", label: "Dribbling", icon: <Footprints className="h-4 w-4" />, color: "bg-violet-500/20 text-violet-400 border-violet-500/30", needsPlayer: true },
       { type: "cross", label: "Flanke", icon: <ArrowRightLeft className="h-4 w-4" />, color: "bg-blue-500/20 text-blue-400 border-blue-500/30", needsPlayer: true },
     ],
@@ -77,10 +77,10 @@ const EVENT_CATEGORIES: EventCategory[] = [
   {
     label: "Fouls & Karten",
     events: [
-      { type: "foul", label: "Foul", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30", needsPlayer: true },
-      { type: "yellow_card", label: "Gelbe Karte", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30", needsPlayer: true },
-      { type: "yellow_red_card", label: "Gelb-Rot", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-orange-500/20 text-orange-400 border-orange-500/30", needsPlayer: true },
-      { type: "handball", label: "Handspiel", icon: <Hand className="h-4 w-4" />, color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30", needsPlayer: true },
+      { type: "foul", label: "Foul", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-yellow-500/20 text-warning border-yellow-500/30", needsPlayer: true },
+      { type: "yellow_card", label: "Gelbe Karte", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-yellow-500/20 text-warning border-yellow-500/30", needsPlayer: true },
+      { type: "yellow_red_card", label: "Gelb-Rot", icon: <AlertTriangle className="h-4 w-4" />, color: "bg-orange-500/20 text-warning border-orange-500/30", needsPlayer: true },
+      { type: "handball", label: "Handspiel", icon: <Hand className="h-4 w-4" />, color: "bg-yellow-500/20 text-warning border-yellow-500/30", needsPlayer: true },
       { type: "offside", label: "Abseits", icon: <Flag className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30" },
     ],
   },
@@ -89,10 +89,10 @@ const EVENT_CATEGORIES: EventCategory[] = [
     events: [
       { type: "substitution", label: "Auswechslung", icon: <ArrowRightLeft className="h-4 w-4" />, color: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30", needsPlayer: true },
       { type: "counter_attack", label: "Konter", icon: <Zap className="h-4 w-4" />, color: "bg-violet-500/20 text-violet-400 border-violet-500/30" },
-      { type: "bad_pass", label: "Fehlpass", icon: <X className="h-4 w-4" />, color: "bg-red-500/20 text-red-400 border-red-500/30", needsPlayer: true },
-      { type: "injury", label: "Verletzung", icon: <HeartPulse className="h-4 w-4" />, color: "bg-red-500/20 text-red-400 border-red-500/30", needsPlayer: true },
+      { type: "bad_pass", label: "Fehlpass", icon: <X className="h-4 w-4" />, color: "bg-red-500/20 text-red-card border-red-500/30", needsPlayer: true },
+      { type: "injury", label: "Verletzung", icon: <HeartPulse className="h-4 w-4" />, color: "bg-red-500/20 text-red-card border-red-500/30", needsPlayer: true },
       { type: "drink_break", label: "Trinkpause", icon: <Coffee className="h-4 w-4" />, color: "bg-slate-500/20 text-slate-400 border-slate-500/30" },
-      { type: "conceded_goal", label: "Gegentor", icon: <TriangleAlert className="h-4 w-4" />, color: "bg-red-500/20 text-red-400 border-red-500/30" },
+      { type: "conceded_goal", label: "Gegentor", icon: <TriangleAlert className="h-4 w-4" />, color: "bg-red-500/20 text-red-card border-red-500/30" },
     ],
   },
 ];
@@ -277,14 +277,14 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
               {/* Recent events */}
               {recentEvents.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Letzte Events</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Letzte Events</p>
                   <div className="flex flex-wrap gap-1.5">
                     {recentEvents.slice(0, 8).map((ev, i) => {
                       const lowConf = ev.auto_detected && !ev.verified && (ev.confidence ?? 1) < 0.7;
                       return (
                         <span
                           key={ev.id ?? i}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
                             lowConf
                               ? "border-warning/40 bg-warning/10 text-warning"
                               : ev.auto_detected
@@ -340,7 +340,7 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
                   type="number"
                   value={minute}
                   onChange={(e) => setMinute(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                 />
               </div>
 
@@ -352,7 +352,7 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
                   <select
                     value={playerId}
                     onChange={(e) => setPlayerId(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                   >
                     <option value="">Optional wählen...</option>
                     {activePlayers.map((p) => (
@@ -370,7 +370,7 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
                   <select
                     value={playerName}
                     onChange={(e) => setPlayerName(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                    className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                   >
                     <option value="">Optional wählen...</option>
                     {activePlayers.map((p) => (
@@ -387,7 +387,7 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
                 <select
                   value={zone}
                   onChange={(e) => setZone(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground"
                 >
                   <option value="">Keine Angabe</option>
                   <option value="left">Links</option>
@@ -406,7 +406,7 @@ export function LiveEventTicker({ matchId, elapsedSec, homePlayers, awayPlayers,
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="z.B. Freistoß aus 25m..."
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground placeholder:text-muted-foreground"
                 />
               </div>
 

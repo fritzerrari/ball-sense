@@ -115,7 +115,7 @@ export default function PlayerProfile() {
   return (
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-6">
-        <Link to="/players" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Zurück zum Kader</Link>
+        <Link to="/players" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Zurück zum Kader</Link>
 
         <div className="glass-card relative overflow-hidden p-5 sm:p-6">
           <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary/10 via-accent/10 to-transparent pointer-events-none" />

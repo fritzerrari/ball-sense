@@ -21,11 +21,11 @@ const buttonVariants = cva(
         trackingDanger: "bg-destructive text-destructive-foreground text-lg py-6 px-8 rounded-xl font-bold hover:bg-destructive/90",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
+        default: "h-11 px-4 py-2 md:h-10",
+        sm: "h-11 rounded-md px-3 md:h-9",
+        lg: "h-12 rounded-md px-8 md:h-11",
         xl: "h-14 rounded-xl px-10 text-base",
-        icon: "h-10 w-10",
+        icon: "h-11 w-11 md:h-10 md:w-10",
       },
     },
     defaultVariants: {

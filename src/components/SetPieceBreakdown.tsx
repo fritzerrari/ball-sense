@@ -26,19 +26,19 @@ export default function SetPieceBreakdown({ data, homeName, awayName }: Props) {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-lg bg-muted/30 p-3 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground truncate">{homeName}</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground truncate">{homeName}</p>
               <p className="text-2xl font-bold font-display text-primary mt-1">{data.home_corners}</p>
-              <p className="text-[10px] text-muted-foreground">Ecken</p>
+              <p className="text-xs text-muted-foreground">Ecken</p>
             </div>
             <div className="rounded-lg bg-muted/30 p-3 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground truncate">{awayName}</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground truncate">{awayName}</p>
               <p className="text-2xl font-bold font-display mt-1">{data.away_corners}</p>
-              <p className="text-[10px] text-muted-foreground">Ecken</p>
+              <p className="text-xs text-muted-foreground">Ecken</p>
             </div>
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 text-center">
-              <Goal className="h-4 w-4 text-amber-500 mx-auto" />
-              <p className="text-2xl font-bold font-display text-amber-500 mt-1">{data.goals_from_set_pieces}</p>
-              <p className="text-[10px] text-muted-foreground">Tore aus Standards</p>
+              <Goal className="h-4 w-4 text-warning mx-auto" />
+              <p className="text-2xl font-bold font-display text-warning mt-1">{data.goals_from_set_pieces}</p>
+              <p className="text-xs text-muted-foreground">Tore aus Standards</p>
             </div>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">{data.summary}</p>

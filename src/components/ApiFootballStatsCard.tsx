@@ -39,7 +39,7 @@ function StatBar({ label, home, away, suffix = "" }: { label: string; home: numb
     <div className="space-y-1.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
         <span className="min-w-0 break-words font-semibold font-display text-left">{h}{suffix}</span>
-        <span className="text-center text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
+        <span className="text-center text-xs uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
         <span className="min-w-0 break-words font-semibold font-display text-right">{a}{suffix}</span>
       </div>
       <div className="flex h-2 overflow-hidden rounded-full bg-muted">
@@ -53,7 +53,7 @@ function StatBar({ label, home, away, suffix = "" }: { label: string; home: numb
 function SmallStat({ label, home, away, variant = "default" }: { label: string; home: number | null; away: number | null; variant?: "default" | "destructive" }) {
   return (
     <div className={`rounded-xl border p-3 ${variant === "destructive" ? "border-destructive/20 bg-destructive/10" : "border-border bg-secondary/60"}`}>
-      <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
       <p className="mt-2 text-base font-bold font-display break-words">{home ?? 0} : {away ?? 0}</p>
     </div>
   );
@@ -67,7 +67,7 @@ export default function ApiFootballStatsCard({ stats, homeLabel, awayLabel }: Pr
           <h3 className="font-semibold font-display text-base">Offizielle Spielstatistiken</h3>
           <p className="text-sm text-muted-foreground">Tore, Ballbesitz, Fouls und Karten aus dem externen Match-Feed.</p>
         </div>
-        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-secondary-foreground">
+        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-[0.16em] text-secondary-foreground">
           API-Football
         </span>
       </div>

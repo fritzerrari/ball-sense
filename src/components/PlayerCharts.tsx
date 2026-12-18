@@ -199,8 +199,8 @@ export function PlayerCharts({ stats }: PlayerChartsProps) {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Area type="monotone" dataKey="km" name="km" stroke="var(--color-km)" fill="url(#player-km)" strokeWidth={2.5} />
@@ -230,8 +230,8 @@ export function PlayerCharts({ stats }: PlayerChartsProps) {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Bar dataKey="passesTotal" name="passesTotal" fill="var(--color-passesTotal)" radius={[8, 8, 0, 0]} />
@@ -261,8 +261,8 @@ export function PlayerCharts({ stats }: PlayerChartsProps) {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Line type="monotone" dataKey="duelRate" name="duelRate" stroke="var(--color-duelRate)" strokeWidth={2.5} dot={{ fill: "var(--color-duelRate)", r: 3 }} connectNulls />
@@ -294,8 +294,8 @@ export function PlayerCharts({ stats }: PlayerChartsProps) {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Bar dataKey="shots" name="shots" fill="var(--color-shots)" radius={[8, 8, 0, 0]} />
@@ -327,8 +327,8 @@ export function PlayerCharts({ stats }: PlayerChartsProps) {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Line type="monotone" dataKey="fouls" name="fouls" stroke="var(--color-fouls)" strokeWidth={2.5} dot={{ fill: "var(--color-fouls)", r: 3 }} />

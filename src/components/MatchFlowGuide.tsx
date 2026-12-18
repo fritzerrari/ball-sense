@@ -89,7 +89,7 @@ export function MatchFlowGuide() {
 
       <div className="space-y-1.5">
         <Progress value={progressPct} className="h-2 bg-muted/50" />
-        <p className="text-[11px] text-muted-foreground">{progressPct}% abgeschlossen</p>
+        <p className="text-xs text-muted-foreground">{progressPct}% abgeschlossen</p>
       </div>
 
       {!allDone && (
@@ -113,7 +113,7 @@ export function MatchFlowGuide() {
                 <div
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
                     step.done
-                      ? "bg-emerald-500/20 text-emerald-400"
+                      ? "bg-emerald-500/20 text-success"
                       : isCurrent
                         ? "bg-primary/20 text-primary"
                         : "bg-muted text-muted-foreground"

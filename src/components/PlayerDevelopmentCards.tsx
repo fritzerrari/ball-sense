@@ -99,7 +99,7 @@ export default function PlayerDevelopmentCards({ matchId }: Props) {
                   <div className="min-w-0">
                     <h4 className="font-semibold text-sm truncate">{p.player_name}</h4>
                     {p.position && (
-                      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{p.position}</p>
+                      <p className="text-xs uppercase tracking-widest text-muted-foreground">{p.position}</p>
                     )}
                   </div>
                   {p.rating != null && (
@@ -110,15 +110,15 @@ export default function PlayerDevelopmentCards({ matchId }: Props) {
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-emerald-500 font-semibold mb-1.5">Stärken</p>
+                  <p className="text-xs uppercase tracking-widest text-success font-semibold mb-1.5">Stärken</p>
                   <ul className="space-y-1">
                     {p.strengths.map((s, i) => (
                       <li key={i} className="text-xs text-foreground/90 leading-relaxed flex items-start gap-1.5">
-                        <span className="text-emerald-500 mt-0.5">✓</span>
+                        <span className="text-success mt-0.5">✓</span>
                         <span>
                           {s.text}
                           {s.evidence_minute != null && (
-                            <span className="text-muted-foreground/70 ml-1">(Min {s.evidence_minute})</span>
+                            <span className="text-muted-foreground ml-1">(Min {s.evidence_minute})</span>
                           )}
                         </span>
                       </li>
@@ -127,15 +127,15 @@ export default function PlayerDevelopmentCards({ matchId }: Props) {
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-amber-500 font-semibold mb-1.5">Entwicklungsfelder</p>
+                  <p className="text-xs uppercase tracking-widest text-warning font-semibold mb-1.5">Entwicklungsfelder</p>
                   <ul className="space-y-1">
                     {p.development_areas.map((d, i) => (
                       <li key={i} className="text-xs text-foreground/90 leading-relaxed flex items-start gap-1.5">
-                        <Target className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
+                        <Target className="h-3 w-3 text-warning mt-0.5 shrink-0" />
                         <span>
                           {d.text}
                           {d.situation && (
-                            <span className="text-muted-foreground/70 block text-[11px] mt-0.5">→ {d.situation}</span>
+                            <span className="text-muted-foreground block text-xs mt-0.5">→ {d.situation}</span>
                           )}
                         </span>
                       </li>
@@ -145,7 +145,7 @@ export default function PlayerDevelopmentCards({ matchId }: Props) {
 
                 <div className="rounded-lg bg-primary/5 border border-primary/20 px-2.5 py-2 flex items-start gap-1.5">
                   <Dumbbell className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
-                  <p className="text-[11px] leading-relaxed">
+                  <p className="text-xs leading-relaxed">
                     <span className="font-semibold text-primary">Übung: </span>
                     {p.recommended_drill}
                   </p>

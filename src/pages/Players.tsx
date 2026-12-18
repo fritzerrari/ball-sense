@@ -125,19 +125,19 @@ export default function Players() {
         <div className="flex flex-col gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input type="text" placeholder={t("players.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground" />
+            <input type="text" placeholder={t("players.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full min-h-11 pl-10 pr-4 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <select value={filterActive} onChange={(e) => setFilterActive(e.target.value as any)} className="px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allStatus")}</option><option value="active">{t("common.active")}</option><option value="inactive">{t("common.inactive")}</option></select>
-            <select value={filterPosition} onChange={(e) => setFilterPosition(e.target.value)} className="px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allPositions")}</option>{POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="name">{t("players.byName")}</option><option value="number">{t("players.byNumber")}</option></select>
+            <select aria-label="Nach Status filtern" value={filterActive} onChange={(e) => setFilterActive(e.target.value as any)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allStatus")}</option><option value="active">{t("common.active")}</option><option value="inactive">{t("common.inactive")}</option></select>
+            <select aria-label="Nach Position filtern" value={filterPosition} onChange={(e) => setFilterPosition(e.target.value)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allPositions")}</option>{POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+            <select aria-label="Sortierung" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="name">{t("players.byName")}</option><option value="number">{t("players.byNumber")}</option></select>
           </div>
         </div>
 
         {isLoading ? <SkeletonTable rows={5} cols={6} /> : filtered.length === 0 && !search ? (
           <div className="glass-card p-8 space-y-6">
             <div className="text-center space-y-2">
-              <Users className="h-12 w-12 mx-auto text-muted-foreground/50" />
+              <Users className="h-12 w-12 mx-auto text-muted-foreground" />
               <h2 className="text-xl font-bold font-display">Wie möchtest du starten?</h2>
               <p className="text-sm text-muted-foreground max-w-md mx-auto">
                 Du kannst deinen Kader jetzt anlegen — oder die KI erkennt Spieler automatisch beim Tracking.
@@ -178,7 +178,7 @@ export default function Players() {
                 to="/matches/new"
                 className="group relative flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 hover:border-primary hover:shadow-lg transition-all text-center"
               >
-                <span className="absolute -top-2.5 right-3 text-[10px] font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full">EMPFOHLEN</span>
+                <span className="absolute -top-2.5 right-3 text-xs font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full">EMPFOHLEN</span>
                 <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
                   <Users className="h-6 w-6 text-primary" />
                 </div>
@@ -211,17 +211,17 @@ export default function Players() {
               <tbody>
                 {filtered.map((player) => (
                   <tr key={player.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                    <td className="py-3 px-4"><Link to={`/players/${player.id}`} className="font-medium hover:text-primary transition-colors">{player.name}</Link></td>
+                    <td className="py-3 px-4"><Link to={`/players/${player.id}`} className="inline-flex min-h-11 items-center font-medium hover:text-primary transition-colors md:min-h-0">{player.name}</Link></td>
                     <td className="py-3 px-4 text-muted-foreground">{player.number ?? "—"}</td>
                     <td className="py-3 px-4 text-muted-foreground hidden sm:table-cell">{player.position ? POSITION_LABELS[player.position] || player.position : "—"}</td>
                     <td className="py-3 px-4">
                       <div className="space-y-1">
                         <ConsentStatusBadge status={player.tracking_consent_status} compact />
-                        <p className="text-[11px] text-muted-foreground">{getConsentHint(player.tracking_consent_status)}</p>
+                        <p className="text-xs text-muted-foreground">{getConsentHint(player.tracking_consent_status)}</p>
                       </div>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground hidden lg:table-cell max-w-[260px]">{player.tracking_consent_notes?.trim() || "—"}</td>
-                    <td className="py-3 px-4 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => toggleActive(player)} className="p-1.5 rounded hover:bg-muted transition-colors" title={player.active ? t("players.deactivate") : t("players.activate")}>{player.active ? <UserX className="h-4 w-4 text-muted-foreground" /> : <UserCheck className="h-4 w-4 text-primary" />}</button>{canManageConsent && <button onClick={() => openConsentDialog(player)} className="p-1.5 rounded hover:bg-muted transition-colors" title="Einwilligung verwalten"><ShieldCheck className="h-4 w-4 text-primary" /></button>}<button onClick={() => openEdit(player)} className="p-1.5 rounded hover:bg-muted transition-colors"><Pencil className="h-4 w-4 text-muted-foreground" /></button><button onClick={() => setDeleteId(player.id)} className="p-1.5 rounded hover:bg-destructive/10 transition-colors"><Trash2 className="h-4 w-4 text-destructive/70" /></button></div></td>
+                    <td className="py-3 px-4 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => toggleActive(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" title={player.active ? t("players.deactivate") : t("players.activate")} aria-label={`${player.active ? t("players.deactivate") : t("players.activate")}: ${player.name}`}>{player.active ? <UserX className="h-4 w-4 text-muted-foreground" /> : <UserCheck className="h-4 w-4 text-primary" />}</button>{canManageConsent && <button onClick={() => openConsentDialog(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" title="Einwilligung verwalten" aria-label={`Einwilligung verwalten: ${player.name}`}><ShieldCheck className="h-4 w-4 text-primary" /></button>}<button onClick={() => openEdit(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" aria-label={`Bearbeiten: ${player.name}`}><Pencil className="h-4 w-4 text-muted-foreground" /></button><button onClick={() => setDeleteId(player.id)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-destructive/10 transition-colors md:h-8 md:w-8" aria-label={`Löschen: ${player.name}`}><Trash2 className="h-4 w-4 text-destructive" /></button></div></td>
                   </tr>
                 ))}
               </tbody>

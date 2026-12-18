@@ -36,8 +36,8 @@ const PATTERN_LABELS: Record<string, string> = {
 
 const severityCfg = {
   danger: { icon: AlertTriangle, color: "text-destructive", bg: "bg-destructive/15", border: "border-destructive/30" },
-  warn: { icon: AlertTriangle, color: "text-amber-500", bg: "bg-amber-500/15", border: "border-amber-500/30" },
-  good: { icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-500/15", border: "border-emerald-500/30" },
+  warn: { icon: AlertTriangle, color: "text-warning", bg: "bg-amber-500/15", border: "border-amber-500/30" },
+  good: { icon: TrendingUp, color: "text-success", bg: "bg-emerald-500/15", border: "border-emerald-500/30" },
   info: { icon: Info, color: "text-primary", bg: "bg-primary/15", border: "border-primary/30" },
 };
 
@@ -138,15 +138,15 @@ export default function AutoPatternClips({ matchId, onJumpToMinute }: Props) {
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <span className="text-[10px] sm:text-xs font-mono text-muted-foreground">Min {c.event_minute}</span>
-                    <Badge className={`${sev.bg} ${sev.color} border-0 text-[10px] truncate max-w-[140px]`}>
+                    <span className="text-xs sm:text-xs font-mono text-muted-foreground">Min {c.event_minute}</span>
+                    <Badge className={`${sev.bg} ${sev.color} border-0 text-xs truncate max-w-[140px]`}>
                       {PATTERN_LABELS[c.event_type] ?? c.event_type}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground">{c.duration_sec}s</span>
+                    <span className="text-xs text-muted-foreground">{c.duration_sec}s</span>
                   </div>
                   <p className="text-xs sm:text-sm font-medium leading-snug break-words">{c.label ?? PATTERN_LABELS[c.event_type] ?? c.event_type}</p>
                   {c.description && (
-                    <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed break-words">{c.description}</p>
+                    <p className="text-xs sm:text-xs text-muted-foreground leading-relaxed break-words">{c.description}</p>
                   )}
                 </div>
               </motion.button>

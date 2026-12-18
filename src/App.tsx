@@ -14,6 +14,8 @@ import NotFound from "./pages/NotFound";
 
 // Lazy loaded pages
 const AuthAppShell = lazy(() => import("./components/AuthAppShell"));
+// Fester App-Rahmen: wird einmal geladen und bleibt beim Seitenwechsel stehen.
+const PersistentAppShell = lazy(() => import("./components/AppLayout").then((m) => ({ default: m.PersistentAppShell })));
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Matches = lazy(() => import("./pages/Matches"));
@@ -33,6 +35,7 @@ const InstallGuide = lazy(() => import("./pages/InstallGuide"));
 const FullGuide = lazy(() => import("./pages/FullGuide"));
 const TrendDashboard = lazy(() => import("./pages/TrendDashboard"));
 const PlayerCompare = lazy(() => import("./pages/PlayerCompare"));
+const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
 const ComparePage = lazy(() => import("./pages/ComparePage"));
 const MatchPrep = lazy(() => import("./pages/MatchPrep"));
 const TutorialPage = lazy(() => import("./pages/TutorialPage"));
@@ -76,7 +79,8 @@ const App = () => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Sonner />
+        {/* Am Handy über der Daumen-Navigation, damit Hinweise keine Knöpfe verdecken. */}
+        <Sonner mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }} />
         <BrowserRouter>
           <RouteErrorBoundary>
           <Suspense fallback={<PageLoader />}>
@@ -94,24 +98,27 @@ const App = () => (
 
               <Route element={<AuthAppShell />}>
                 <Route path="/login" element={<Login />} />
-                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-                <Route path="/matches" element={<ProtectedRoute><Matches /></ProtectedRoute>} />
-                <Route path="/matches/new" element={<ProtectedRoute><NewMatch /></ProtectedRoute>} />
-                <Route path="/matches/:id" element={<ProtectedRoute><MatchReport /></ProtectedRoute>} />
-                <Route path="/matches/:id/processing" element={<ProtectedRoute><ProcessingPage /></ProtectedRoute>} />
-                <Route path="/players" element={<ProtectedRoute><Players /></ProtectedRoute>} />
-                <Route path="/fields" element={<ProtectedRoute><Fields /></ProtectedRoute>} />
-                <Route path="/fields/:id/calibrate" element={<ProtectedRoute><FieldCalibration /></ProtectedRoute>} />
-                <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
-                <Route path="/assistant" element={<ProtectedRoute><Assistant /></ProtectedRoute>} />
-                <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
                 <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
-                <Route path="/trends" element={<ProtectedRoute><TrendDashboard /></ProtectedRoute>} />
-                <Route path="/players/compare" element={<ProtectedRoute><PlayerCompare /></ProtectedRoute>} />
-                <Route path="/match-prep" element={<ProtectedRoute><MatchPrep /></ProtectedRoute>} />
-                <Route path="/season" element={<ProtectedRoute><SeasonHub /></ProtectedRoute>} />
-                <Route path="/season/wrapped" element={<ProtectedRoute><SeasonWrapped /></ProtectedRoute>} />
-                <Route path="/inbox" element={<ProtectedRoute><CoachInbox /></ProtectedRoute>} />
+                <Route element={<ProtectedRoute><PersistentAppShell /></ProtectedRoute>}>
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/matches" element={<Matches />} />
+                  <Route path="/matches/new" element={<NewMatch />} />
+                  <Route path="/matches/:id" element={<MatchReport />} />
+                  <Route path="/matches/:id/processing" element={<ProcessingPage />} />
+                  <Route path="/players" element={<Players />} />
+                  <Route path="/fields" element={<Fields />} />
+                  <Route path="/fields/:id/calibrate" element={<FieldCalibration />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/assistant" element={<Assistant />} />
+                  <Route path="/admin" element={<Admin />} />
+                  <Route path="/trends" element={<TrendDashboard />} />
+                  <Route path="/players/compare" element={<PlayerCompare />} />
+                  <Route path="/players/:id" element={<PlayerProfile />} />
+                  <Route path="/match-prep" element={<MatchPrep />} />
+                  <Route path="/season" element={<SeasonHub />} />
+                  <Route path="/season/wrapped" element={<SeasonWrapped />} />
+                  <Route path="/inbox" element={<CoachInbox />} />
+                </Route>
               </Route>
 
               <Route path="*" element={<NotFound />} />

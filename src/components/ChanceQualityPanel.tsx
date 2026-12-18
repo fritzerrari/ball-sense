@@ -28,14 +28,14 @@ function TeamColumn({ team, name, accent }: { team: TeamChance; name: string; ac
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-lg bg-muted/30 p-2.5">
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Schüsse</p>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">Schüsse</p>
           <p className={`text-2xl font-bold font-display ${accent}`}>{team.shots_total}</p>
-          <p className="text-[10px] text-muted-foreground">{team.shots_on_target} aufs Tor</p>
+          <p className="text-xs text-muted-foreground">{team.shots_on_target} aufs Tor</p>
         </div>
         <div className="rounded-lg bg-muted/30 p-2.5">
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Genauigkeit</p>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">Genauigkeit</p>
           <p className={`text-2xl font-bold font-display ${accent}`}>{Math.round(team.accuracy_pct)}%</p>
-          <p className="text-[10px] text-muted-foreground">{Math.round(team.conversion_pct)}% verwertet</p>
+          <p className="text-xs text-muted-foreground">{Math.round(team.conversion_pct)}% verwertet</p>
         </div>
       </div>
       <p className="text-xs text-muted-foreground leading-relaxed">{team.summary}</p>

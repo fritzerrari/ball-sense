@@ -148,7 +148,7 @@ export default function AdminAiUsage() {
                   <td className="py-1.5 font-mono">{r.function_name}</td>
                   <td className="py-1.5 text-muted-foreground">{r.model}</td>
                   <td className="py-1.5 text-right font-mono">{r.total_tokens?.toLocaleString("de-DE") ?? "—"}</td>
-                  <td className="py-1.5">{r.status === "ok" ? <span className="text-emerald-600">ok</span> : <span className="text-destructive">{r.status}</span>}</td>
+                  <td className="py-1.5">{r.status === "ok" ? <span className="text-success">ok</span> : <span className="text-destructive">{r.status}</span>}</td>
                 </tr>
               ))}
             </tbody>

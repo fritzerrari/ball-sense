@@ -39,10 +39,10 @@ export default function SeasonWrapped() {
   const winPct = data.totals.games > 0 ? Math.round((data.totals.wins / data.totals.games) * 100) : 0;
 
   const topCards = [
-    { icon: Goal, label: "Torjäger", t: data.top.scorer, color: "text-emerald-600 bg-emerald-500/10" },
+    { icon: Goal, label: "Torjäger", t: data.top.scorer, color: "text-success bg-emerald-500/10" },
     { icon: Activity, label: "Marathonläufer", t: data.top.runner, color: "text-sky-600 bg-sky-500/10" },
-    { icon: Zap, label: "Schnellster Spieler", t: data.top.sprinter, color: "text-amber-600 bg-amber-500/10" },
-    { icon: Heart, label: "Bester Vorbereiter", t: data.top.assist, color: "text-rose-600 bg-rose-500/10" },
+    { icon: Zap, label: "Schnellster Spieler", t: data.top.sprinter, color: "text-warning bg-amber-500/10" },
+    { icon: Heart, label: "Bester Vorbereiter", t: data.top.assist, color: "text-red-card bg-rose-500/10" },
     { icon: Users, label: "Iron Man", t: data.top.ironman, color: "text-violet-600 bg-violet-500/10" },
   ];
 
@@ -78,7 +78,7 @@ export default function SeasonWrapped() {
                   <div className="flex items-center gap-3">
                     <div className={`rounded-full p-2.5 ${color}`}><Icon className="h-5 w-5" /></div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
                       <p className="truncate font-bold">{t?.name ?? "—"}</p>
                       <p className="text-xs text-muted-foreground">{t ? `${t.value} ${t.suffix}` : "Keine Daten"}</p>
                     </div>
@@ -92,7 +92,7 @@ export default function SeasonWrapped() {
         {/* Best Match */}
         {data.best_match && (
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-amber-500" /> Bestes Spiel</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-warning" /> Bestes Spiel</CardTitle></CardHeader>
             <CardContent>
               <p className="text-3xl font-bold">{data.best_match.score}</p>
               <p className="text-sm text-muted-foreground">vs. {data.best_match.opponent} • {data.best_match.date}</p>
@@ -109,7 +109,7 @@ export default function SeasonWrapped() {
                 {data.form_strip.map((m, i) => (
                   <div key={i} className="text-center">
                     <span className={`inline-flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold ${RESULT_COLORS[m.result]}`}>{m.result}</span>
-                    <p className="mt-1 text-[9px] text-muted-foreground font-mono">{m.score}</p>
+                    <p className="mt-1 text-xs text-muted-foreground font-mono">{m.score}</p>
                   </div>
                 ))}
               </div>

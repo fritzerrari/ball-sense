@@ -257,8 +257,8 @@ export function DashboardCharts() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="date" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Area type="monotone" dataKey="distance" name="distance" stroke="var(--color-distance)" fill="url(#dashboard-distance)" strokeWidth={2.5} />
@@ -288,8 +288,8 @@ export function DashboardCharts() {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <LineChart data={data.trendData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent formatter={(value) => `${value}%`} />} />
                 <Legend content={<ChartLegendContent />} />
                 <Line type="monotone" dataKey="possession" name="possession" stroke="var(--color-possession)" strokeWidth={2.5} dot={{ fill: "var(--color-possession)", r: 3 }} />
@@ -319,8 +319,8 @@ export function DashboardCharts() {
             <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
               <BarChart data={data.trendData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <XAxis dataKey="label" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Legend content={<ChartLegendContent />} />
                 <Bar dataKey="duelRate" name="duelRate" fill="var(--color-duelRate)" radius={[8, 8, 0, 0]} />

@@ -136,7 +136,7 @@ export function MissionControl() {
     <div className="space-y-6">
       {/* ZONE 1 — HEUTE / NEXT */}
       <Card className="p-6 md:p-8 bg-gradient-to-br from-primary/10 via-primary/5 to-background border-primary/20 relative overflow-hidden">
-        <div className="absolute top-3 right-3 text-[10px] uppercase tracking-wider text-muted-foreground/70">Heute</div>
+        <div className="absolute top-3 right-3 text-xs uppercase tracking-wider text-muted-foreground">Heute</div>
         <div className="text-4xl md:text-5xl mb-2">{heroAction.emoji}</div>
         <h2 className="text-xl md:text-2xl font-bold">{heroAction.title}</h2>
         <p className="text-sm md:text-base text-muted-foreground mt-1 max-w-xl">{heroAction.body}</p>

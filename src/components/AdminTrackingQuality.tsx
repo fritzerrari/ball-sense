@@ -108,10 +108,10 @@ export function AdminTrackingQuality() {
                   <td className="py-3 px-4 text-right tabular-nums hidden md:table-cell">{t.avg_players_detected ?? "—"}</td>
                   <td className="py-3 px-4 text-right text-muted-foreground tabular-nums hidden md:table-cell">{t.avg_adaptive_interval_sec ? `${t.avg_adaptive_interval_sec}s` : "—"}</td>
                   <td className="py-3 px-4 text-right text-muted-foreground tabular-nums hidden lg:table-cell">{t.ai_tokens_total ? `${(t.ai_tokens_total / 1000).toFixed(1)}k` : "—"}</td>
-                  <td className="py-3 px-4 text-xs"><Badge variant="secondary" className="text-[10px]">{t.ai_model?.replace("google/gemini-", "") ?? "—"}</Badge></td>
+                  <td className="py-3 px-4 text-xs"><Badge variant="secondary" className="text-xs">{t.ai_model?.replace("google/gemini-", "") ?? "—"}</Badge></td>
                   <td className="py-3 px-4 text-right tabular-nums">
                     {conf !== null ? (
-                      <Badge variant={conf >= 0.7 ? "default" : conf >= 0.5 ? "secondary" : "destructive"} className="text-[10px]">
+                      <Badge variant={conf >= 0.7 ? "default" : conf >= 0.5 ? "secondary" : "destructive"} className="text-xs">
                         {(conf * 100).toFixed(0)}%
                       </Badge>
                     ) : "—"}
@@ -129,9 +129,9 @@ export function AdminTrackingQuality() {
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="glass-card p-3">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="text-xl font-bold tabular-nums mt-1">{value}</p>
-      {hint && <p className="text-[10px] text-muted-foreground mt-0.5">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
     </div>
   );
 }

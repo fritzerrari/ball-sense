@@ -328,7 +328,7 @@ export function MatchKpiStrip({
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${noData ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                  <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                     {noData ? "Nicht verfügbar" : "Battle Pulse"}
                   </span>
                 </div>
@@ -524,7 +524,7 @@ export function TopPlayersChart({
         <div className="flex h-full flex-col gap-4">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0 space-y-3">
-              <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 py-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground backdrop-blur-sm">
+              <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 py-1 text-xs uppercase tracking-[0.22em] text-muted-foreground backdrop-blur-sm">
                 <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
                 <span className="truncate">{meta.eyebrow}</span>
               </div>
@@ -537,7 +537,7 @@ export function TopPlayersChart({
             <div className={`w-full rounded-3xl border px-4 py-3 backdrop-blur-sm xl:min-w-[180px] xl:max-w-[220px] ${signalClasses.badge}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Peak</p>
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Peak</p>
                   <p className="mt-2 text-2xl font-bold font-display text-foreground">{formatMetricValue(chartData[0]?.value ?? 0, unit ? ` ${unit}` : undefined)}</p>
                   <p className="mt-1 line-clamp-2 break-words text-xs font-medium text-foreground/80">{leader?.players?.name ?? "—"}</p>
                 </div>
@@ -550,7 +550,7 @@ export function TopPlayersChart({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{meta.highlight}</p>
-                <div className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] ${signalClasses.badge}`}>
+                <div className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${signalClasses.badge}`}>
                   <span className={`h-2 w-2 rounded-full ${signalClasses.dot}`} />
                   {signal.label}
                 </div>
@@ -567,7 +567,7 @@ export function TopPlayersChart({
               ].map((item) => (
                 <div key={item.label} className="space-y-1">
                   <div className={`h-1.5 rounded-full ${item.active ? signalClasses.bar : "bg-muted"}`} />
-                  <p className="truncate text-[10px] text-muted-foreground">{item.label}</p>
+                  <p className="truncate text-xs text-muted-foreground">{item.label}</p>
                 </div>
               ))}
             </div>
@@ -575,8 +575,8 @@ export function TopPlayersChart({
             <ChartContainer config={{ value: { label: title, color: "hsl(var(--primary))" } }} className="aspect-auto h-64 w-full sm:h-72">
               <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 12, top: 4, bottom: 4 }} barCategoryGap={12}>
                 <CartesianGrid strokeDasharray="2 6" stroke="hsl(var(--border))" horizontal={false} />
-                <XAxis type="number" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={76} tick={{ fill: "hsl(var(--foreground))", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <XAxis type="number" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={76} tick={{ fill: "hsl(var(--foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
@@ -597,7 +597,7 @@ export function TopPlayersChart({
                     offset={6}
                     formatter={(value: number) => formatMetricValue(value, unit ? ` ${unit}` : undefined)}
                     className="fill-foreground"
-                    fontSize={11}
+                    fontSize={12}
                   />
                 </Bar>
               </BarChart>
@@ -606,17 +606,17 @@ export function TopPlayersChart({
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-2xl border border-primary/20 bg-primary/10 p-3">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{meta.summaryLabel}</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{meta.summaryLabel}</p>
               <p className="mt-2 line-clamp-2 break-words text-sm font-semibold font-display text-foreground">{leader?.players?.name ?? "—"}</p>
               <p className="mt-1 text-xs text-primary">#{chartData[0]?.rank ?? 1}</p>
             </div>
             <div className="rounded-2xl border border-border/80 bg-background/60 p-3 backdrop-blur-sm">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Spread</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Spread</p>
               <p className="mt-2 text-lg font-bold font-display">{formatMetricValue(spread, unit ? ` ${unit}` : undefined)}</p>
               <p className="mt-1 text-xs text-muted-foreground">Differenz zwischen Platz 1 und 5</p>
             </div>
             <div className="rounded-2xl border border-border/80 bg-background/60 p-3 backdrop-blur-sm sm:col-span-2 xl:col-span-1">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Indikator</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Indikator</p>
               <p className="mt-2 break-words text-sm font-semibold font-display">{signal.label}</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{signal.detail}</p>
             </div>
@@ -663,8 +663,8 @@ export function ComparisonBarChart({ homeTeamStats, awayTeamStats, homePlayerSta
         <ChartContainer config={{ home: { label: homeName, color: "hsl(var(--primary))" }, away: { label: awayName, color: "hsl(var(--accent))" } }} className="aspect-auto h-72 w-full sm:h-80">
           <BarChart data={data} margin={{ left: 0, right: 12, top: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="metric" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-            <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+            <XAxis dataKey="metric" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
+            <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Legend content={<ChartLegendContent />} />
             <Bar dataKey="home" name="home" fill="var(--color-home)" radius={[8, 8, 0, 0]} />

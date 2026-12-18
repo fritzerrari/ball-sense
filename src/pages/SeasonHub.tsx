@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { normalizeSeasonPayload } from "@/lib/season-payload";
 import { motion } from "framer-motion";
 import {
   Trophy,
@@ -100,7 +101,8 @@ export default function SeasonHub() {
     }
   }
 
-  const payload: SeasonData | undefined = (data as any)?.data ?? (data as any);
+  // Unvollständige Antworten absichern (fehlende Listen führten zu einem Absturz der Seite).
+  const payload = normalizeSeasonPayload<SeasonData>(data);
   const source = data?.source ?? payload?.source;
   const fetchedAt = data?.fetched_at ?? payload?.generated_at;
 
@@ -172,7 +174,7 @@ export default function SeasonHub() {
             {payload.note && (
               <Card className="border-amber-500/40 bg-amber-500/5">
                 <CardContent className="flex items-start gap-3 p-4 text-sm">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                   <p>{payload.note} – Verbinde unter Einstellungen die <strong>API-Football-Integration</strong> oder pflege deine Liga im Vereinsprofil für Live-Daten.</p>
                 </CardContent>
               </Card>
@@ -430,9 +432,9 @@ function FixtureRow({ fixture, showResult }: { fixture: FixtureRow; showResult?:
 function ResultBadge({ result }: { result?: "W" | "D" | "L" | null }) {
   if (!result) return null;
   const colors = {
-    W: "bg-green-500/20 text-green-700 dark:text-green-400",
-    D: "bg-amber-500/20 text-amber-700 dark:text-amber-400",
-    L: "bg-red-500/20 text-red-700 dark:text-red-400",
+    W: "bg-green-500/20 text-success dark:text-success",
+    D: "bg-amber-500/20 text-warning dark:text-warning",
+    L: "bg-red-500/20 text-red-card dark:text-red-card",
   };
   return <span className={`flex h-6 w-6 items-center justify-center rounded text-xs font-bold ${colors[result]}`}>{result}</span>;
 }
@@ -637,7 +639,7 @@ function BriefingView({ briefing }: { briefing: any }) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <AlertTriangle className="h-4 w-4 text-orange-500" /> Gegner-Warnungen
+              <AlertTriangle className="h-4 w-4 text-warning" /> Gegner-Warnungen
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -646,7 +648,7 @@ function BriefingView({ briefing }: { briefing: any }) {
                 <div className="mb-1 flex items-center gap-2">
                   <span className="font-semibold text-sm">{w.title}</span>
                   {w.severity && (
-                    <Badge variant={sevColor(w.severity) as any} className="text-[10px] uppercase">
+                    <Badge variant={sevColor(w.severity) as any} className="text-xs uppercase">
                       {w.severity}
                     </Badge>
                   )}
@@ -693,7 +695,7 @@ function BriefingView({ briefing }: { briefing: any }) {
                   {l.recommendation && (
                     <Badge
                       variant={l.recommendation === "start" ? "default" : "secondary"}
-                      className="text-[10px] uppercase"
+                      className="text-xs uppercase"
                     >
                       {l.recommendation === "start" ? "Startelf" : l.recommendation === "bench" ? "Bank" : l.recommendation}
                     </Badge>

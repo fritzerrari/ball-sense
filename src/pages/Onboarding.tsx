@@ -297,7 +297,7 @@ export default function Onboarding() {
                   }`}>
                     <s.icon className="h-3.5 w-3.5" />
                   </div>
-                  <span className="text-[10px] hidden sm:block font-medium">{s.label}</span>
+                  <span className="text-xs hidden sm:block font-medium">{s.label}</span>
                 </div>
               );
             })}
@@ -320,7 +320,7 @@ export default function Onboarding() {
               <div className="glass-card p-5 space-y-4">
                 {/* Logo Upload */}
                 <div>
-                  <label className="text-sm text-muted-foreground block mb-2">Vereinslogo / Teamfoto <span className="text-muted-foreground/60">(optional)</span></label>
+                  <label className="text-sm text-muted-foreground block mb-2">Vereinslogo / Teamfoto <span className="text-muted-foreground">(optional)</span></label>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -404,7 +404,7 @@ export default function Onboarding() {
                                 title={hex}
                               >
                                 {(isPrimary || isSecondary) && (
-                                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-foreground text-background text-[9px] font-black flex items-center justify-center shadow">
+                                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-foreground text-background text-xs font-black flex items-center justify-center shadow">
                                     {isPrimary ? "1" : "2"}
                                   </span>
                                 )}
@@ -416,14 +416,14 @@ export default function Onboarding() {
                           <div className="flex items-center gap-2 rounded-lg bg-card/50 px-2.5 py-1.5">
                             <div className="w-5 h-5 rounded shadow-sm" style={{ backgroundColor: primaryColor || "transparent", border: primaryColor ? "none" : "1px dashed hsl(var(--border))" }} />
                             <div className="min-w-0">
-                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Primär</p>
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">Primär</p>
                               <p className="text-xs font-mono truncate">{primaryColor || "—"}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 rounded-lg bg-card/50 px-2.5 py-1.5">
                             <div className="w-5 h-5 rounded shadow-sm" style={{ backgroundColor: secondaryColor || "transparent", border: secondaryColor ? "none" : "1px dashed hsl(var(--border))" }} />
                             <div className="min-w-0">
-                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Sekundär</p>
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">Sekundär</p>
                               <p className="text-xs font-mono truncate">{secondaryColor || "—"}</p>
                             </div>
                           </div>
@@ -432,7 +432,7 @@ export default function Onboarding() {
                           type="button"
                           onClick={() => { setPrimaryColor(null); setSecondaryColor(null); }}
                           disabled={!primaryColor && !secondaryColor}
-                          className="text-[11px] font-medium text-muted-foreground hover:text-primary disabled:opacity-40 disabled:hover:text-muted-foreground transition-colors underline-offset-2 hover:underline"
+                          className="text-xs font-medium text-muted-foreground hover:text-primary disabled:opacity-40 disabled:hover:text-muted-foreground transition-colors underline-offset-2 hover:underline"
                         >
                           ↺ Standard-Farben wiederherstellen
                         </button>

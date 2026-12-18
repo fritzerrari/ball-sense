@@ -38,16 +38,16 @@ interface AddressData {
 const ICONS = { target: Target, shield: Shield, zap: Zap, heart: Heart, brain: Brain } as const;
 
 const MOOD_STYLES: Record<AddressData["mood"], { label: string; bg: string; text: string; icon: typeof Flame }> = {
-  fired_up: { label: "Feuer entfachen", bg: "bg-orange-500/15 border-orange-500/30", text: "text-orange-400", icon: Flame },
+  fired_up: { label: "Feuer entfachen", bg: "bg-orange-500/15 border-orange-500/30", text: "text-warning", icon: Flame },
   focused: { label: "Fokus halten", bg: "bg-primary/15 border-primary/30", text: "text-primary", icon: Target },
-  concerned: { label: "Wachrütteln", bg: "bg-amber-500/15 border-amber-500/30", text: "text-amber-400", icon: Activity },
-  celebratory: { label: "Feiern & wachhalten", bg: "bg-emerald-500/15 border-emerald-500/30", text: "text-emerald-400", icon: Sparkles },
+  concerned: { label: "Wachrütteln", bg: "bg-amber-500/15 border-amber-500/30", text: "text-warning", icon: Activity },
+  celebratory: { label: "Feiern & wachhalten", bg: "bg-emerald-500/15 border-emerald-500/30", text: "text-success", icon: Sparkles },
   regroup: { label: "Neu sammeln", bg: "bg-blue-500/15 border-blue-500/30", text: "text-blue-400", icon: Brain },
 };
 
 const CALLOUT_STYLES: Record<PlayerCallout["type"], { label: string; cls: string }> = {
-  praise: { label: "Lob", cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" },
-  challenge: { label: "Forderung", cls: "bg-orange-500/10 text-orange-400 border-orange-500/30" },
+  praise: { label: "Lob", cls: "bg-emerald-500/10 text-success border-emerald-500/30" },
+  challenge: { label: "Forderung", cls: "bg-orange-500/10 text-warning border-orange-500/30" },
   tactical: { label: "Taktisch", cls: "bg-primary/10 text-primary border-primary/30" },
   rest: { label: "Schonen", cls: "bg-blue-500/10 text-blue-400 border-blue-500/30" },
 };
@@ -135,10 +135,10 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
           </div>
           <div>
             <h2 className="font-semibold font-display leading-tight">Coaching-Cockpit</h2>
-            <p className="text-[10px] text-muted-foreground">KI-Kabinen-Ansprache</p>
+            <p className="text-xs text-muted-foreground">KI-Kabinen-Ansprache</p>
           </div>
         </div>
-        <Badge variant="outline" className="text-[10px] gap-1 bg-primary/5">
+        <Badge variant="outline" className="text-xs gap-1 bg-primary/5">
           <Sparkles className="h-3 w-3" /> KI-generiert
         </Badge>
       </div>
@@ -147,7 +147,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
       <Card className="p-3 space-y-3 bg-gradient-to-br from-card to-card/50 border-border/60">
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Zeitpunkt</label>
+            <label className="text-xs uppercase tracking-wide text-muted-foreground font-medium">Zeitpunkt</label>
             <Tabs value={moment} onValueChange={(v) => setMoment(v as any)}>
               <TabsList className="grid grid-cols-2 w-full h-8">
                 <TabsTrigger value="halftime" className="text-xs">Halbzeit</TabsTrigger>
@@ -156,12 +156,12 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             </Tabs>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Tonalität</label>
+            <label className="text-xs uppercase tracking-wide text-muted-foreground font-medium">Tonalität</label>
             <Tabs value={tone} onValueChange={(v) => setTone(v as any)}>
               <TabsList className="grid grid-cols-3 w-full h-8">
-                <TabsTrigger value="motivational" className="text-[11px]">🔥 Motivierend</TabsTrigger>
-                <TabsTrigger value="analytical" className="text-[11px]">🧠 Analytisch</TabsTrigger>
-                <TabsTrigger value="calm" className="text-[11px]">🌊 Ruhig</TabsTrigger>
+                <TabsTrigger value="motivational" className="text-xs">🔥 Motivierend</TabsTrigger>
+                <TabsTrigger value="analytical" className="text-xs">🧠 Analytisch</TabsTrigger>
+                <TabsTrigger value="calm" className="text-xs">🌊 Ruhig</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -193,7 +193,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                 {errorState.kind === "unknown" && "Ansprache fehlgeschlagen"}
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed break-words">{errorState.msg}</p>
-              <Button onClick={generate} size="sm" variant="outline" className="mt-2 h-7 gap-1.5 text-xs">
+              <Button onClick={generate} size="sm" variant="outline" className="mt-2 h-11 md:h-7 gap-1.5 text-xs">
                 <RefreshCw className="h-3 w-3" /> Erneut versuchen
               </Button>
             </div>
@@ -208,7 +208,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
           <p className="text-sm text-muted-foreground">
             Wähle Zeitpunkt & Tonalität und lass die KI eine maßgeschneiderte Kabinen-Ansprache erstellen.
           </p>
-          <p className="text-[11px] text-muted-foreground/70 mt-2">
+          <p className="text-xs text-muted-foreground mt-2">
             Basierend auf realen Spielereignissen, Spieler-Performance und Spielstand.
           </p>
         </Card>
@@ -229,13 +229,13 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             <Card className={`p-4 border ${MOOD_STYLES[data.mood].bg} backdrop-blur-sm`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <div className={`flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-semibold ${MOOD_STYLES[data.mood].text} mb-1`}>
+                  <div className={`flex items-center gap-1.5 text-xs uppercase tracking-widest font-semibold ${MOOD_STYLES[data.mood].text} mb-1`}>
                     <MoodIcon className="h-3 w-3" />
                     {MOOD_STYLES[data.mood].label}
                   </div>
                   <h3 className="font-display font-bold text-lg leading-tight">{data.headline}</h3>
                   {score && (
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Stand: <span className="font-semibold text-foreground">{score.home}:{score.away}</span> gegen {score.opponent}
                     </p>
                   )}
@@ -246,17 +246,17 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             {/* Speech script + actions */}
             <Card className="p-4 bg-card/80 border-border/60">
               <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
+                <div className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground font-semibold">
                   <Volume2 className="h-3 w-3" /> Vorlese-Skript
                 </div>
                 <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={copy}>
+                  <Button size="sm" variant="ghost" className="h-11 md:h-7 px-2" onClick={copy}>
                     <ClipboardCopy className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     size="sm"
                     variant={speaking ? "destructive" : "default"}
-                    className="h-7 gap-1"
+                    className="h-11 md:h-7 gap-1"
                     onClick={speak}
                   >
                     {speaking ? (<><Square className="h-3.5 w-3.5" /> Stop</>) : (<><Volume2 className="h-3.5 w-3.5" /> Vorlesen</>)}
@@ -279,11 +279,11 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                         <Icon className="h-3.5 w-3.5 text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+                        <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
                           Botschaft {i + 1}
                         </div>
                         <h4 className="font-semibold text-sm leading-tight mt-0.5">{m.title}</h4>
-                        <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{m.detail}</p>
+                        <p className="text-xs text-muted-foreground mt-1 leading-snug">{m.detail}</p>
                       </div>
                     </div>
                   </Card>
@@ -298,9 +298,9 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                   <Brain className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-widest text-primary font-semibold">Taktische Anpassung</div>
+                  <div className="text-xs uppercase tracking-widest text-primary font-semibold">Taktische Anpassung</div>
                   <div className="font-semibold text-sm mt-0.5">{data.tactical_adjustment.title}</div>
-                  <p className="text-[11px] text-muted-foreground mt-1">{data.tactical_adjustment.why}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{data.tactical_adjustment.why}</p>
                 </div>
               </div>
             </Card>
@@ -308,7 +308,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             {/* Player callouts */}
             {data.player_callouts.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-1">
+                <div className="text-xs uppercase tracking-widest text-muted-foreground font-semibold px-1">
                   Direkte Spieler-Ansprachen
                 </div>
                 <div className="space-y-1.5">
@@ -317,12 +317,12 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                       key={i}
                       className={`flex items-start gap-2 rounded-xl border px-3 py-2 ${CALLOUT_STYLES[p.type].cls}`}
                     >
-                      <Badge variant="outline" className="shrink-0 text-[9px] uppercase font-bold border-current">
+                      <Badge variant="outline" className="shrink-0 text-xs uppercase font-bold border-current">
                         {CALLOUT_STYLES[p.type].label}
                       </Badge>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-xs">{p.player_name}</div>
-                        <p className="text-[11px] opacity-90 mt-0.5">{p.message}</p>
+                        <p className="text-xs opacity-90 mt-0.5">{p.message}</p>
                       </div>
                     </div>
                   ))}

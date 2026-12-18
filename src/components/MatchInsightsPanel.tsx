@@ -109,7 +109,7 @@ export function MatchInsightsPanel({
               <div key={zone.id} className="rounded-2xl border border-border bg-background/60 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 break-words text-sm font-semibold font-display">{zone.label}</p>
-                  <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-secondary-foreground">
+                  <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs uppercase tracking-[0.14em] text-secondary-foreground">
                     {severityLabel(zone.severity)}
                   </span>
                 </div>
@@ -134,7 +134,7 @@ export function MatchInsightsPanel({
           </div>
 
           <div className="relative rounded-2xl border border-border bg-background/60 p-4">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Datenlage</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Datenlage</p>
             <p className="mt-2 text-lg font-bold font-display">{conceded.concededGoals} Gegentore</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">{conceded.dataQuality}</p>
           </div>

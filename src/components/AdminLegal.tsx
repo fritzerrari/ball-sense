@@ -150,9 +150,9 @@ export default function AdminLegal() {
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-medium text-sm truncate">{doc.title}</span>
                 {doc.active ? (
-                  <Badge variant="default" className="text-[10px]"><Eye className="h-2.5 w-2.5 mr-0.5" />Aktiv</Badge>
+                  <Badge variant="default" className="text-xs"><Eye className="h-2.5 w-2.5 mr-0.5" />Aktiv</Badge>
                 ) : (
-                  <Badge variant="secondary" className="text-[10px]"><EyeOff className="h-2.5 w-2.5 mr-0.5" />Inaktiv</Badge>
+                  <Badge variant="secondary" className="text-xs"><EyeOff className="h-2.5 w-2.5 mr-0.5" />Inaktiv</Badge>
                 )}
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -165,13 +165,13 @@ export default function AdminLegal() {
                 checked={doc.active}
                 onCheckedChange={(val) => toggleActive.mutate({ id: doc.id, newActive: val })}
               />
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(doc)}>
+              <Button variant="ghost" size="icon" className="h-11 md:h-8 w-11 md:w-8" onClick={() => openEditor(doc)}>
                 <Edit2 className="h-3.5 w-3.5" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => window.open(`/legal/${doc.slug}`, "_blank")}>
+              <Button variant="ghost" size="icon" className="h-11 md:h-8 w-11 md:w-8" onClick={() => window.open(`/legal/${doc.slug}`, "_blank")}>
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteId(doc.id)}>
+              <Button variant="ghost" size="icon" className="h-11 md:h-8 w-11 md:w-8 text-destructive" onClick={() => setDeleteId(doc.id)}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>

@@ -193,14 +193,14 @@ export default function Matches() {
                 aria-selected={filter === f.key}
                 onClick={() => setFilter(f.key)}
                 className={cn(
-                  "flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+                  "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
                   filter === f.key
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
                 {f.label}
-                <span className={cn("tabular-nums", filter === f.key ? "text-background/70" : "text-muted-foreground/80")}>{counts[f.key] ?? 0}</span>
+                <span className={cn("tabular-nums", filter === f.key ? "text-background/70" : "text-muted-foreground")}>{counts[f.key] ?? 0}</span>
               </button>
             ))}
           </div>

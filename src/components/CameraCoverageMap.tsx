@@ -213,8 +213,8 @@ export default function CameraCoverageMap({ matchId, framePositions }: Props) {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className={
-              coverageScore >= 80 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
-              : coverageScore >= 60 ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
+              coverageScore >= 80 ? "border-emerald-500/40 bg-emerald-500/10 text-success"
+              : coverageScore >= 60 ? "border-amber-500/40 bg-amber-500/10 text-warning"
               : "border-destructive/40 bg-destructive/10 text-destructive"
             }>
               {coverageScore >= 80 ? <CheckCircle2 className="h-3 w-3 mr-1" /> : <AlertTriangle className="h-3 w-3 mr-1" />}
@@ -361,15 +361,15 @@ export default function CameraCoverageMap({ matchId, framePositions }: Props) {
 
         {recommendation && (
           <div className="flex items-start gap-2 p-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs">
-            <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+            <Lightbulb className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold text-amber-500 mb-0.5">Setup-Empfehlung fürs nächste Spiel</div>
+              <div className="font-semibold text-warning mb-0.5">Setup-Empfehlung fürs nächste Spiel</div>
               <div className="text-muted-foreground">{recommendation}</div>
             </div>
           </div>
         )}
 
-        <p className="text-[10px] text-muted-foreground italic">
+        <p className="text-xs text-muted-foreground italic">
           Heatmap basiert auf real beobachteten Spielerpositionen (KI-Schätzungen ausgeschlossen).
           Kamera-Sichtfelder werden — wo möglich — geometrisch aus den tatsächlichen Detections pro Kamera berechnet (5./95. Perzentil), sonst aus der KI-Beschreibung approximiert.
         </p>

@@ -26,9 +26,9 @@ interface Advice {
 
 const ICONS = { shield: Shield, swords: Swords, move: Move, heart: Heart, brain: Brain } as const;
 const URGENCY_STYLE: Record<Advice["urgency"], string> = {
-  low: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-  medium: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-  high: "border-red-500/30 bg-red-500/10 text-red-400",
+  low: "border-emerald-500/30 bg-emerald-500/10 text-success",
+  medium: "border-amber-500/30 bg-amber-500/10 text-warning",
+  high: "border-red-500/30 bg-red-500/10 text-red-card",
 };
 
 interface Props {
@@ -86,9 +86,9 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
           <div className="flex items-center gap-2">
             <Radio className="h-4 w-4 text-primary animate-pulse" />
             <h3 className="font-semibold font-display text-sm">Live-Coaching</h3>
-            <Badge variant="outline" className="text-[10px]">{currentMinute}'</Badge>
+            <Badge variant="outline" className="text-xs">{currentMinute}'</Badge>
           </div>
-          <Button size="sm" onClick={generate} disabled={generating} className="gap-1 h-8">
+          <Button size="sm" onClick={generate} disabled={generating} className="gap-1 h-11 min-w-11 md:h-8 md:min-w-0">
             {generating ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
             Neue Empfehlung
           </Button>
@@ -116,7 +116,7 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
                   <p className="font-semibold text-sm">{latest.headline}</p>
                   {latest.reasoning && <p className="text-xs opacity-80 mt-1">{latest.reasoning}</p>}
                 </div>
-                <Badge variant="outline" className="text-[10px] shrink-0">{latest.minute}' · HZ{latest.half}</Badge>
+                <Badge variant="outline" className="text-xs shrink-0">{latest.minute}' · HZ{latest.half}</Badge>
               </div>
               <div className="space-y-1.5 mt-3">
                 {latest.recommendations.map((r, i) => {
@@ -145,7 +145,7 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
               {history.slice(1).map((a) => (
                 <div key={a.id ?? `${a.minute}-${a.half}`} className="rounded-md border border-border/50 px-2 py-1.5">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[10px]">{a.minute}'</Badge>
+                    <Badge variant="outline" className="text-xs">{a.minute}'</Badge>
                     <span className="text-xs font-medium">{a.headline}</span>
                   </div>
                 </div>

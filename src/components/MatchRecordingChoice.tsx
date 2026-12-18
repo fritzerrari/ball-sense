@@ -56,7 +56,7 @@ export default function MatchRecordingChoice({ onSelect }: MatchRecordingChoiceP
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-base font-semibold font-display">{title}</p>
                 {recommended && (
-                  <span className="text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">Empfohlen</span>
+                  <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">Empfohlen</span>
                 )}
               </div>
               <p className="text-sm text-muted-foreground mt-0.5">{desc}</p>

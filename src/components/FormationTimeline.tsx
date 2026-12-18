@@ -43,7 +43,7 @@ export default function FormationTimeline({ data }: Props) {
 
         {/* Visual timeline */}
         <div className="space-y-3">
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Heim" : "Home"}</p>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Heim" : "Home"}</p>
           <div className="relative h-8 rounded-lg overflow-hidden bg-muted/30 border border-border/50">
             {homeFormations.map((entry, i) => {
               const left = (entry.minute_approx / maxMinute) * 100;
@@ -51,7 +51,7 @@ export default function FormationTimeline({ data }: Props) {
               return (
                 <div
                   key={i}
-                  className={`absolute top-0 h-full flex items-center justify-center text-[10px] font-bold text-primary-foreground ${FORMATION_COLORS[i % FORMATION_COLORS.length]}`}
+                  className={`absolute top-0 h-full flex items-center justify-center text-xs font-bold text-primary-foreground ${FORMATION_COLORS[i % FORMATION_COLORS.length]}`}
                   style={{ left: `${left}%`, width: `${width}%` }}
                   title={`${entry.minute_approx}' - ${entry.endMinute}': ${entry.home_formation}`}
                 >
@@ -61,7 +61,7 @@ export default function FormationTimeline({ data }: Props) {
             })}
           </div>
 
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Gast" : "Away"}</p>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Gast" : "Away"}</p>
           <div className="relative h-8 rounded-lg overflow-hidden bg-muted/30 border border-border/50">
             {homeFormations.map((entry, i) => {
               const left = (entry.minute_approx / maxMinute) * 100;
@@ -69,7 +69,7 @@ export default function FormationTimeline({ data }: Props) {
               return (
                 <div
                   key={i}
-                  className="absolute top-0 h-full flex items-center justify-center text-[10px] font-bold bg-destructive/70 text-destructive-foreground"
+                  className="absolute top-0 h-full flex items-center justify-center text-xs font-bold bg-destructive/70 text-destructive-foreground"
                   style={{ left: `${left}%`, width: `${width}%`, opacity: 0.5 + (i * 0.15) }}
                   title={`${entry.minute_approx}' - ${entry.endMinute}': ${entry.away_formation}`}
                 >
@@ -80,7 +80,7 @@ export default function FormationTimeline({ data }: Props) {
           </div>
 
           {/* Minute markers */}
-          <div className="flex justify-between text-[9px] text-muted-foreground px-1">
+          <div className="flex justify-between text-xs text-muted-foreground px-1">
             <span>0'</span><span>15'</span><span>30'</span><span>45'</span><span>60'</span><span>75'</span><span>90'</span>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function FormationTimeline({ data }: Props) {
             <p className="text-xs text-muted-foreground">{de ? "Formationswechsel" : "Formation changes"}</p>
             {sorted.slice(1).map((entry, i) => (
               <div key={i} className="flex items-center gap-3 rounded-lg border border-border/50 p-3 text-sm">
-                <Badge variant="outline" className="text-[10px] shrink-0">{entry.minute_approx}'</Badge>
+                <Badge variant="outline" className="text-xs shrink-0">{entry.minute_approx}'</Badge>
                 <div>
                   <span className="font-medium">{sorted[i].home_formation} → {entry.home_formation}</span>
                   {entry.change_trigger && (

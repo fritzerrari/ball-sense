@@ -62,7 +62,7 @@ export default function OpponentDNA({ dna, actions }: Props) {
               <ResponsiveContainer width="100%" height={220}>
                 <RadarChart data={chartData} cx="50%" cy="50%" outerRadius="70%">
                   <PolarGrid stroke="hsl(var(--border))" strokeOpacity={0.5} />
-                  <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                  <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
                   <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                   <Radar
                     dataKey="value"
@@ -79,22 +79,22 @@ export default function OpponentDNA({ dna, actions }: Props) {
             {actions && (
               <div className="flex-1 space-y-4">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-emerald-500 font-semibold mb-2">Nächstes Spiel — DO</p>
+                  <p className="text-xs uppercase tracking-widest text-success font-semibold mb-2">Nächstes Spiel — DO</p>
                   <div className="space-y-1.5">
                     {actions.do_actions.map((a, i) => (
                       <div key={i} className="flex items-start gap-2 text-sm">
-                        <Check className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
+                        <Check className="h-4 w-4 text-success mt-0.5 shrink-0" />
                         <span>{a}</span>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-red-400 font-semibold mb-2">Nächstes Spiel — DON'T</p>
+                  <p className="text-xs uppercase tracking-widest text-red-card font-semibold mb-2">Nächstes Spiel — DON'T</p>
                   <div className="space-y-1.5">
                     {actions.dont_actions.map((a, i) => (
                       <div key={i} className="flex items-start gap-2 text-sm">
-                        <X className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
+                        <X className="h-4 w-4 text-red-card mt-0.5 shrink-0" />
                         <span>{a}</span>
                       </div>
                     ))}

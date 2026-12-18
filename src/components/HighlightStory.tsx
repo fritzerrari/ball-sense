@@ -111,7 +111,7 @@ export default function HighlightStory({ matchId }: Props) {
               <p className="text-xs text-muted-foreground">90-Sek-Voice-Over-Skript für dein Reel.</p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px] self-start">
+          <Badge variant="outline" className="text-xs self-start">
             <Sparkles className="h-3 w-3 mr-1" />KI
           </Badge>
         </div>
@@ -140,7 +140,7 @@ export default function HighlightStory({ matchId }: Props) {
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-primary">Reel-Titel</p>
+                <p className="text-xs uppercase tracking-widest text-primary">Reel-Titel</p>
                 <p className="font-display font-semibold text-sm">{story.headline}</p>
               </div>
               <div className="flex gap-1">
@@ -167,12 +167,12 @@ export default function HighlightStory({ matchId }: Props) {
                   <div className="absolute -left-[1.1rem] top-3 h-3 w-3 rounded-full bg-primary border-2 border-background" />
                   <div className="flex items-start justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] font-mono">
+                      <Badge variant="outline" className="text-xs font-mono">
                         {formatTs(scene.timestamp_sec)}
                       </Badge>
-                      <Badge variant="secondary" className="text-[10px]">{scene.tag}</Badge>
+                      <Badge variant="secondary" className="text-xs">{scene.tag}</Badge>
                       {scene.minute !== undefined && (
-                        <span className="text-[10px] text-muted-foreground">Min {scene.minute}'</span>
+                        <span className="text-xs text-muted-foreground">Min {scene.minute}'</span>
                       )}
                     </div>
                     <Button
@@ -191,7 +191,7 @@ export default function HighlightStory({ matchId }: Props) {
             </div>
 
             <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
-              <p className="text-[10px] uppercase tracking-widest text-accent-foreground/80">Call-to-Action</p>
+              <p className="text-xs uppercase tracking-widest text-accent-foreground/80">Call-to-Action</p>
               <p className="text-xs mt-1">{story.cta}</p>
             </div>
           </div>

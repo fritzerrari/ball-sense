@@ -36,8 +36,8 @@ interface PositionEntry { t: number; x: number; y: number; }
 
 const SEVERITY_BADGE: Record<string, string> = {
   danger: "bg-destructive/15 text-destructive border-destructive/30",
-  warn: "bg-amber-500/15 text-amber-500 border-amber-500/30",
-  good: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30",
+  warn: "bg-amber-500/15 text-warning border-amber-500/30",
+  good: "bg-emerald-500/15 text-success border-emerald-500/30",
   info: "bg-primary/15 text-primary border-primary/30",
 };
 
@@ -117,11 +117,11 @@ export default function PatternDetailDialog({ open, onOpenChange, matchId, patte
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="space-y-2 text-left">
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="gap-1 text-[10px]">
+            <Badge variant="outline" className="gap-1 text-xs">
               <Clock className="h-3 w-3" /> Min {pattern.event_minute}
             </Badge>
-            <Badge className={`${sevClass} border text-[10px]`}>{pattern.event_type}</Badge>
-            <Badge variant="outline" className="text-[10px]">±2 min Fenster</Badge>
+            <Badge className={`${sevClass} border text-xs`}>{pattern.event_type}</Badge>
+            <Badge variant="outline" className="text-xs">±2 min Fenster</Badge>
           </div>
           <DialogTitle className="font-display text-lg break-words">
             {pattern.label ?? pattern.event_type}
@@ -147,7 +147,7 @@ export default function PatternDetailDialog({ open, onOpenChange, matchId, patte
             ) : heatmapGrid ? (
               <>
                 <HeatmapField grid={heatmapGrid} small />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Aggregiert aus {positionPoints} Positions-Samples (Heimteam, ±2 min um Min {pattern.event_minute})
                 </p>
               </>
@@ -161,12 +161,12 @@ export default function PatternDetailDialog({ open, onOpenChange, matchId, patte
           {/* Events section */}
           <section className="space-y-2">
             <div className="flex items-center gap-2">
-              <Activity className="h-3.5 w-3.5 text-amber-500" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-500">
+              <Activity className="h-3.5 w-3.5 text-warning" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-warning">
                 Beteiligte Events
               </h3>
               {events.length > 0 && (
-                <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{events.length}</Badge>
+                <Badge variant="secondary" className="text-xs h-4 px-1.5">{events.length}</Badge>
               )}
             </div>
             {loading ? (
@@ -182,16 +182,16 @@ export default function PatternDetailDialog({ open, onOpenChange, matchId, patte
                     key={e.id}
                     className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/30 px-3 py-2"
                   >
-                    <span className="text-[10px] font-mono text-muted-foreground shrink-0 mt-0.5">Min {e.minute}</span>
+                    <span className="text-xs font-mono text-muted-foreground shrink-0 mt-0.5">Min {e.minute}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold capitalize">
                         {e.event_type.replace(/_/g, " ")}
-                        <span className="ml-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <span className="ml-2 text-xs uppercase tracking-wider text-muted-foreground">
                           {e.team}
                         </span>
                       </p>
-                      {e.player_name && <p className="text-[11px] text-muted-foreground truncate">{e.player_name}</p>}
-                      {e.notes && <p className="text-[10px] text-muted-foreground/80 leading-snug mt-0.5 break-words">{e.notes}</p>}
+                      {e.player_name && <p className="text-xs text-muted-foreground truncate">{e.player_name}</p>}
+                      {e.notes && <p className="text-xs text-muted-foreground leading-snug mt-0.5 break-words">{e.notes}</p>}
                     </div>
                   </li>
                 ))}
