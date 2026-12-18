@@ -5,113 +5,134 @@
 @tailwind utilities;
 
 @layer base {
+  /* Matchday-Design „Anzeigetafel“.
+     Hell = Tageslicht (Kreide-Papier, Rasengrün als Aktion), Dunkel = Flutlicht (Standard).
+     Gelb/Rot wie die Karten: Gelb = bald angehen, Rot = sofort angehen.
+     Vereinsfarben (--club, --club-2) erscheinen nur als Streifen, nie als Fließtext. */
   :root {
-    /* Light mode — crisp, modern with emerald-teal primary */
-    --background: 0 0% 99%;
-    --foreground: 160 20% 10%;
+    --background: 90 21% 95%;
+    --foreground: 156 50% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 160 20% 10%;
+    --card-foreground: 156 50% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 160 20% 10%;
+    --popover-foreground: 156 50% 11%;
 
-    --primary: 158 89% 38%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 156 50% 11%;
+    --primary-foreground: 80 24% 93%;
 
-    --secondary: 175 60% 94%;
-    --secondary-foreground: 175 40% 18%;
+    --secondary: 105 16% 90%;
+    --secondary-foreground: 156 50% 11%;
 
-    --muted: 170 25% 95%;
-    --muted-foreground: 170 8% 42%;
+    --muted: 105 16% 90%;
+    --muted-foreground: 149 14% 36%;
 
-    --accent: 188 92% 46%;
-    --accent-foreground: 200 40% 8%;
+    --accent: 105 16% 90%;
+    --accent-foreground: 156 50% 11%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 357 65% 43%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 160 8% 89%;
-    --input: 160 8% 89%;
-    --ring: 158 89% 38%;
+    --border: 114 13% 84%;
+    --input: 143 10% 53%;
+    --ring: 156 50% 11%;
 
-    --radius: 0.85rem;
+    --radius: 0.375rem;
+
+    --chalk: 80 24% 93%;
+    --ink: 156 50% 11%;
+    --raised: 90 25% 97%;
+    --yellow-card: 44 90% 61%;
+    --red-card: 357 65% 43%;
+    --win: 150 61% 30%;
+    --club: 156 50% 11%;
+    --club-2: 156 50% 11%;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 175 25% 22%;
-    --sidebar-primary: 158 89% 38%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 175 50% 95%;
-    --sidebar-accent-foreground: 175 30% 14%;
-    --sidebar-border: 170 20% 90%;
-    --sidebar-ring: 158 89% 38%;
+    --sidebar-foreground: 156 50% 11%;
+    --sidebar-primary: 156 50% 11%;
+    --sidebar-primary-foreground: 80 24% 93%;
+    --sidebar-accent: 105 16% 90%;
+    --sidebar-accent-foreground: 156 50% 11%;
+    --sidebar-border: 114 13% 84%;
+    --sidebar-ring: 156 50% 11%;
 
-    /* Football tokens */
-    --pitch: 160 70% 38%;
+    /* Football tokens (Spielfeld-Grafiken) */
+    --pitch: 152 40% 30%;
     --pitch-line: 0 0% 100%;
-    --pitch-dark: 160 70% 22%;
-    --success: 160 84% 36%;
-    --warning: 38 92% 50%;
+    --pitch-dark: 156 50% 18%;
+    --success: 150 61% 30%;
+    --warning: 42 100% 27%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(158 89% 38%) 0%, hsl(178 85% 42%) 50%, hsl(195 95% 50%) 100%);
-    --gradient-hero: linear-gradient(180deg, hsl(0 0% 99%) 0%, hsl(175 50% 96%) 100%);
-    --shadow-glow: 0 0 40px hsl(178 85% 42% / 0.18);
-    --shadow-card: 0 4px 18px hsl(175 30% 14% / 0.06);
+    --gradient-primary: linear-gradient(90deg, hsl(156 50% 11%), hsl(156 50% 11%));
+    --gradient-hero: linear-gradient(180deg, hsl(90 21% 95%), hsl(90 21% 95%));
+    --shadow-glow: 0 0 0 1px hsl(156 50% 11% / 0.25);
+    --shadow-card: none;
 
-    --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
-    --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+    --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+    --font-body: 'Barlow', system-ui, sans-serif;
     --recording-dark: 0 0% 0%;
     --recording-dark-foreground: 160 5% 65%;
   }
 
   .dark {
-    --background: 168 18% 5%;
-    --foreground: 160 10% 93%;
+    --background: 156 50% 11%;
+    --foreground: 80 24% 93%;
 
-    --card: 165 16% 8%;
-    --card-foreground: 160 10% 93%;
+    --card: 159 48% 14%;
+    --card-foreground: 80 24% 93%;
 
-    --popover: 165 16% 8%;
-    --popover-foreground: 160 10% 93%;
+    --popover: 158 46% 18%;
+    --popover-foreground: 80 24% 93%;
 
-    --primary: 158 88% 48%;
-    --primary-foreground: 168 18% 5%;
+    --primary: 80 24% 93%;
+    --primary-foreground: 156 50% 11%;
 
-    --secondary: 178 30% 13%;
-    --secondary-foreground: 175 25% 88%;
+    --secondary: 158 46% 18%;
+    --secondary-foreground: 80 24% 93%;
 
-    --muted: 175 20% 11%;
-    --muted-foreground: 175 12% 55%;
+    --muted: 158 46% 18%;
+    --muted-foreground: 146 16% 69%;
 
-    --accent: 188 92% 56%;
-    --accent-foreground: 200 50% 6%;
+    --accent: 158 46% 18%;
+    --accent-foreground: 80 24% 93%;
 
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 358 58% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 165 12% 16%;
-    --input: 165 12% 16%;
-    --ring: 158 88% 48%;
+    --border: 157 28% 24%;
+    --input: 153 15% 49%;
+    --ring: 80 24% 93%;
 
-    --sidebar-background: 175 25% 6%;
-    --sidebar-foreground: 175 20% 86%;
-    --sidebar-primary: 158 88% 48%;
-    --sidebar-primary-foreground: 168 18% 5%;
-    --sidebar-accent: 178 25% 11%;
-    --sidebar-accent-foreground: 175 20% 93%;
-    --sidebar-border: 178 22% 14%;
-    --sidebar-ring: 158 88% 48%;
+    --chalk: 80 24% 93%;
+    --ink: 156 50% 11%;
+    --raised: 158 46% 18%;
+    --yellow-card: 44 90% 61%;
+    --red-card: 0 100% 71%;
+    --win: 148 52% 58%;
+    --club: 80 24% 93%;
+    --club-2: 80 24% 93%;
 
-    --pitch: 160 60% 30%;
-    --pitch-line: 0 0% 90%;
-    --pitch-dark: 160 60% 18%;
-    --success: 160 80% 38%;
-    --warning: 38 92% 50%;
+    --sidebar-background: 156 50% 11%;
+    --sidebar-foreground: 80 24% 93%;
+    --sidebar-primary: 80 24% 93%;
+    --sidebar-primary-foreground: 156 50% 11%;
+    --sidebar-accent: 159 48% 14%;
+    --sidebar-accent-foreground: 80 24% 93%;
+    --sidebar-border: 157 28% 24%;
+    --sidebar-ring: 80 24% 93%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(158 88% 48%) 0%, hsl(178 85% 50%) 50%, hsl(195 95% 56%) 100%);
-    --gradient-hero: linear-gradient(180deg, hsl(175 25% 5%) 0%, hsl(178 22% 9%) 100%);
-    --shadow-glow: 0 0 40px hsl(178 85% 50% / 0.22);
-    --shadow-card: 0 4px 24px hsl(0 0% 0% / 0.35);
+    --pitch: 155 43% 21%;
+    --pitch-line: 80 24% 93%;
+    --pitch-dark: 156 50% 11%;
+    --success: 148 52% 58%;
+    --warning: 44 90% 61%;
+
+    --gradient-primary: linear-gradient(90deg, hsl(80 24% 93%), hsl(80 24% 93%));
+    --gradient-hero: linear-gradient(180deg, hsl(156 50% 11%), hsl(156 50% 11%));
+    --shadow-glow: 0 0 0 1px hsl(80 24% 93% / 0.3);
+    --shadow-card: none;
   }
 }
 
@@ -131,6 +152,12 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-y: none;
+  }
+
+  /* Sichtbarer Tastatur-Fokus überall (Barrierefreiheit). */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -153,7 +180,7 @@
   }
 
   .dark .glass-card {
-    @apply bg-card/50 backdrop-blur-xl border-border/50;
+    @apply bg-card border-border;
   }
 
   .game-panel {

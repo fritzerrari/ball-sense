@@ -1,454 +1,290 @@
 import AppLayout from "@/components/AppLayout";
 import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MoreVertical, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Plus, Swords, Calendar, MapPin, Trash2, Dumbbell, Search, Radio, Clock3, History, Camera, Loader2, CheckCircle2, ArrowRight, BarChart3, Sparkles } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMatches, useDeleteMatch } from "@/hooks/use-matches";
 import { useAuth } from "@/components/AuthProvider";
-import { StatusBadge } from "@/components/StatusBadge";
-import { EmptyState } from "@/components/EmptyState";
 import { SkeletonTable } from "@/components/SkeletonCard";
-import { useMemo, useState } from "react";
-import { useTranslation, useLocale } from "@/lib/i18n";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { formatGrade, resultOf } from "@/lib/match-result";
+import { ResultMark } from "@/components/matchday/primitives";
+import { cn } from "@/lib/utils";
 
-type MatchTypeFilter = "all" | "match" | "training";
-type TimelineFilter = "all" | "live" | "upcoming" | "past";
-type SortFilter = "newest" | "oldest";
+type Filter = "all" | "done" | "active" | "planned" | "training";
 
-function getMatchTimestamp(match: any) {
-  if (match.kickoff) {
-    return new Date(`${match.date}T${match.kickoff}`).getTime();
-  }
-  return new Date(`${match.date}T12:00:00`).getTime();
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "Alle" },
+  { key: "done", label: "Ausgewertet" },
+  { key: "active", label: "In Arbeit" },
+  { key: "planned", label: "Geplant" },
+  { key: "training", label: "Training" },
+];
+
+const ACTIVE_STATUSES = ["live", "tracking", "recording", "processing"];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Zeilen aus useMatches (Supabase-Typen mit Join)
+type MatchRow = any;
+
+function timestampOf(match: MatchRow): number {
+  return new Date(`${match.date}T${match.kickoff ?? "12:00:00"}`).getTime();
 }
 
-function getTimeline(match: any) {
-  if (["live", "tracking", "recording", "processing"].includes(match.status)) return "live";
-
-  const now = Date.now();
-  const matchTime = getMatchTimestamp(match);
-
-  if (match.status === "done" || matchTime < now) return "past";
-  return "upcoming";
-}
-
-function getTypeLabel(matchType: string | null | undefined) {
-  return matchType === "training" ? "Training" : "Spiel";
-}
-
-function getTimelineLabel(timeline: TimelineFilter | "live" | "upcoming" | "past") {
-  if (timeline === "live") return "Live";
-  if (timeline === "upcoming") return "Zukünftig";
-  if (timeline === "past") return "Vergangen";
-  return "Alle";
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  active = false,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  icon: typeof Radio;
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`glass-card flex w-full items-center justify-between gap-3 p-4 text-left transition-all hover:-translate-y-0.5 hover:bg-muted/20 ${active ? "ring-1 ring-primary/30" : ""}`}
-    >
-      <div>
-        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Übersicht</p>
-        <p className="mt-1 text-sm font-medium text-foreground">{label}</p>
-        <p className="mt-2 font-display text-2xl font-bold text-foreground">{value}</p>
-      </div>
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-secondary text-foreground">
-        <Icon className="h-5 w-5" />
-      </div>
-    </button>
-  );
-}
-
-/** Prominent banner for active/processing/done matches */
-function ActiveMatchBanner({ match, clubName }: { match: any; clubName: string | null }) {
-  const locale = useLocale();
+function matchesFilter(match: MatchRow, filter: Filter): boolean {
   const isTraining = match.match_type === "training";
-  const label = isTraining ? "Training" : `${clubName} vs ${match.away_club_name || "TBD"}`;
-  const dateStr = new Date(match.date).toLocaleDateString(locale);
-
-  if (match.status === "live" || match.status === "tracking" || match.status === "recording") {
-    return (
-      <Link to={`/matches/${match.id}`} className="block">
-        <div className="relative overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4 sm:p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5">
-          <div className="absolute top-3 right-3 flex items-center gap-2">
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-primary" />
-            </span>
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Live</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-              <Camera className="h-6 w-6 text-primary" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-lg font-bold font-display truncate">{label}</p>
-              <p className="text-sm text-muted-foreground">{dateStr}{match.kickoff && ` · ${match.kickoff}`}{match.fields?.name && ` · ${match.fields.name}`}</p>
-            </div>
-            <ArrowRight className="h-5 w-5 text-muted-foreground shrink-0" />
-          </div>
-        </div>
-      </Link>
-    );
+  switch (filter) {
+    case "done":
+      return match.status === "done";
+    case "active":
+      return ACTIVE_STATUSES.includes(match.status);
+    case "planned":
+      return !isTraining && match.status !== "done" && !ACTIVE_STATUSES.includes(match.status) && timestampOf(match) >= Date.now();
+    case "training":
+      return isTraining;
+    default:
+      return true;
   }
+}
 
-  if (match.status === "processing") {
-    const progress = match.processing_progress as any;
-    const pct = progress?.percent ?? null;
-    return (
-      <Link to={`/matches/${match.id}/processing`} className="block">
-        <div className="relative overflow-hidden rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-4 sm:p-5 transition-all hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-500/5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-500/15">
-              <Loader2 className="h-6 w-6 text-amber-500 animate-spin" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-lg font-bold font-display truncate">{label}</p>
-              <p className="text-sm text-muted-foreground">
-                Analyse wird verarbeitet…
-                {pct != null && ` (${Math.round(pct)}%)`}
-              </p>
-              {pct != null && (
-                <div className="mt-2 h-1.5 w-full rounded-full bg-amber-500/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-amber-500 transition-all duration-500" style={{ width: `${Math.min(100, pct)}%` }} />
-                </div>
-              )}
-            </div>
-            <ArrowRight className="h-5 w-5 text-muted-foreground shrink-0" />
-          </div>
-        </div>
-      </Link>
-    );
-  }
+/** Noten aller ausgewerteten Spiele in einer Abfrage. */
+function useGrades(matchIds: string[]) {
+  return useQuery({
+    queryKey: ["match-grades", matchIds],
+    enabled: matchIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("report_sections")
+        .select("match_id, content")
+        .eq("section_type", "match_rating")
+        .in("match_id", matchIds);
+      if (error) throw error;
+      const grades: Record<string, string> = {};
+      for (const row of data ?? []) {
+        try {
+          const grade = formatGrade(JSON.parse(row.content)?.overall);
+          if (grade) grades[row.match_id] = grade;
+        } catch {
+          /* Abschnitt ohne gültige Note */
+        }
+      }
+      return grades;
+    },
+  });
+}
 
+function StatusCell({ match, grade }: { match: MatchRow; grade?: string }) {
   if (match.status === "done") {
+    const result = resultOf(match.home_score, match.away_score);
     return (
-      <Link to={`/matches/${match.id}`} className="block">
-        <div className="relative overflow-hidden rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent p-4 sm:p-5 transition-all hover:border-emerald-500/50 hover:shadow-lg hover:shadow-emerald-500/5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15">
-              <CheckCircle2 className="h-6 w-6 text-emerald-500" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-lg font-bold font-display truncate">{label}</p>
-              <p className="text-sm text-muted-foreground">{dateStr} · Analyse fertig — Ergebnisse ansehen</p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                <Sparkles className="h-3.5 w-3.5" /> Ergebnisse
-              </span>
-              <ArrowRight className="h-5 w-5 text-muted-foreground" />
-            </div>
-          </div>
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex items-center gap-1.5">
+          {typeof match.home_score === "number" && typeof match.away_score === "number" ? (
+            <span className="flex items-center gap-0.5" aria-label={`Ergebnis ${match.home_score} zu ${match.away_score}`}>
+              <span className="flex h-8 w-7 items-center justify-center rounded-[3px] bg-ink font-display text-xl font-bold tabular-nums text-chalk">{match.home_score}</span>
+              <span className="flex h-8 w-7 items-center justify-center rounded-[3px] bg-ink font-display text-xl font-bold tabular-nums text-chalk">{match.away_score}</span>
+            </span>
+          ) : null}
+          {result && <ResultMark result={result} />}
         </div>
-      </Link>
+        {grade && <span className="text-xs text-muted-foreground">Note <span className="font-semibold tabular-nums text-foreground">{grade}</span></span>}
+      </div>
     );
   }
-
-  return null;
+  if (match.status === "processing") {
+    const pct = typeof match.processing_progress?.percent === "number" ? Math.round(match.processing_progress.percent) : null;
+    return (
+      <div className="flex w-24 flex-col items-end gap-1.5">
+        <span className="text-sm font-semibold text-foreground">Auswertung{pct !== null ? ` ${pct} %` : ""}</span>
+        <span className="h-1 w-full overflow-hidden rounded-full bg-muted">
+          <span className={cn("block h-full rounded-full", pct !== null ? "bg-foreground" : "w-full bg-foreground/40 motion-safe:animate-pulse")} style={pct !== null ? { width: `${pct}%` } : undefined} />
+        </span>
+      </div>
+    );
+  }
+  if (["live", "tracking", "recording"].includes(match.status)) {
+    return (
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+        <span className="h-2.5 w-2.5 rounded-full bg-red-card motion-safe:animate-pulse" aria-hidden="true" />
+        Live
+      </span>
+    );
+  }
+  if (match.status === "failed") {
+    return <span className="text-sm font-semibold text-red-card">Auswertung fehlgeschlagen</span>;
+  }
+  return (
+    <span className="text-sm text-muted-foreground">
+      {timestampOf(match) >= Date.now() ? "Geplant" : "Nicht aufgezeichnet"}
+      {match.kickoff ? <span className="block text-right tabular-nums text-foreground">{String(match.kickoff).slice(0, 5)} Uhr</span> : null}
+    </span>
+  );
 }
 
 export default function Matches() {
   const { clubName } = useAuth();
   const { data: matches, isLoading } = useMatches();
   const deleteMatch = useDeleteMatch();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<MatchTypeFilter>("all");
-  const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>("all");
-  const [sortOrder, setSortOrder] = useState<SortFilter>("newest");
+  const [filter, setFilter] = useState<Filter>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; label: string } | null>(null);
-  const { t } = useTranslation();
-  const locale = useLocale();
 
-  // Matches that need prominent display
-  const activeMatches = useMemo(() => {
-    return (matches ?? []).filter((m) =>
-      ["live", "tracking", "recording", "processing", "done"].includes(m.status)
-    ).sort((a, b) => {
-      // Priority: live > processing > done
-      const priority: Record<string, number> = { live: 0, tracking: 0, recording: 0, processing: 1, done: 2 };
-      const pa = priority[a.status] ?? 3;
-      const pb = priority[b.status] ?? 3;
-      if (pa !== pb) return pa - pb;
-      return getMatchTimestamp(b) - getMatchTimestamp(a);
-    }).slice(0, 3); // Show max 3 banners
-  }, [matches]);
+  const doneIds = useMemo(() => (matches ?? []).filter((m) => m.status === "done").map((m) => m.id), [matches]);
+  const { data: grades } = useGrades(doneIds);
 
-  const summary = useMemo(() => {
+  const counts = useMemo(() => {
     const list = matches ?? [];
-    return {
-      live: list.filter((match) => getTimeline(match) === "live").length,
-      upcoming: list.filter((match) => getTimeline(match) === "upcoming").length,
-      past: list.filter((match) => getTimeline(match) === "past").length,
-      training: list.filter((match) => match.match_type === "training").length,
-      match: list.filter((match) => match.match_type !== "training").length,
-    };
+    return Object.fromEntries(FILTERS.map((f) => [f.key, list.filter((m) => matchesFilter(m, f.key)).length])) as Record<Filter, number>;
   }, [matches]);
 
-  const filtered = useMemo(() => {
+  const groups = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-
-    return (matches ?? [])
-      .filter((match) => {
-        const type = match.match_type === "training" ? "training" : "match";
-        const timeline = getTimeline(match);
-        const searchValues = [
-          clubName,
-          match.away_club_name,
-          match.fields?.name,
-          match.status,
-          getTypeLabel(match.match_type),
-          getTimelineLabel(timeline),
-          match.match_type,
-        ]
+    const list = (matches ?? [])
+      .filter((m) => matchesFilter(m, filter))
+      .filter((m) => {
+        if (!query) return true;
+        return [m.away_club_name, m.fields?.name, m.match_type === "training" ? "training" : "spiel"]
           .filter(Boolean)
           .join(" ")
-          .toLowerCase();
-
-        return (
-          (statusFilter === "all" || match.status === statusFilter) &&
-          (typeFilter === "all" || type === typeFilter) &&
-          (timelineFilter === "all" || timeline === timelineFilter) &&
-          (!query || searchValues.indexOf(query) >= 0)
-        );
+          .toLowerCase()
+          .includes(query);
       })
-      .sort((a, b) => {
-        const diff = getMatchTimestamp(a) - getMatchTimestamp(b);
-        return sortOrder === "oldest" ? diff : -diff;
-      });
-  }, [matches, statusFilter, typeFilter, timelineFilter, sortOrder, searchTerm, clubName]);
+      .sort((a, b) => timestampOf(b) - timestampOf(a));
+
+    const byMonth = new Map<string, MatchRow[]>();
+    for (const m of list) {
+      const key = new Date(`${m.date}T12:00:00`).toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+      byMonth.set(key, [...(byMonth.get(key) ?? []), m]);
+    }
+    return [...byMonth.entries()];
+  }, [matches, filter, searchTerm]);
+
+  const total = groups.reduce((n, [, items]) => n + items.length, 0);
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold font-display">{t("matches.title")}</h1>
-            <p className="text-sm text-muted-foreground">
-              Bessere Übersicht für Spiele und Training mit Suche, Status- und Zeitfiltern.
-            </p>
-          </div>
-          <Button variant="hero" size="sm" asChild>
-            <Link to="/matches/new"><Plus className="mr-1 h-4 w-4" /> {t("matches.new")}</Link>
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex items-end justify-between gap-4">
+          <h1 className="font-display text-4xl font-bold leading-none">Spiele</h1>
+          <Button asChild className="hidden h-11 sm:inline-flex">
+            <Link to="/matches/new"><Plus className="mr-1.5 h-5 w-5" aria-hidden="true" /> Spiel anlegen</Link>
           </Button>
         </div>
 
-        {/* ── Prominent Active Match Banners ── */}
-        {activeMatches.length > 0 && (
-          <div className="space-y-3">
-            {activeMatches.map((match) => (
-              <ActiveMatchBanner key={match.id} match={match} clubName={clubName} />
-            ))}
-          </div>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <SummaryCard label="Live-Sessions" value={summary.live} icon={Radio} active={timelineFilter === "live"} onClick={() => setTimelineFilter("live")} />
-          <SummaryCard label="Zukünftige Termine" value={summary.upcoming} icon={Clock3} active={timelineFilter === "upcoming"} onClick={() => setTimelineFilter("upcoming")} />
-          <SummaryCard label="Vergangene Spiele" value={summary.past} icon={History} active={timelineFilter === "past"} onClick={() => setTimelineFilter("past")} />
-          <SummaryCard label="Trainingseinheiten" value={summary.training} icon={Dumbbell} active={typeFilter === "training"} onClick={() => setTypeFilter("training")} />
-          <SummaryCard label="Spiele" value={summary.match} icon={Swords} active={typeFilter === "match"} onClick={() => setTypeFilter("match")} />
-        </div>
-
-        <div className="glass-card space-y-4 p-4 sm:p-5">
-          <div className="grid gap-3 lg:grid-cols-[1.4fr,1fr,1fr,1fr,1fr]">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Suche nach Gegner, Feld, Typ oder Status"
-                className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
-              />
-            </label>
-
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as MatchTypeFilter)}
-              className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-            >
-              <option value="all">Alle Typen</option>
-              <option value="match">Nur Spiele</option>
-              <option value="training">Nur Training</option>
-            </select>
-
-            <select
-              value={timelineFilter}
-              onChange={(e) => setTimelineFilter(e.target.value as TimelineFilter)}
-              className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-            >
-              <option value="all">Alle Zeiträume</option>
-              <option value="live">Live</option>
-              <option value="upcoming">Zukünftig</option>
-              <option value="past">Vergangen</option>
-            </select>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-            >
-              <option value="all">{t("matches.allStatus")}</option>
-              <option value="setup">{t("matches.setup")}</option>
-              <option value="live">{t("matches.live")}</option>
-              <option value="processing">{t("matches.processing")}</option>
-              <option value="done">{t("matches.completed")}</option>
-            </select>
-
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as SortFilter)}
-              className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-            >
-              <option value="newest">Neueste zuerst</option>
-              <option value="oldest">Älteste zuerst</option>
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>{filtered.length} Einträge gefunden</span>
-            {(searchTerm || typeFilter !== "all" || timelineFilter !== "all" || statusFilter !== "all") && (
+        <div className="space-y-3">
+          <label className="relative block">
+            <span className="sr-only">Spiele durchsuchen</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Gegner oder Platz suchen"
+              className="h-12 w-full rounded-md border border-input bg-card pl-10 pr-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          <div role="tablist" aria-label="Spiele filtern" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
+            {FILTERS.map((f) => (
               <button
+                key={f.key}
                 type="button"
-                onClick={() => {
-                  setSearchTerm("");
-                  setTypeFilter("all");
-                  setTimelineFilter("all");
-                  setStatusFilter("all");
-                }}
-                className="rounded-full border border-border bg-secondary px-2.5 py-1 text-foreground transition-colors hover:bg-muted"
+                role="tab"
+                aria-selected={filter === f.key}
+                onClick={() => setFilter(f.key)}
+                className={cn(
+                  "flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+                  filter === f.key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
               >
-                Filter zurücksetzen
+                {f.label}
+                <span className={cn("tabular-nums", filter === f.key ? "text-background/70" : "text-muted-foreground/80")}>{counts[f.key] ?? 0}</span>
               </button>
-            )}
+            ))}
           </div>
         </div>
 
         {isLoading ? (
-          <SkeletonTable rows={5} cols={6} />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={<Swords className="h-10 w-10" />}
-            title="Keine passenden Einträge"
-            description="Passe Suche oder Filter an, um Spiele, Trainings, Live- oder zukünftige Termine schneller zu finden."
-            action={
-              <Button variant="heroOutline" asChild>
-                <Link to="/matches/new">Neuen Eintrag anlegen</Link>
+          <SkeletonTable rows={5} cols={3} />
+        ) : total === 0 ? (
+          <div className="rounded-md border border-dashed border-border p-8 text-center">
+            <p className="font-display text-2xl font-semibold">
+              {(matches ?? []).length === 0 ? "Noch keine Spiele" : "Nichts gefunden"}
+            </p>
+            <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">
+              {(matches ?? []).length === 0
+                ? "Lege dein erstes Spiel an und nimm es mit dem Handy auf. Die Auswertung kommt automatisch."
+                : "Ändere den Filter oder die Suche."}
+            </p>
+            {(matches ?? []).length === 0 && (
+              <Button asChild className="mt-5 h-11">
+                <Link to="/matches/new">Erstes Spiel anlegen</Link>
               </Button>
-            }
-          />
+            )}
+          </div>
         ) : (
-          <div className="glass-card overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("common.date")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Typ</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Eintrag</th>
-                  <th className="hidden px-4 py-3 text-left text-xs font-medium text-muted-foreground lg:table-cell">Zeitraum</th>
-                  <th className="hidden px-4 py-3 text-left text-xs font-medium text-muted-foreground sm:table-cell">{t("matches.field")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("common.status")}</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">{t("matches.action")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((match: any) => {
-                  const isTraining = match.match_type === "training";
-                  const timeline = getTimeline(match);
-                  const label = isTraining ? "Training" : `${clubName} vs ${match.away_club_name || "TBD"}`;
-                  const isActive = ["live", "tracking", "recording", "processing"].includes(match.status);
-                  const isDone = match.status === "done";
-
-                  return (
-                    <tr key={match.id} className={`border-b border-border/50 transition-colors hover:bg-muted/20 ${isActive ? "bg-primary/[0.03]" : isDone ? "bg-emerald-500/[0.03]" : ""}`}>
-                      <td className="px-4 py-3">
-                        <span className="flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                          {new Date(match.date).toLocaleDateString(locale)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-                          {isTraining ? <Dumbbell className="h-3.5 w-3.5" /> : <Swords className="h-3.5 w-3.5" />}
-                          {getTypeLabel(match.match_type)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-foreground">
-                        <div className="min-w-0 flex items-center gap-2">
-                          <p className="truncate">{label}</p>
-                          {isActive && (
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+          <div className="space-y-6">
+            {groups.map(([month, items]) => (
+              <section key={month} aria-label={month}>
+                <h2 className="mb-2 font-display text-lg font-semibold text-muted-foreground">{month}</h2>
+                <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                  {items.map((match) => {
+                    const isTraining = match.match_type === "training";
+                    const title = isTraining ? "Training" : match.away_club_name || "Gegner offen";
+                    const date = new Date(`${match.date}T12:00:00`);
+                    const href = match.status === "processing" ? `/matches/${match.id}/processing` : `/matches/${match.id}`;
+                    return (
+                      <li key={match.id} className="flex items-stretch">
+                        <Link to={href} className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 hover:bg-raised">
+                          <span className="flex w-10 shrink-0 flex-col items-center leading-none">
+                            <span className="font-display text-2xl font-bold tabular-nums">{date.getDate()}</span>
+                            <span className="mt-1 text-xs text-muted-foreground">{date.toLocaleDateString("de-DE", { weekday: "short" })}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 font-display text-xl font-semibold leading-tight">{title}</span>
+                            <span className="block truncate text-sm text-muted-foreground">
+                              {isTraining ? clubName ?? "Eigenes Team" : match.fields?.name ?? "Platz offen"}
                             </span>
-                          )}
-                          <p className="mt-1 text-xs text-muted-foreground lg:hidden">{getTimelineLabel(timeline)}</p>
-                        </div>
-                      </td>
-                      <td className="hidden px-4 py-3 lg:table-cell">
-                        <span className="inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
-                          {getTimelineLabel(timeline)}
-                        </span>
-                      </td>
-                      <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {match.fields?.name ?? "—"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3"><StatusBadge status={match.status} /></td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button variant={isDone ? "hero" : "ghost"} size="sm" asChild>
-                            <Link to={`/matches/${match.id}`}>
-                              {isDone ? <><BarChart3 className="mr-1 h-3.5 w-3.5" /> Ergebnisse</> : t("common.details")}
-                            </Link>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget({
-                                id: match.id,
-                                label: `${label} (${new Date(match.date).toLocaleDateString(locale)})`,
-                              });
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          </span>
+                          <StatusCell match={match} grade={grades?.[match.id]} />
+                        </Link>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`Aktionen für ${title}`}
+                              className="flex w-11 shrink-0 items-center justify-center text-muted-foreground hover:bg-raised hover:text-foreground"
+                            >
+                              <MoreVertical className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() =>
+                                setDeleteTarget({ id: match.id, label: `${title} (${date.toLocaleDateString("de-DE")})` })
+                              }
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Löschen
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
           </div>
         )}
 
         <ConfirmDialog
           open={!!deleteTarget}
           onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-          title="Eintrag löschen?"
-          description={`Möchtest du „${deleteTarget?.label}" wirklich unwiderruflich löschen? Alle zugehörigen Daten (Lineups, Tracking, Statistiken) gehen verloren.`}
+          title="Spiel löschen?"
+          description={`„${deleteTarget?.label}" wird mit Aufstellung, Ereignissen und Auswertung gelöscht. Das lässt sich nicht rückgängig machen.`}
           onConfirm={() => {
             if (deleteTarget) {
               deleteMatch.mutate(deleteTarget.id);

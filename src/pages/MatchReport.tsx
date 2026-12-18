@@ -19,7 +19,7 @@ import AISuggestionsPanel from "@/components/AISuggestionsPanel";
 import VideoBackfillUpload from "@/components/VideoBackfillUpload";
 import PendingFramesRecoveryBanner from "@/components/PendingFramesRecoveryBanner";
 import PreFlightCheckCard from "@/components/PreFlightCheckCard";
-import { useMatch } from "@/hooks/use-matches";
+import { useMatch, useMatchEvents } from "@/hooks/use-matches";
 import { useAuth } from "@/components/AuthProvider";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,7 +29,6 @@ import { useOpponentHistory } from "@/hooks/use-opponent-history";
 import { motion } from "framer-motion";
 
 // Cockpit components
-import MatchScorecard from "@/components/MatchScorecard";
 import MomentumTimeline from "@/components/MomentumTimeline";
 import TacticalGradeMatrix from "@/components/TacticalGradeMatrix";
 import RiskRadar from "@/components/RiskRadar";
@@ -41,7 +40,8 @@ import WhatIfBoard from "@/components/WhatIfBoard";
 import AutoPatternClips from "@/components/AutoPatternClips";
 import OpponentDNA from "@/components/OpponentDNA";
 import TrainingMicroCycle from "@/components/TrainingMicroCycle";
-import QuickActionCards from "@/components/QuickActionCards";
+import { ReportScoreboard } from "@/components/matchday/ReportScoreboard";
+import { ReportStory } from "@/components/matchday/ReportStory";
 import ChanceQualityPanel from "@/components/ChanceQualityPanel";
 import TacticalBlueprintBoard from "@/components/TacticalBlueprintBoard";
 import ShapeRecommendationCard from "@/components/ShapeRecommendationCard";
@@ -135,8 +135,10 @@ function resolveActiveJob(jobs: AnalysisJob[] | null | undefined): AnalysisJob |
 export default function MatchReport() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { clubName } = useAuth();
+  const { clubName, clubLogoUrl } = useAuth();
   const { data: match, isLoading } = useMatch(id);
+  const { data: matchEvents } = useMatchEvents(id);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const { hasAccess: hasHighlights } = useModuleAccess("video_highlights");
   const { data: opponentProfile } = useOpponentHistory(match?.away_club_name);
   const { exportPdf, exporting } = usePdfExport();
@@ -152,6 +154,13 @@ export default function MatchReport() {
     const t = searchParams.get("tab");
     return t && (VALID_TABS as readonly string[]).includes(t) ? t : "cockpit";
   });
+
+  // Aus den Story-Karten: Reiter wählen und dorthin scrollen.
+  const openTab = (tab: string) => {
+    setActiveTab(tab);
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }));
+  };
 
   const handleJumpToTab = (tab: string, extra?: Record<string, string>) => {
     setActiveTab(tab);
@@ -325,14 +334,14 @@ export default function MatchReport() {
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-5">
         <PendingFramesRecoveryBanner />
-        {/* Compact Nav */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <Link to="/matches" className="rounded-lg p-2 transition-colors hover:bg-muted">
+        {/* Kopf: Titel und Werkzeuge (mobil seitlich wischbar statt umbrechend) */}
+        <div className="flex items-center gap-2">
+          <Link to="/matches" aria-label="Zurück zu den Spielen" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-muted">
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-muted-foreground">Match Report</p>
-          </div>
+          <h1 className="font-display text-3xl font-bold leading-none">Spielbericht</h1>
+        </div>
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           {(() => {
             const cov = (match as any)?.fields?.calibration?.coverage as string | undefined;
             if (!cov || cov === "full") return null;
@@ -447,30 +456,44 @@ export default function MatchReport() {
         {/* ═══════════ COCKPIT REPORT ═══════════ */}
         {hasReport && (
           <>
-            {/* HERO SCORECARD */}
-            {matchRating && (
-              <Safe label="Spielbewertung">
-                <MatchScorecard
-                  rating={matchRating}
-                  homeTeam={clubName ?? "Heim"}
-                  awayTeam={match.away_club_name || "Gegner"}
-                  date={match.date}
-                  kickoff={match.kickoff}
-                />
-              </Safe>
-            )}
+            {/* ERGEBNISTAFEL + BERICHT IN KÜRZE (Matchday-Design) */}
+            <Safe label="Ergebnistafel">
+              <ReportScoreboard
+                clubName={clubName}
+                clubLogoUrl={clubLogoUrl}
+                opponent={match.away_club_name || null}
+                homeScore={match.home_score}
+                awayScore={match.away_score}
+                date={match.date}
+                kickoff={match.kickoff}
+                rating={matchRating && typeof matchRating === "object" ? matchRating : null}
+                momentum={Array.isArray(momentumData) ? momentumData : []}
+                goals={(matchEvents ?? [])
+                  .filter((e) => e.event_type === "goal" || e.event_type === "conceded_goal")
+                  .map((e) => ({
+                    minute: e.minute,
+                    ours: e.event_type === "goal" && e.team !== "away",
+                    label: e.player_name ?? null,
+                  }))}
+              />
+            </Safe>
 
-            {/* QUICK-ACTION CARDS */}
-            <Safe label="Schnellüberblick">
-              <QuickActionCards
+            <Safe label="Bericht in Kürze">
+              <ReportStory
+                summary={summary ? { content: summary.content, confidence: summary.confidence ?? null } : null}
                 insights={insights}
                 riskMatrix={riskMatrix}
+                riskConfidence={getSection("risk_matrix")?.confidence ?? null}
                 nextMatchActions={nextMatchActions}
-                onTabChange={setActiveTab}
+                training={training}
+                onOpenTab={openTab}
               />
             </Safe>
 
             {/* TAB NAVIGATION */}
+            <div ref={tabsRef} className="scroll-mt-20 pt-2">
+              <h2 className="mb-3 font-display text-2xl font-semibold">Alle Details</h2>
+            </div>
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
               <TabsList className="w-full grid grid-cols-3 sm:grid-cols-7 h-auto sm:h-11">
                 <TabsTrigger value="cockpit" className="gap-1.5 text-xs sm:text-sm">

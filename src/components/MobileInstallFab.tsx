@@ -11,7 +11,7 @@ export function MobileInstallFab() {
 
   return (
     <>
-      <div className="fixed bottom-20 right-4 z-40 flex items-center gap-2 md:hidden">
+      <div className="fixed bottom-28 right-4 z-40 flex items-center gap-2 md:hidden">
         <button
           onClick={dismiss}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:text-foreground"

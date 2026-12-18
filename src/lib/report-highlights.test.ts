@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickActions, pickHighlights, pickRisks } from "./report-highlights";
+import { pickActions, pickHighlights, pickRiskItems, pickRisks } from "./report-highlights";
 
 const ins = (title: string, content: Record<string, unknown> | string) => ({
   title,
@@ -70,3 +70,25 @@ describe("pickActions", () => {
     expect(pickActions(null)).toEqual([]);
   });
 });
+
+describe("pickRiskItems", () => {
+  it("markiert dringende oder schwere Risiken rot und sortiert sie nach vorn", () => {
+    const items = pickRiskItems([
+      { title: "Konditionsabfall", severity: 6, urgency: "next_week" },
+      { title: "Flanken über rechts", description: "Außenverteidiger rückt spät raus.", severity: 8, urgency: "immediate" },
+      { title: "Standards", severity: "high" },
+    ]);
+    expect(items.map((i) => [i.title, i.level])).toEqual([
+      ["Standards", "red"],
+      ["Flanken über rechts", "red"],
+      ["Konditionsabfall", "yellow"],
+    ]);
+    expect(items[1].description).toBe("Außenverteidiger rückt spät raus.");
+  });
+
+  it("liefert nichts für ungültige Daten", () => {
+    expect(pickRiskItems(null)).toEqual([]);
+    expect(pickRiskItems({ title: "x" })).toEqual([]);
+  });
+});
+

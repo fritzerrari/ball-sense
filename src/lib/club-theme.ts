@@ -35,27 +35,21 @@ export function applyClubTheme(primary: string | null, secondary: string | null)
   const p = primary ? hexToHslTriplet(primary) : null;
   const a = secondary ? hexToHslTriplet(secondary) : null;
 
-  // Always expose brand vars (or clear them when null)
+  // Matchday-Design: Vereinsfarben sind ein Erkennungsstreifen (Schal/Trikotrand),
+  // sie färben NICHT mehr Knöpfe und Texte um. So bleibt jede Vereinsfarbe lesbar.
   if (p) {
     root.style.setProperty("--brand-primary", p);
-    // Override the design-system primary for a holistic reskin
-    root.style.setProperty("--primary", p);
-    root.style.setProperty("--ring", p);
-    root.style.setProperty("--sidebar-primary", p);
-    root.style.setProperty("--sidebar-ring", p);
+    root.style.setProperty("--club", p);
   } else {
     root.style.removeProperty("--brand-primary");
-    root.style.removeProperty("--primary");
-    root.style.removeProperty("--ring");
-    root.style.removeProperty("--sidebar-primary");
-    root.style.removeProperty("--sidebar-ring");
+    root.style.removeProperty("--club");
   }
 
-  if (a) {
-    root.style.setProperty("--brand-accent", a);
-    root.style.setProperty("--accent", a);
+  if (a ?? p) {
+    root.style.setProperty("--brand-accent", (a ?? p)!);
+    root.style.setProperty("--club-2", (a ?? p)!);
   } else {
     root.style.removeProperty("--brand-accent");
-    root.style.removeProperty("--accent");
+    root.style.removeProperty("--club-2");
   }
 }

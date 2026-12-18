@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0f1e",
-  "theme_color": "#00d4ff",
+  "background_color": "#0E2A1F",
+  "theme_color": "#0E2A1F",
   "prefer_related_applications": false,
   "categories": ["sports", "fitness", "utilities"],
   "shortcuts": [

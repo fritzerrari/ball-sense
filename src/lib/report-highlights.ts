@@ -77,6 +77,33 @@ export function pickRisks(riskMatrix: unknown, limit = 3): string[] {
     .map((r) => text(r.title) ?? text(r.description) ?? "Risiko");
 }
 
+export interface RiskItem {
+  title: string;
+  description: string | null;
+  /** Rot = sofort angehen (dringend oder schwer), Gelb = bald angehen. */
+  level: "red" | "yellow";
+}
+
+/** Risiken mit Dringlichkeit für die Kartenmarker (Rot vor Gelb, schwerste zuerst). */
+export function pickRiskItems(riskMatrix: unknown, limit = 3): RiskItem[] {
+  if (!Array.isArray(riskMatrix)) return [];
+  return riskMatrix
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+    .map((r) => {
+      const score = severityScore(r);
+      const level: RiskItem["level"] = r.urgency === "immediate" || score >= 8 ? "red" : "yellow";
+      return {
+        title: text(r.title) ?? text(r.description) ?? "Risiko",
+        description: text(r.title) ? text(r.description) : null,
+        level,
+        score,
+      };
+    })
+    .sort((a, b) => (a.level === b.level ? b.score - a.score : a.level === "red" ? -1 : 1))
+    .slice(0, limit)
+    .map(({ title, description, level }) => ({ title, description, level }));
+}
+
 export function pickActions(nextMatchActions: unknown, limit = 3): string[] {
   let list: unknown[] = [];
   if (Array.isArray(nextMatchActions)) list = nextMatchActions;
