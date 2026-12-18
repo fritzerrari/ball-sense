@@ -101,7 +101,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
             <Film className="h-4 w-4 text-primary" />
             <h3 className="font-semibold font-display text-sm">Auto-Highlight-Reel</h3>
           </div>
-          <Badge variant="outline" className="text-[10px]">Branded</Badge>
+          <Badge variant="outline" className="text-xs">Branded</Badge>
         </div>
 
         {/* Settings */}
@@ -124,13 +124,14 @@ export default function HighlightReelGenerator({ matchId }: Props) {
             <label className="text-xs text-muted-foreground">Länge:</label>
             <input
               type="range" min={20} max={90} step={5}
+              aria-label="Länge des Highlight-Reels in Sekunden"
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="flex-1"
+              className="h-11 flex-1"
             />
             <span className="text-xs font-mono w-10 text-right">{duration}s</span>
           </div>
-          <Button onClick={generate} disabled={loading} className="w-full gap-2 h-10">
+          <Button onClick={generate} disabled={loading} className="w-full gap-2 h-11 md:h-10">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Reel generieren
           </Button>
@@ -157,14 +158,14 @@ export default function HighlightReelGenerator({ matchId }: Props) {
                 {active.type === "intro" && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-3">
                     <p className="font-display font-bold text-white text-base leading-tight">{active.headline}</p>
-                    <p className="text-[10px] text-emerald-300/80 mt-2">{active.subline}</p>
+                    <p className="text-xs text-success/80 mt-2">{active.subline}</p>
                   </div>
                 )}
                 {active.type === "scene" && (
                   <div className="absolute inset-0 flex flex-col justify-end p-3 bg-gradient-to-t from-black/80 via-black/20 to-transparent">
                     <p className="font-display font-bold text-white text-sm leading-tight">{active.caption}</p>
                     {active.player_name && (
-                      <p className="text-[10px] text-emerald-300 mt-1">{active.player_name}</p>
+                      <p className="text-xs text-success mt-1">{active.player_name}</p>
                     )}
                   </div>
                 )}
@@ -173,7 +174,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
                     <p className="font-display font-bold text-white text-sm">{active.cta}</p>
                   </div>
                 )}
-                <div className="absolute bottom-1 left-1 text-[9px] font-mono text-white/70">
+                <div className="absolute bottom-1 left-1 text-xs font-mono text-white/70">
                   {storyboard.meta.club_name}
                 </div>
               </motion.div>
@@ -185,7 +186,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
                 <button
                   key={i}
                   onClick={() => setActiveIdx(i)}
-                  className={`shrink-0 rounded-md border px-2 py-1 text-[10px] transition-all ${
+                  className={`shrink-0 rounded-md border px-2 py-1 text-xs transition-all ${
                     i === activeIdx ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted"
                   }`}
                 >
@@ -201,7 +202,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
               </Button>
             </div>
 
-            <p className="text-[11px] text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center">
               Speichere Reel-Daten direkt — Video-Render erfolgt clientseitig oder via Drittanbieter (z.B. Remotion).
             </p>
           </div>

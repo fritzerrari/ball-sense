@@ -134,14 +134,14 @@ export default function TacticalReplay({ frames, intervalSec, teamSizeDetected }
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowGhosts(g => !g)}
-            className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded-full border transition-colors ${
+            className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors ${
               showGhosts ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-muted-foreground"
             }`}
           >
             <Eye className="h-3 w-3" />
             Ghost-Spieler
           </button>
-          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-500 border-0 gap-1">
+          <Badge variant="outline" className="text-xs bg-amber-500/10 text-warning border-0 gap-1">
             <Info className="h-3 w-3" /> KI-Schätzung
           </Badge>
         </div>

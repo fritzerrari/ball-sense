@@ -17,7 +17,7 @@ function MockScreen({ title, children, className = "" }: { title: string; childr
         <span className="h-2 w-2 rounded-full bg-destructive/60" />
         <span className="h-2 w-2 rounded-full bg-yellow-400/60" />
         <span className="h-2 w-2 rounded-full bg-primary/60" />
-        <span className="ml-2 text-[10px] font-medium text-muted-foreground">{title}</span>
+        <span className="ml-2 text-xs font-medium text-muted-foreground">{title}</span>
       </div>
       <div className="p-3">{children}</div>
     </div>
@@ -28,10 +28,10 @@ function FormationMock() {
   return (
     <div className="relative h-32 w-full rounded-lg bg-primary/10 border border-primary/20">
       <div className="absolute inset-0 flex flex-col items-center justify-between py-3">
-        <div className="flex gap-6"><span className="h-4 w-4 rounded-full bg-primary/80 text-[8px] text-primary-foreground flex items-center justify-center font-bold">9</span></div>
-        <div className="flex gap-3">{[10,8,6].map(n=><span key={n} className="h-4 w-4 rounded-full bg-primary/60 text-[8px] text-primary-foreground flex items-center justify-center font-bold">{n}</span>)}</div>
-        <div className="flex gap-3">{[2,4,5,3].map(n=><span key={n} className="h-4 w-4 rounded-full bg-primary/50 text-[8px] text-primary-foreground flex items-center justify-center font-bold">{n}</span>)}</div>
-        <div><span className="h-5 w-5 rounded-full bg-accent text-[8px] text-accent-foreground flex items-center justify-center font-bold">1</span></div>
+        <div className="flex gap-6"><span className="h-4 w-4 rounded-full bg-primary/80 text-xs text-primary-foreground flex items-center justify-center font-bold">9</span></div>
+        <div className="flex gap-3">{[10,8,6].map(n=><span key={n} className="h-4 w-4 rounded-full bg-primary/60 text-xs text-primary-foreground flex items-center justify-center font-bold">{n}</span>)}</div>
+        <div className="flex gap-3">{[2,4,5,3].map(n=><span key={n} className="h-4 w-4 rounded-full bg-primary/50 text-xs text-primary-foreground flex items-center justify-center font-bold">{n}</span>)}</div>
+        <div><span className="h-5 w-5 rounded-full bg-accent text-xs text-accent-foreground flex items-center justify-center font-bold">1</span></div>
       </div>
       <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-primary/20" />
     </div>
@@ -117,7 +117,7 @@ export default function TutorialPage() {
                   <span>{i + 1}</span>
                   <span className="hidden sm:inline">{phase}</span>
                 </div>
-                {i < 2 && <ChevronRight className="h-4 w-4 text-muted-foreground/50" />}
+                {i < 2 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
               </div>
             ))}
           </div>
@@ -140,8 +140,8 @@ export default function TutorialPage() {
               <MockScreen title="Kader">
                 <div className="space-y-1.5">
                   {[{n:1,name:"L. Müller",pos:"TW"},{n:4,name:"T. Schmidt",pos:"IV"},{n:10,name:"M. Weber",pos:"ZM"}].map(p=>(
-                    <div key={p.n} className="flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-[10px]">
-                      <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/20 text-[9px] font-bold text-primary">{p.n}</span>
+                    <div key={p.n} className="flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
+                      <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/20 text-xs font-bold text-primary">{p.n}</span>
                       <span className="font-medium">{p.name}</span>
                       <span className="ml-auto text-muted-foreground">{p.pos}</span>
                     </div>
@@ -156,7 +156,7 @@ export default function TutorialPage() {
                   <div className="h-20 w-36 rounded border-2 border-primary/40 relative">
                     <div className="absolute inset-x-0 top-1/2 border-t border-primary/30" />
                     <div className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/30" />
-                    <span className="absolute bottom-1 right-1 text-[8px] text-muted-foreground">105 × 68m</span>
+                    <span className="absolute bottom-1 right-1 text-xs text-muted-foreground">105 × 68m</span>
                   </div>
                 </div>
               </MockScreen>
@@ -170,9 +170,9 @@ export default function TutorialPage() {
 
             <StepCard step={4} title="Kamera positionieren" desc="Smartphone auf Stativ, erhöht an der Mittellinie. Ganzes Feld im Bild." icon={Camera}>
               <div className="rounded-xl bg-accent/10 border border-accent/20 p-3 space-y-2">
-                <div className="flex items-center gap-2 text-[11px]"><Mountain className="h-4 w-4 text-accent-foreground" /><span className="font-medium">Höhe: 3–5 Meter (Tribüne ideal)</span></div>
-                <div className="flex items-center gap-2 text-[11px]"><Sun className="h-4 w-4 text-yellow-500" /><span className="font-medium">Sonne im Rücken, nicht ins Objektiv</span></div>
-                <div className="flex items-center gap-2 text-[11px]"><Smartphone className="h-4 w-4 text-primary" /><span className="font-medium">Querformat, ganzes Spielfeld sichtbar</span></div>
+                <div className="flex items-center gap-2 text-xs"><Mountain className="h-4 w-4 text-accent-foreground" /><span className="font-medium">Höhe: 3–5 Meter (Tribüne ideal)</span></div>
+                <div className="flex items-center gap-2 text-xs"><Sun className="h-4 w-4 text-warning" /><span className="font-medium">Sonne im Rücken, nicht ins Objektiv</span></div>
+                <div className="flex items-center gap-2 text-xs"><Smartphone className="h-4 w-4 text-primary" /><span className="font-medium">Querformat, ganzes Spielfeld sichtbar</span></div>
               </div>
             </StepCard>
           </div>
@@ -201,10 +201,10 @@ export default function TutorialPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {["⚽ Tor","🎯 Chance","🟨 Karte"].map(e=>(
-                      <div key={e} className="flex items-center justify-center rounded-lg bg-muted py-2 text-[10px] font-medium">{e}</div>
+                      <div key={e} className="flex items-center justify-center rounded-lg bg-muted py-2 text-xs font-medium">{e}</div>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Undo2 className="h-3 w-3" /> Letzte Events rückgängig machen
                   </div>
                 </div>
@@ -214,10 +214,10 @@ export default function TutorialPage() {
             <StepCard step={6} title="Team-Toggle & Undo" desc="Zwischen Heim und Gegner wechseln. Fehleingaben sofort löschen." icon={Undo2}>
               <div className="space-y-2">
                 <div className="rounded-xl bg-muted/50 p-3 space-y-1.5">
-                  <div className="flex items-center gap-2 text-[11px]"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Team-Toggle: Heim ↔ Gegner mit einem Tap</span></div>
-                  <div className="flex items-center gap-2 text-[11px]"><CheckCircle2 className="h-4 w-4 text-primary" /><span>3-Sekunden-Cooldown gegen Doppelklicks</span></div>
-                  <div className="flex items-center gap-2 text-[11px]"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Letzte 3 Events als Chips — Tap zum Löschen</span></div>
-                  <div className="flex items-center gap-2 text-[11px]"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Live-Spielstand aktualisiert sich automatisch</span></div>
+                  <div className="flex items-center gap-2 text-xs"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Team-Toggle: Heim ↔ Gegner mit einem Tap</span></div>
+                  <div className="flex items-center gap-2 text-xs"><CheckCircle2 className="h-4 w-4 text-primary" /><span>3-Sekunden-Cooldown gegen Doppelklicks</span></div>
+                  <div className="flex items-center gap-2 text-xs"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Letzte 3 Events als Chips — Tap zum Löschen</span></div>
+                  <div className="flex items-center gap-2 text-xs"><CheckCircle2 className="h-4 w-4 text-primary" /><span>Live-Spielstand aktualisiert sich automatisch</span></div>
                 </div>
               </div>
             </StepCard>
@@ -241,7 +241,7 @@ export default function TutorialPage() {
               <MockScreen title="Analyse">
                 <div className="space-y-1.5">
                   {["Taktische Bewertung","Momentum-Verlauf","Spieler-Ratings","Gegner-DNA"].map((s,i)=>(
-                    <div key={s} className="flex items-center gap-2 text-[10px]">
+                    <div key={s} className="flex items-center gap-2 text-xs">
                       <div className={`h-1.5 rounded-full ${i<3?"bg-primary":"bg-primary/40"}`} style={{width:`${80-i*15}%`}} />
                       <span className="text-muted-foreground whitespace-nowrap">{s}</span>
                     </div>
@@ -253,7 +253,7 @@ export default function TutorialPage() {
             <StepCard step={8} title="Report lesen & verstehen" desc="Match-Rating, taktische Noten, Coaching-Insights und Risiko-Matrix." icon={BarChart3}>
               <MockScreen title="Match Report">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px]">
+                  <div className="flex items-center justify-between text-xs">
                     <span className="font-medium">Match-Rating</span>
                     <span className="font-bold text-primary">7.2 / 10</span>
                   </div>
@@ -261,8 +261,8 @@ export default function TutorialPage() {
                   <div className="grid grid-cols-3 gap-1 pt-1">
                     {[{l:"Pressing",g:"B+"},{l:"Aufbau",g:"A-"},{l:"Defensive",g:"C+"}].map(g=>(
                       <div key={g.l} className="text-center rounded bg-muted/50 py-1">
-                        <div className="text-[8px] text-muted-foreground">{g.l}</div>
-                        <div className="text-[11px] font-bold text-primary">{g.g}</div>
+                        <div className="text-xs text-muted-foreground">{g.l}</div>
+                        <div className="text-xs font-bold text-primary">{g.g}</div>
                       </div>
                     ))}
                   </div>
@@ -273,7 +273,7 @@ export default function TutorialPage() {
             <StepCard step={9} title="PDF exportieren & Ergebnis korrigieren" desc="4 Report-Typen als druckfertiges PDF. Ergebnis nachträglich anpassen." icon={FileText}>
               <div className="grid grid-cols-2 gap-1.5">
                 {["Vollständiger Bericht","Trainingsplan","Spielvorbereitung","Halbzeit-Taktik"].map(r=>(
-                  <div key={r} className="flex items-center gap-1 rounded-lg bg-muted/50 px-2 py-1.5 text-[10px] font-medium">
+                  <div key={r} className="flex items-center gap-1 rounded-lg bg-muted/50 px-2 py-1.5 text-xs font-medium">
                     <FileText className="h-3 w-3 text-primary" />{r}
                   </div>
                 ))}

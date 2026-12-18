@@ -14,11 +14,11 @@ interface Props {
 function BuildUpBar({ label, pct }: { label: string; pct: number }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] text-muted-foreground w-14 text-right">{label}</span>
+      <span className="text-xs text-muted-foreground w-14 text-right">{label}</span>
       <div className="flex-1 h-3 rounded-full bg-muted/30 overflow-hidden">
         <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-[10px] font-medium w-8">{Math.round(pct)}%</span>
+      <span className="text-xs font-medium w-8">{Math.round(pct)}%</span>
     </div>
   );
 }
@@ -30,14 +30,14 @@ function TeamPassCard({ title, dirs, de }: { title: string; dirs: PassDirections
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-lg bg-card/60 p-2 text-center border border-border/40">
           <p className="text-xl font-bold font-display">{Math.round(dirs.short_pct)}%</p>
-          <p className="text-[9px] text-muted-foreground">{de ? "Kurzpass" : "Short"}</p>
+          <p className="text-xs text-muted-foreground">{de ? "Kurzpass" : "Short"}</p>
         </div>
         <div className="rounded-lg bg-card/60 p-2 text-center border border-border/40">
           <p className="text-xl font-bold font-display">{Math.round(dirs.long_pct)}%</p>
-          <p className="text-[9px] text-muted-foreground">{de ? "Langball" : "Long"}</p>
+          <p className="text-xs text-muted-foreground">{de ? "Langball" : "Long"}</p>
         </div>
       </div>
-      <p className="text-[10px] text-muted-foreground">{de ? "Spielaufbau-Verteilung" : "Build-up distribution"}</p>
+      <p className="text-xs text-muted-foreground">{de ? "Spielaufbau-Verteilung" : "Build-up distribution"}</p>
       <div className="space-y-1.5">
         <BuildUpBar label={de ? "Links" : "Left"} pct={dirs.build_up_left_pct} />
         <BuildUpBar label={de ? "Zentral" : "Center"} pct={dirs.build_up_center_pct} />

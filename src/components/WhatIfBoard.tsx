@@ -35,17 +35,17 @@ interface Props {
 }
 
 const PRESETS: { key: string; label: string; icon: typeof Shuffle; color: string }[] = [
-  { key: "no_early_fouls", label: "Ohne frühe Fouls", icon: Shield, color: "text-amber-500" },
+  { key: "no_early_fouls", label: "Ohne frühe Fouls", icon: Shield, color: "text-warning" },
   { key: "switch_formation", label: "Andere Formation", icon: Shuffle, color: "text-primary" },
-  { key: "high_press", label: "Hohes Pressing", icon: MoveUp, color: "text-emerald-500" },
+  { key: "high_press", label: "Hohes Pressing", icon: MoveUp, color: "text-success" },
   { key: "deep_block", label: "Tiefer Block", icon: MoveDown, color: "text-blue-500" },
   { key: "no_concession", label: "Kein frühes Gegentor", icon: Lock, color: "text-destructive" },
   { key: "more_possession", label: "Mehr Ballbesitz", icon: Zap, color: "text-purple-500" },
 ];
 
 const CONFIDENCE_CONFIG = {
-  high: { label: "Hohe Konfidenz", color: "bg-emerald-500/15 text-emerald-500" },
-  medium: { label: "Mittlere Konfidenz", color: "bg-amber-500/15 text-amber-500" },
+  high: { label: "Hohe Konfidenz", color: "bg-emerald-500/15 text-success" },
+  medium: { label: "Mittlere Konfidenz", color: "bg-amber-500/15 text-warning" },
   low: { label: "Niedrige Konfidenz", color: "bg-muted text-muted-foreground" },
 };
 
@@ -110,7 +110,7 @@ export default function WhatIfBoard({ matchId }: Props) {
             size="sm"
             disabled={loading !== null}
             onClick={() => runScenario(key)}
-            className="justify-start gap-2 h-auto py-2.5 px-2.5 text-xs min-w-0"
+            className="justify-start gap-2 h-auto min-h-11 md:min-h-0 py-2.5 px-2.5 text-xs min-w-0"
           >
             {loading === key ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -124,7 +124,7 @@ export default function WhatIfBoard({ matchId }: Props) {
 
       <Card className="border-border/50">
         <CardContent className="pt-4 space-y-2">
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Eigenes Szenario</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Eigenes Szenario</p>
           <Textarea
             placeholder="z. B. Was wäre, wenn der Stürmer die Großchance in Min 34 verwandelt hätte?"
             value={customPrompt}
@@ -162,13 +162,13 @@ export default function WhatIfBoard({ matchId }: Props) {
                 <CardContent className="pt-5 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs italic text-muted-foreground flex-1">"{s.scenario}"</p>
-                    <Badge className={`${cfg.color} border-0 text-[10px] shrink-0`}>{cfg.label}</Badge>
+                    <Badge className={`${cfg.color} border-0 text-xs shrink-0`}>{cfg.label}</Badge>
                   </div>
 
                   <div className="rounded-lg bg-primary/10 px-3 py-2 flex items-start gap-2">
                     <Target className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-[10px] uppercase tracking-wider text-primary font-semibold">Tendenz</p>
+                      <p className="text-xs uppercase tracking-wider text-primary font-semibold">Tendenz</p>
                       <p className="text-sm font-semibold text-foreground">
                         {s.result.predicted_tendency ?? s.result.predicted_outcome ?? "—"}
                       </p>
@@ -179,10 +179,10 @@ export default function WhatIfBoard({ matchId }: Props) {
                     <div className="rounded-lg bg-muted/40 px-2.5 py-2 flex items-start gap-1.5">
                       <Info className="h-3 w-3 text-muted-foreground mt-0.5 shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Annahmen</p>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Annahmen</p>
                         <ul className="space-y-0.5 mt-0.5">
                           {s.result.assumptions.map((a, i) => (
-                            <li key={i} className="text-[11px] text-foreground/80 flex items-start gap-1">
+                            <li key={i} className="text-xs text-foreground/80 flex items-start gap-1">
                               <span className="text-muted-foreground mt-0.5">·</span>
                               <span>{a}</span>
                             </li>
@@ -193,7 +193,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                   )}
 
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
                       Veränderungen im Spielverlauf
                     </p>
                     <ul className="space-y-1">
@@ -207,13 +207,13 @@ export default function WhatIfBoard({ matchId }: Props) {
                   </div>
 
                   <div className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2.5 py-2">
-                    <AlertTriangle className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
+                    <AlertTriangle className="h-3 w-3 text-warning mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] uppercase tracking-wider text-amber-500 font-semibold">Risiken & Abhängigkeiten</p>
+                      <p className="text-xs uppercase tracking-wider text-warning font-semibold">Risiken & Abhängigkeiten</p>
                       <ul className="space-y-0.5 mt-0.5">
                         {s.result.risks.map((r, i) => (
-                          <li key={i} className="text-[11px] text-foreground/90 flex items-start gap-1">
-                            <span className="text-amber-500 mt-0.5">·</span>
+                          <li key={i} className="text-xs text-foreground/90 flex items-start gap-1">
+                            <span className="text-warning mt-0.5">·</span>
                             <span>{r}</span>
                           </li>
                         ))}
@@ -223,18 +223,18 @@ export default function WhatIfBoard({ matchId }: Props) {
 
                   <div className="rounded-lg bg-emerald-500/10 px-2.5 py-2 space-y-2">
                     <div className="flex items-start gap-1.5">
-                      <Dumbbell className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
+                      <Dumbbell className="h-3 w-3 text-success mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] uppercase tracking-wider text-emerald-500 font-semibold">
+                        <p className="text-xs uppercase tracking-wider text-success font-semibold">
                           Trainings-Fokus
                         </p>
-                        <p className="text-[11px] text-foreground/90">{s.result.training_focus}</p>
+                        <p className="text-xs text-foreground/90">{s.result.training_focus}</p>
                       </div>
                     </div>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 w-full gap-1.5 text-[11px] border-emerald-500/30 hover:bg-emerald-500/15 hover:text-emerald-500"
+                      className="h-11 md:h-7 w-full gap-1.5 text-xs border-emerald-500/30 hover:bg-emerald-500/15 hover:text-success"
                       onClick={() => {
                         pinTrainingFocus(matchId, {
                           scenario: s.scenario,
@@ -258,7 +258,7 @@ export default function WhatIfBoard({ matchId }: Props) {
       </AnimatePresence>
 
       {!scenarios.length && !loading && (
-        <p className="text-[11px] text-center text-muted-foreground/60 py-4">
+        <p className="text-xs text-center text-muted-foreground py-4">
           Wähle ein Preset oder formuliere ein eigenes Szenario, um eine KI-Prognose zu erhalten.
         </p>
       )}

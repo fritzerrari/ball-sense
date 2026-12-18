@@ -29,12 +29,12 @@ export default function PlayerSpotlight({ mvp, concern }: Props) {
         <CardContent className="pt-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-              <Star className="h-4 w-4 text-emerald-500" />
+              <Star className="h-4 w-4 text-success" />
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-emerald-500">MVP</p>
+              <p className="text-xs uppercase tracking-widest text-success">MVP</p>
               {mvp.rating && (
-                <span className="text-lg font-black font-display text-emerald-500">{mvp.rating.toFixed(1)}</span>
+                <span className="text-lg font-black font-display text-success">{mvp.rating.toFixed(1)}</span>
               )}
             </div>
           </div>
@@ -51,9 +51,9 @@ export default function PlayerSpotlight({ mvp, concern }: Props) {
         <CardContent className="pt-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15">
-              <AlertCircle className="h-4 w-4 text-amber-500" />
+              <AlertCircle className="h-4 w-4 text-warning" />
             </div>
-            <p className="text-[10px] uppercase tracking-widest text-amber-500">Sorgenspieler</p>
+            <p className="text-xs uppercase tracking-widest text-warning">Sorgenspieler</p>
           </div>
           <p className="text-sm font-medium">{concern.description}</p>
           {concern.issues && (

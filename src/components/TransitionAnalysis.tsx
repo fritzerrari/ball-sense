@@ -52,21 +52,21 @@ export default function TransitionAnalysis({ data, intervalSec }: Props) {
 
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Konter (Ballgewinn)" : "Counters (ball win)"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Konter (Ballgewinn)" : "Counters (ball win)"}</p>
             <p className="text-2xl font-bold font-display mt-1">{counters.length}</p>
-            <p className="text-[10px] text-muted-foreground">{de ? "Ø Geschwindigkeit" : "Avg speed"}: {avgSpeed(counters)}</p>
+            <p className="text-xs text-muted-foreground">{de ? "Ø Geschwindigkeit" : "Avg speed"}: {avgSpeed(counters)}</p>
           </div>
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Gegenpressing (Ballverlust)" : "Gegenpressing (ball loss)"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Gegenpressing (Ballverlust)" : "Gegenpressing (ball loss)"}</p>
             <p className="text-2xl font-bold font-display mt-1">{gegenpressing.length}</p>
-            <p className="text-[10px] text-muted-foreground">{de ? "Ø Geschwindigkeit" : "Avg speed"}: {avgSpeed(gegenpressing)}</p>
+            <p className="text-xs text-muted-foreground">{de ? "Ø Geschwindigkeit" : "Avg speed"}: {avgSpeed(gegenpressing)}</p>
           </div>
         </div>
 
         <ResponsiveContainer width="100%" height={140}>
           <BarChart data={barData} layout="vertical">
-            <XAxis type="number" tick={{ fontSize: 10 }} />
-            <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={100} />
+            <XAxis type="number" tick={{ fontSize: 12 }} />
+            <YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} width={100} />
             <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
             <Bar dataKey="count" radius={[0, 6, 6, 0]} name={de ? "Anzahl" : "Count"}>
               {barData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
@@ -79,17 +79,17 @@ export default function TransitionAnalysis({ data, intervalSec }: Props) {
             <p className="text-xs text-muted-foreground">{de ? "Letzte Umschaltmomente" : "Recent transition moments"}</p>
             {data.slice(0, 5).map((t, i) => (
               <div key={i} className="flex items-start gap-3 rounded-lg border border-border/50 p-3">
-                <Badge variant="outline" className={`text-[9px] shrink-0 ${t.type === "ball_win_counter" ? "border-primary/30 text-primary" : "border-destructive/30 text-destructive"}`}>
+                <Badge variant="outline" className={`text-xs shrink-0 ${t.type === "ball_win_counter" ? "border-primary/30 text-primary" : "border-destructive/30 text-destructive"}`}>
                   {t.type === "ball_win_counter" ? (de ? "Konter" : "Counter") : "Gegenpressing"}
                 </Badge>
                 <div className="min-w-0">
                   <p className="text-sm">{t.description}</p>
                   <div className="flex gap-2 mt-1">
-                    <span className="text-[10px] text-muted-foreground">~{Math.round((t.frame_index * intervalSec) / 60)}'</span>
-                    <Badge variant="secondary" className="text-[9px]" style={{ color: SPEED_COLORS[t.speed] }}>
+                    <span className="text-xs text-muted-foreground">~{Math.round((t.frame_index * intervalSec) / 60)}'</span>
+                    <Badge variant="secondary" className="text-xs" style={{ color: SPEED_COLORS[t.speed] }}>
                       {t.speed === "fast" ? "⚡" : t.speed === "medium" ? "→" : "◌"} {t.speed}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground">{t.players_in_new_phase} {de ? "Spieler" : "players"}</span>
+                    <span className="text-xs text-muted-foreground">{t.players_in_new_phase} {de ? "Spieler" : "players"}</span>
                   </div>
                 </div>
               </div>

@@ -441,7 +441,7 @@ export default function AssistantPage() {
             <div className="min-w-0">
               <h1 className="text-lg font-bold font-display flex items-center gap-2">
                 KI Co-Trainer
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-normal whitespace-nowrap">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-normal whitespace-nowrap">
                   Add-on · €79/Mo
                 </span>
               </h1>
@@ -456,11 +456,11 @@ export default function AssistantPage() {
                   }
                   setLiveMode(prev => !prev);
                 }}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   liveMode
                     ? "bg-destructive/15 text-destructive border border-destructive/30 animate-pulse"
                     : liveMatch
-                      ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 hover:bg-emerald-500/20"
+                      ? "bg-emerald-500/10 text-success border border-emerald-500/25 hover:bg-emerald-500/20"
                       : "bg-muted text-muted-foreground border border-border hover:bg-muted/80"
                 }`}
               >
@@ -470,7 +470,7 @@ export default function AssistantPage() {
               {liveMode && (
                 <button
                   onClick={() => setLiveSoundEnabled(prev => !prev)}
-                  className={`p-1.5 rounded-lg text-[10px] transition-all border ${
+                  className={`p-1.5 rounded-lg text-xs transition-all border ${
                     liveSoundEnabled
                       ? "bg-primary/10 text-primary border-primary/25"
                       : "bg-muted text-muted-foreground border-border"
@@ -508,11 +508,11 @@ export default function AssistantPage() {
                 </div>
                 {liveMatch && (
                   <div className="w-full max-w-sm p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-center">
-                    <p className="text-xs font-semibold text-emerald-600 flex items-center justify-center gap-1.5">
+                    <p className="text-xs font-semibold text-success flex items-center justify-center gap-1.5">
                       <Radio className="h-3.5 w-3.5 animate-pulse" />
                       Live-Spiel erkannt: vs {liveMatch.away_club_name || "Gegner"}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Aktiviere den Live-Modus oben für automatische taktische Hinweise alle 60 Sekunden.
                     </p>
                   </div>
@@ -589,7 +589,7 @@ export default function AssistantPage() {
               <Button
                 variant="hero"
                 size="icon"
-                className="h-10 w-10 shrink-0 rounded-xl"
+                className="h-11 md:h-10 w-11 md:w-10 shrink-0 rounded-xl"
                 onClick={() => sendMessage(input)}
                 disabled={!input.trim() || isLoading}
               >
@@ -611,7 +611,7 @@ export default function AssistantPage() {
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => setPitchMode("trails")}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-all ${
+                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
                     pitchMode === "trails"
                       ? "bg-primary/15 text-primary border border-primary/25"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -622,7 +622,7 @@ export default function AssistantPage() {
                 </button>
                 <button
                   onClick={() => setPitchMode("heatmap")}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-all ${
+                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
                     pitchMode === "heatmap"
                       ? "bg-primary/15 text-primary border border-primary/25"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -632,7 +632,7 @@ export default function AssistantPage() {
                   Heatmap
                 </button>
                 {selectedPlayerIds.size > 0 && (
-                  <span className="text-[10px] text-muted-foreground ml-1">
+                  <span className="text-xs text-muted-foreground ml-1">
                     {selectedPlayerIds.size} aktiv
                   </span>
                 )}
@@ -647,8 +647,8 @@ export default function AssistantPage() {
               <div className="mt-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <Clock className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-[10px] text-muted-foreground font-medium">Spielphase</span>
-                  <span className="text-[10px] text-primary font-semibold ml-auto">
+                  <span className="text-xs text-muted-foreground font-medium">Spielphase</span>
+                  <span className="text-xs text-primary font-semibold ml-auto">
                     {Math.round(timeRange[0] * 90)}' – {Math.round(timeRange[1] * 90)}'
                   </span>
                 </div>
@@ -672,7 +672,7 @@ export default function AssistantPage() {
                       <button
                         key={preset.label}
                         onClick={() => setTimeRange(preset.range)}
-                        className={`flex-1 text-[10px] font-medium py-1 rounded-md transition-all ${
+                        className={`flex-1 text-xs font-medium py-1 rounded-md transition-all ${
                           active
                             ? "bg-primary/15 text-primary border border-primary/25"
                             : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"

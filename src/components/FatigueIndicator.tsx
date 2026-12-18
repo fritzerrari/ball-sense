@@ -89,14 +89,14 @@ export default function FatigueIndicator({ frames, intervalSec }: Props) {
 
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Intensitäts-Abfall" : "Intensity drop"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Intensitäts-Abfall" : "Intensity drop"}</p>
             <p className={`text-2xl font-bold font-display mt-1 ${fatigueDrop > 15 ? "text-destructive" : fatigueDrop > 5 ? "text-warning" : "text-primary"}`}>
               {fatigueDrop > 0 ? `-${fatigueDrop}%` : `+${Math.abs(fatigueDrop)}%`}
             </p>
-            <p className="text-[10px] text-muted-foreground">{de ? "2. vs 1. Halbzeit" : "2nd vs 1st half"}</p>
+            <p className="text-xs text-muted-foreground">{de ? "2. vs 1. Halbzeit" : "2nd vs 1st half"}</p>
           </div>
           <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{de ? "Positionsdrift" : "Position drift"}</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">{de ? "Positionsdrift" : "Position drift"}</p>
             {driftData.length >= 2 && (
               <>
                 <p className="text-2xl font-bold font-display mt-1 flex items-center gap-1">
@@ -106,7 +106,7 @@ export default function FatigueIndicator({ frames, intervalSec }: Props) {
                     <>{de ? "Stabil" : "Stable"}</>
                   )}
                 </p>
-                <p className="text-[10px] text-muted-foreground">{de ? "Ø y-Position im Spielverlauf" : "Avg y-position over time"}</p>
+                <p className="text-xs text-muted-foreground">{de ? "Ø y-Position im Spielverlauf" : "Avg y-position over time"}</p>
               </>
             )}
           </div>
@@ -116,8 +116,8 @@ export default function FatigueIndicator({ frames, intervalSec }: Props) {
           <p className="text-xs text-muted-foreground mb-2">{de ? "Bewegungsintensität pro 15-Min-Intervall" : "Movement intensity per 15-min interval"}</p>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={chartData}>
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-              <YAxis tick={{ fontSize: 10 }} />
+              <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
               <Bar dataKey="homeIntensity" name={de ? "Heim" : "Home"} radius={[4, 4, 0, 0]}>
                 {chartData.map((_, i) => (

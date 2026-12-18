@@ -169,15 +169,15 @@ export default function SettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">{t("settings.clubName")}</label>
-              <input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="FC Musterstadt" className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground" />
+              <input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="FC Musterstadt" className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground placeholder:text-muted-foreground" />
             </div>
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">{t("settings.city")}</label>
-              <input type="text" value={city} onChange={(event) => setCity(event.target.value)} placeholder="Musterstadt" className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground" />
+              <input type="text" value={city} onChange={(event) => setCity(event.target.value)} placeholder="Musterstadt" className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground placeholder:text-muted-foreground" />
             </div>
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">{t("settings.league")}</label>
-              <input type="text" value={league} onChange={(event) => setLeague(event.target.value)} placeholder="Regionalliga Bayern" className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground" />
+              <input type="text" value={league} onChange={(event) => setLeague(event.target.value)} placeholder="Regionalliga Bayern" className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground placeholder:text-muted-foreground" />
             </div>
           </div>
           <div>
@@ -210,7 +210,7 @@ export default function SettingsPage() {
               value={cameraLabel}
               onChange={(event) => setCameraLabel(event.target.value)}
               placeholder="z. B. Hauptkamera oder linke Seite"
-              className="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+              className="w-full rounded-lg border border-border bg-muted px-3 py-2 min-h-11 text-base md:min-h-9 md:text-sm text-foreground placeholder:text-muted-foreground"
             />
             <Button variant="hero" onClick={() => void handleCreateCameraCode()} disabled={creatingCameraCode || cameraCodes.filter((code) => code.active).length >= 3}>
               {creatingCameraCode ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
@@ -351,7 +351,7 @@ function CameraSettingsSection() {
           : "Control default camera settings for tracking."}
       </p>
       <div className="flex items-center gap-3">
-        <Switch checked={preferUltraWide} onCheckedChange={handleToggle} />
+        <Switch checked={preferUltraWide} onCheckedChange={handleToggle} aria-label={language === "de" ? "Ultraweitwinkel bevorzugen" : "Prefer ultra-wide camera"} />
         <div>
           <span className="text-sm text-foreground font-medium">
             {language === "de" ? "Weitwinkel als Standard" : "Use wide-angle by default"}
@@ -389,6 +389,7 @@ function BenchmarkOptInSection() {
           checked={optedIn}
           onCheckedChange={toggle}
           disabled={loading || toggling}
+          aria-label={language === "de" ? "Am Liga-Benchmark teilnehmen" : "Join league benchmark"}
         />
         <span className="text-sm text-foreground">
           {optedIn

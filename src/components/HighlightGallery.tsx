@@ -66,7 +66,7 @@ export default function HighlightGallery({ matchId }: { matchId: string }) {
       <div className="flex items-center gap-2">
         <Film className="h-5 w-5 text-primary" />
         <h2 className="font-semibold font-display">Video-Highlights</h2>
-        <Badge variant="outline" className="text-[10px]">{videos.length} Clips</Badge>
+        <Badge variant="outline" className="text-xs">{videos.length} Clips</Badge>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -83,7 +83,7 @@ export default function HighlightGallery({ matchId }: { matchId: string }) {
                   </span>
                 </div>
                 {v.file_size_bytes && (
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {(v.file_size_bytes / 1024 / 1024).toFixed(1)} MB
                   </span>
                 )}

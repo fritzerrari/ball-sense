@@ -43,7 +43,7 @@ const KPI_LABELS: Record<keyof Omit<KpiBlock, "label" | "sample_size">, string> 
 function DeltaPill({ value }: { value: DeltaValue }) {
   if (value.pct == null) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
         <Minus className="h-2.5 w-2.5" />–
       </span>
     );
@@ -54,10 +54,10 @@ function DeltaPill({ value }: { value: DeltaValue }) {
     Math.abs(value.pct) < 1
       ? "text-muted-foreground"
       : positive
-        ? "text-emerald-500"
+        ? "text-success"
         : "text-destructive";
   return (
-    <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${color}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${color}`}>
       <Icon className="h-2.5 w-2.5" />
       {positive ? "+" : ""}
       {value.pct.toFixed(0)}%
@@ -81,7 +81,7 @@ function KpiRow({
           onClick={() => onPick(k as KpiKey)}
           className="rounded-lg bg-muted/40 hover:bg-muted/70 transition-colors px-2 py-1.5 text-center focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
-          <p className="text-[9px] uppercase tracking-wide text-muted-foreground truncate">{KPI_LABELS[k]}</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground truncate">{KPI_LABELS[k]}</p>
           <DeltaPill value={block[k]} />
         </button>
       ))}
@@ -171,11 +171,11 @@ export default function MatchContextBanner({ matchId, compact = false }: Props) 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Trophy className="h-3.5 w-3.5 text-primary" />
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Kontext
               </p>
               {context.league_participants && (
-                <Badge variant="outline" className="text-[9px] h-4 px-1.5">
+                <Badge variant="outline" className="text-xs h-4 px-1.5">
                   {context.league_participants} Vereine
                 </Badge>
               )}
@@ -183,7 +183,7 @@ export default function MatchContextBanner({ matchId, compact = false }: Props) 
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6"
+              className="h-11 md:h-6 w-11 md:w-6"
               onClick={() => load(true)}
               disabled={refreshing}
             >
@@ -193,9 +193,9 @@ export default function MatchContextBanner({ matchId, compact = false }: Props) 
           <div className="space-y-2">
             {blocks.map(({ key, data }) => (
               <div key={key} className="space-y-1">
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   vs. <span className="font-semibold">{data!.label}</span>
-                  <span className="text-muted-foreground/60"> · n={data!.sample_size}</span>
+                  <span className="text-muted-foreground"> · n={data!.sample_size}</span>
                 </p>
                 <KpiRow
                   block={data!}

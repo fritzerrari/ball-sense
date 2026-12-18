@@ -166,11 +166,11 @@ export default function TacticalReplayField({
 
       {/* Frame label overlay */}
       <div className="absolute top-2 left-2 right-2 flex justify-between items-start pointer-events-none">
-        <Badge className="bg-background/80 text-foreground text-[10px] backdrop-blur-sm border-border/50">
+        <Badge className="bg-background/80 text-foreground text-xs backdrop-blur-sm border-border/50">
           ~{currentMinute}′
         </Badge>
         {currentLabel && (
-          <Badge variant="outline" className="bg-background/80 text-[10px] backdrop-blur-sm max-w-[60%] truncate">
+          <Badge variant="outline" className="bg-background/80 text-xs backdrop-blur-sm max-w-[60%] truncate">
             {currentLabel}
           </Badge>
         )}
@@ -178,15 +178,15 @@ export default function TacticalReplayField({
 
       {/* Legend + team size */}
       <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-        <span className="text-[9px] text-white/60 bg-black/30 backdrop-blur-sm rounded px-1.5 py-0.5">
+        <span className="text-xs text-white/60 bg-black/30 backdrop-blur-sm rounded px-1.5 py-0.5">
           {expectedHome}v{expectedAway}
         </span>
         <div className="flex items-center gap-2 bg-black/30 backdrop-blur-sm rounded px-2 py-0.5">
-          <span className="flex items-center gap-1 text-[9px] text-white/80">
+          <span className="flex items-center gap-1 text-xs text-white/80">
             <span className="inline-block w-2 h-2 rounded-full" style={{ background: HOME_COLOR }} />
             Heim
           </span>
-          <span className="flex items-center gap-1 text-[9px] text-white/80">
+          <span className="flex items-center gap-1 text-xs text-white/80">
             <span className="inline-block w-2 h-2 rounded-full" style={{ background: AWAY_COLOR }} />
             Gegner
           </span>

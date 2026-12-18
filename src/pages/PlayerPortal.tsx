@@ -109,7 +109,7 @@ export default function PlayerPortal() {
         </Card>
       )}
 
-      <p className="text-center text-[11px] text-muted-foreground">
+      <p className="text-center text-xs text-muted-foreground">
         Dies ist eine Read-Only-Ansicht. Daten werden automatisch nach jedem analysierten Spiel aktualisiert.
       </p>
     </div>
@@ -120,7 +120,7 @@ function PortalStat({ big, small }: { big: string | number; small: string }) {
   return (
     <div>
       <p className="text-2xl font-bold leading-none">{big}</p>
-      <p className="mt-1 text-[10px] uppercase tracking-wider opacity-80">{small}</p>
+      <p className="mt-1 text-xs uppercase tracking-wider opacity-80">{small}</p>
     </div>
   );
 }
@@ -131,7 +131,7 @@ function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ cla
       <CardContent className="p-3">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-primary" />
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
         </div>
         <p className="mt-1 text-lg font-bold">{value}</p>
       </CardContent>

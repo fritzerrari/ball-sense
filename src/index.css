@@ -98,8 +98,9 @@
     --accent: 158 46% 18%;
     --accent-foreground: 80 24% 93%;
 
-    --destructive: 358 58% 50%;
-    --destructive-foreground: 0 0% 100%;
+    /* Hell genug für Text auf Dunkelgrün; Knöpfe bekommen dunkle Schrift. */
+    --destructive: 0 100% 71%;
+    --destructive-foreground: 156 50% 11%;
 
     --border: 157 28% 24%;
     --input: 153 15% 49%;

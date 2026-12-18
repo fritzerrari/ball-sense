@@ -319,7 +319,7 @@ ${(r.quotes ?? []).map((q) => `<blockquote>„${q.text}" – <strong>${q.author}
                       </Button>
                     ) : (
                       <Button size="icon" variant="ghost" onClick={() => handleSaveEdit(r)} title="Speichern">
-                        <Check className="h-4 w-4 text-emerald-500" />
+                        <Check className="h-4 w-4 text-success" />
                       </Button>
                     )}
                     <Button size="icon" variant="ghost" onClick={() => handleDelete(r.id)} title="Löschen">

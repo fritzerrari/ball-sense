@@ -32,10 +32,10 @@ const categoryIcon: Record<string, any> = {
 };
 
 const categoryColor: Record<string, string> = {
-  praise: "text-emerald-500",
-  warning: "text-amber-500",
+  praise: "text-success",
+  warning: "text-warning",
   tactic: "text-blue-500",
-  fitness: "text-rose-500",
+  fitness: "text-red-card",
   development: "text-purple-500",
   admin: "text-muted-foreground",
 };

@@ -11,9 +11,9 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
-  uploaded: { label: "Hochgeladen", icon: Clock, color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" },
+  uploaded: { label: "Hochgeladen", icon: Clock, color: "bg-yellow-500/20 text-warning border-yellow-500/30" },
   processing: { label: "Verarbeitung", icon: Loader2, color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-  done: { label: "Fertig", icon: CheckCircle, color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
+  done: { label: "Fertig", icon: CheckCircle, color: "bg-emerald-500/20 text-success border-emerald-500/30" },
   error: { label: "Fehler", icon: AlertCircle, color: "bg-destructive/20 text-destructive border-destructive/30" },
 };
 
@@ -99,7 +99,7 @@ export default function AdminUploads() {
                       <span className="font-medium">{match?.clubs?.name ?? "—"}</span>
                       <span className="text-muted-foreground"> vs {match?.away_club_name ?? "—"}</span>
                     </div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {match?.date ? format(new Date(match.date), "dd.MM.yy", { locale: de }) : "—"}
                     </div>
                   </td>
@@ -117,7 +117,7 @@ export default function AdminUploads() {
                     {u.duration_sec ? `${Math.floor(u.duration_sec / 60)}:${String(u.duration_sec % 60).padStart(2, "0")}` : "—"}
                   </td>
                   <td className="py-3 px-4">
-                    <Badge className={`text-[10px] border ${cfg.color}`}>
+                    <Badge className={`text-xs border ${cfg.color}`}>
                       <Icon className={`h-2.5 w-2.5 mr-0.5 ${u.status === "processing" ? "animate-spin" : ""}`} />
                       {cfg.label}
                     </Badge>
@@ -130,7 +130,7 @@ export default function AdminUploads() {
                       value={u.status}
                       onValueChange={(val) => updateStatus.mutate({ id: u.id, status: val })}
                     >
-                      <SelectTrigger className="h-7 w-28 text-[10px]">
+                      <SelectTrigger className="h-7 w-28 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

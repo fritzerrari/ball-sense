@@ -104,7 +104,7 @@ export function MatchEventStats({ events, homeName, awayName }: MatchEventStatsP
       {/* Comparison grid */}
       <div className="glass-card p-5 space-y-5">
         <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Match Events</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Match Events</p>
           <h3 className="text-lg font-semibold font-display">Ereignisstatistik</h3>
           <p className="text-sm text-muted-foreground">Alle erfassten Spielereignisse im direkten Heim/Gast-Vergleich.</p>
         </div>

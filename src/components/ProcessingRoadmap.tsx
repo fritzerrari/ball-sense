@@ -211,7 +211,7 @@ export function ProcessingRoadmap({ matchId, matchCreatedAt, uploadCount = 1 }: 
           <span className="text-muted-foreground">{Math.round(overallProgress)}%</span>
         </div>
         <Progress value={overallProgress} className="h-2.5" />
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Geschätzte Fertigstellung: <span className="font-medium text-foreground">{formatTime(estimatedEnd)}</span></span>
           <span>{Math.floor(elapsed / 60)}:{String(Math.floor(elapsed % 60)).padStart(2, "0")} vergangen</span>
         </div>
@@ -261,15 +261,15 @@ export function ProcessingRoadmap({ matchId, matchCreatedAt, uploadCount = 1 }: 
                     {phase.label}
                   </span>
                   {isCurrent && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                       Aktiv
                     </span>
                   )}
                   {isDone && (
-                    <span className="text-[10px] text-muted-foreground">✓</span>
+                    <span className="text-xs text-muted-foreground">✓</span>
                   )}
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">{phase.description}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{phase.description}</p>
                 {isCurrent && (
                   <div className="mt-1.5">
                     <Progress value={phaseProgress} className="h-1.5" />

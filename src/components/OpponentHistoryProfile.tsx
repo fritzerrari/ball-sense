@@ -30,7 +30,7 @@ export default function OpponentHistoryProfile({ profile }: Props) {
             <Eye className="h-5 w-5 text-accent-foreground" />
             <h2 className="font-semibold font-display">Gegner-Profil: {opponent}</h2>
           </div>
-          <Badge variant="outline" className="text-[9px] border-accent/30 text-accent-foreground">
+          <Badge variant="outline" className="text-xs border-accent/30 text-accent-foreground">
             {matchCount} {matchCount === 1 ? "Spiel" : "Spiele"} analysiert
           </Badge>
         </div>
@@ -73,7 +73,7 @@ export default function OpponentHistoryProfile({ profile }: Props) {
           <div className="rounded-xl border border-border bg-muted/30 p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="h-4 w-4 text-primary" />
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">
                 Stärkste Angriffsseite gegen {opponent}
               </p>
             </div>
@@ -108,25 +108,25 @@ export default function OpponentHistoryProfile({ profile }: Props) {
 
         {/* Past matches list */}
         <div className="space-y-1.5">
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+          <p className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
             <Calendar className="h-3 w-3" /> Vergangene Spiele
           </p>
           <div className="flex flex-wrap gap-1.5">
             {profile.matches.slice(0, 5).map((m) => (
-              <Badge key={m.id} variant="outline" className="text-[10px]">
+              <Badge key={m.id} variant="outline" className="text-xs">
                 {new Date(m.date).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}
                 {m.status === "complete" && " ✓"}
               </Badge>
             ))}
             {profile.matches.length > 5 && (
-              <Badge variant="secondary" className="text-[10px]">
+              <Badge variant="secondary" className="text-xs">
                 +{profile.matches.length - 5} weitere
               </Badge>
             )}
           </div>
         </div>
 
-        <p className="text-[10px] text-muted-foreground text-center pt-1">
+        <p className="text-xs text-muted-foreground text-center pt-1">
           Dieses Profil basiert ausschließlich auf deinen eigenen Spieldaten — keine externen Quellen.
         </p>
       </CardContent>
@@ -141,10 +141,10 @@ function StatCard({ icon: Icon, label, value, sub, color }: {
     <div className="rounded-xl border border-border bg-muted/30 p-3">
       <div className="flex items-center gap-1.5 mb-1.5">
         <Icon className="h-3.5 w-3.5 text-primary" />
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
       </div>
       <p className={`text-lg font-bold font-display ${color ?? ""}`}>{value}</p>
-      <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>
+      <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
     </div>
   );
 }

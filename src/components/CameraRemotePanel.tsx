@@ -181,7 +181,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
         <div className="flex items-center gap-2">
           <Camera className="h-4 w-4 text-primary" />
           <h3 className="font-semibold text-sm">Kameras im Match</h3>
-          <Badge variant="outline" className="text-[10px]">{sessions.length + 1} gesamt</Badge>
+          <Badge variant="outline" className="text-xs">{sessions.length + 1} gesamt</Badge>
         </div>
 
         {/* Trainer's own device — always shown first */}
@@ -190,15 +190,15 @@ export default function CameraRemotePanel({ matchId }: Props) {
             <div className="flex items-center gap-2">
               <UserCheck className="h-3.5 w-3.5 text-primary" />
               <span className="text-sm font-semibold">Dein Gerät · Trainer</span>
-              <Badge variant="default" className="text-[10px]">führend</Badge>
+              <Badge variant="default" className="text-xs">führend</Badge>
             </div>
             {trainerDeviceLabel && (
-              <span className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+              <span className="text-xs text-muted-foreground truncate max-w-[180px]">
                 {trainerDeviceLabel}
               </span>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Direkter Zugriff — Events, Halbzeit & Stop steuerst du hier auf der Match-Seite.
           </p>
         </div>
@@ -229,18 +229,18 @@ export default function CameraRemotePanel({ matchId }: Props) {
                     Helfer-Kamera {s.camera_index ?? 1}
                   </span>
                   {statusData.device_label && (
-                    <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
+                    <span className="text-xs text-muted-foreground truncate max-w-[140px]">
                       · {statusData.device_label}
                     </span>
                   )}
                   <Badge
                     variant={isRecording ? "default" : "secondary"}
-                    className="text-[10px]"
+                    className="text-xs"
                   >
                     {PHASE_LABELS[currentPhase] ?? currentPhase}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-3 text-[10px] text-muted-foreground tabular-nums">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
                   <span>Beigetreten: {formatJoinTime(s.created_at)}</span>
                   <span>· {syncedFrames} Frames</span>
                 </div>
@@ -279,7 +279,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
               {/* Sync progress — shown during recording */}
               {isRecording && frameCount > 0 && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <CloudUpload className="h-3 w-3" />
                       <span>{syncedFrames} / {frameCount} Frames sync</span>
@@ -297,7 +297,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
                 {(isReady || isPaused) && isAuthorized && (
                   <Button
                     size="sm"
-                    className="gap-1.5 h-8 text-xs"
+                    className="gap-1.5 h-11 md:h-8 text-xs"
                     disabled={sendingCommand === `${s.id}-start`}
                     onClick={() => sendCommand(s.id, "start")}
                   >
@@ -314,7 +314,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
                     <Button
                       size="sm"
                       variant="secondary"
-                      className="gap-1.5 h-8 text-xs"
+                      className="gap-1.5 h-11 md:h-8 text-xs"
                       disabled={sendingCommand === `${s.id}-halftime`}
                       onClick={() => sendCommand(s.id, "halftime")}
                     >
@@ -328,7 +328,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="gap-1.5 h-8 text-xs"
+                      className="gap-1.5 h-11 md:h-8 text-xs"
                       disabled={sendingCommand === `${s.id}-stop`}
                       onClick={() => sendCommand(s.id, "stop")}
                     >
@@ -342,7 +342,7 @@ export default function CameraRemotePanel({ matchId }: Props) {
                   </>
                 )}
                 {!isAuthorized && (isReady || isPaused) && (
-                  <p className="text-[10px] text-muted-foreground italic">
+                  <p className="text-xs text-muted-foreground italic">
                     Datenübertragung zuerst freigeben
                   </p>
                 )}

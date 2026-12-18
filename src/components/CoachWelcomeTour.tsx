@@ -119,13 +119,13 @@ export function CoachWelcomeTour() {
                 </div>
                 <h3 className="text-sm font-semibold leading-tight">{s.title}</h3>
                 {s.isNew && (
-                  <Badge variant="secondary" className="ml-auto text-[10px] py-0 px-1.5 bg-primary/15 text-primary border-primary/30">
+                  <Badge variant="secondary" className="ml-auto text-xs py-0 px-1.5 bg-primary/15 text-primary border-primary/30">
                     NEU
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground leading-snug flex-1">{s.desc}</p>
-              <Button variant="ghost" size="sm" asChild className="justify-start h-7 px-2 text-xs">
+              <Button variant="ghost" size="sm" asChild className="justify-start h-11 md:h-7 px-2 text-xs">
                 <Link to={s.href}>
                   {s.cta} <ChevronRight className="ml-1 h-3 w-3" />
                 </Link>

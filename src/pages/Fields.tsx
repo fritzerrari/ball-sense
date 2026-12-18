@@ -69,7 +69,7 @@ export default function Fields() {
                     <h3 className="font-semibold font-display">{field.name}</h3>
                     <p className="text-xs text-muted-foreground mt-0.5">{field.width_m} × {field.height_m} m</p>
                   </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${isCalibrated(field) ? "bg-emerald-500/20 text-emerald-400" : "bg-yellow-500/20 text-yellow-400"}`}>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${isCalibrated(field) ? "bg-emerald-500/20 text-success" : "bg-yellow-500/20 text-warning"}`}>
                     {isCalibrated(field) ? t("fields.calibrated") : t("fields.notCalibrated")}
                   </span>
                 </div>

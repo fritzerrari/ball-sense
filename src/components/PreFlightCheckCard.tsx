@@ -138,9 +138,9 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
             check.status === "ok" ? CheckCircle2 : check.status === "warn" ? AlertCircle : Circle;
           const iconColor =
             check.status === "ok"
-              ? "text-emerald-500"
+              ? "text-success"
               : check.status === "warn"
-              ? "text-amber-500"
+              ? "text-warning"
               : "text-muted-foreground/40";
 
           return (
@@ -160,7 +160,7 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
                   asChild
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs shrink-0"
+                  className="h-11 md:h-7 px-2 text-xs shrink-0"
                 >
                   <Link to={check.href}>
                     {check.cta}
@@ -174,7 +174,7 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
       </div>
 
       {allCritical && (
-        <div className="text-xs text-emerald-600 dark:text-emerald-400 text-center pt-2 border-t border-border">
+        <div className="text-xs text-success dark:text-success text-center pt-2 border-t border-border">
           ✓ Alle kritischen Checks bestanden — bereit für Anpfiff
         </div>
       )}

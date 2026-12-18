@@ -31,7 +31,7 @@ interface Props {
 
 const SESSION_CONFIG: Record<string, { icon: typeof Dumbbell; color: string; label: string }> = {
   recovery: { icon: Dumbbell, color: "text-blue-400 bg-blue-500/10 border-blue-500/20", label: "Regeneration" },
-  intensity: { icon: Flame, color: "text-orange-400 bg-orange-500/10 border-orange-500/20", label: "Intensität" },
+  intensity: { icon: Flame, color: "text-warning bg-orange-500/10 border-orange-500/20", label: "Intensität" },
   tactical: { icon: BrainCircuit, color: "text-primary bg-primary/10 border-primary/20", label: "Taktik" },
 };
 
@@ -95,14 +95,14 @@ export default function TrainingMicroCycle({ sessions }: Props) {
                     <Pin className="h-4 w-4 text-primary" />
                   </div>
                   <div className="min-w-0 flex-1 pr-6">
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-primary font-semibold">
+                    <div className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-primary font-semibold">
                       <Sparkles className="h-3 w-3" />
                       Aus What-if übernommen
                     </div>
                     <p className="text-sm font-semibold mt-1 leading-snug">{pinned.focus}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1 italic">"{pinned.scenario}"</p>
+                    <p className="text-xs text-muted-foreground mt-1 italic">"{pinned.scenario}"</p>
                     {pinned.predicted_outcome && (
-                      <p className="text-[11px] text-foreground/80 mt-1.5">
+                      <p className="text-xs text-foreground/80 mt-1.5">
                         <span className="text-muted-foreground">Prognose:</span> {pinned.predicted_outcome}
                       </p>
                     )}
@@ -113,7 +113,7 @@ export default function TrainingMicroCycle({ sessions }: Props) {
           </AnimatePresence>
 
           {!sessions?.length && pinned && (
-            <p className="text-[11px] text-center text-muted-foreground/60 py-4">
+            <p className="text-xs text-center text-muted-foreground py-4">
               Noch kein KI-Mikrozyklus generiert — der Fokus oben ist deine manuelle Priorität.
             </p>
           )}
@@ -138,7 +138,7 @@ export default function TrainingMicroCycle({ sessions }: Props) {
                     </div>
 
                     <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="outline" className={`text-[10px] ${config.color.split(" ").slice(0, 2).join(" ")} border-0`}>
+                      <Badge variant="outline" className={`text-xs ${config.color.split(" ").slice(0, 2).join(" ")} border-0`}>
                         Tag {session.session_number} — {config.label}
                       </Badge>
                     </div>
@@ -160,21 +160,21 @@ export default function TrainingMicroCycle({ sessions }: Props) {
                                   : "bg-card/60 border-border/30"
                               }`}
                             >
-                              <div className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                              <div className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-mono font-bold">
                                 {drill.duration_min}'
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs font-medium">{drill.name}</p>
-                                <p className="text-[11px] text-muted-foreground mt-0.5">{drill.description}</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">{drill.description}</p>
 
                                 {/* Auslöser - der echte Daten-Beleg, warum diese Übung */}
                                 {drill.trigger && (
                                   <div className="mt-2 rounded-md bg-amber-500/5 border border-amber-500/20 px-2 py-1.5">
-                                    <p className="text-[10px] text-amber-500 font-semibold flex items-center gap-1 mb-0.5">
+                                    <p className="text-xs text-warning font-semibold flex items-center gap-1 mb-0.5">
                                       <AlertCircle className="h-3 w-3" />
                                       Auslöser im Spiel
                                     </p>
-                                    <p className="text-[11px] text-foreground/90 leading-relaxed">
+                                    <p className="text-xs text-foreground/90 leading-relaxed">
                                       {drill.trigger}
                                       {drill.trigger_minutes && drill.trigger_minutes.length > 0 && (
                                         <span className="text-muted-foreground"> (Min {drill.trigger_minutes.join(", ")})</span>
@@ -184,7 +184,7 @@ export default function TrainingMicroCycle({ sessions }: Props) {
                                 )}
 
                                 {drill.linked_pattern && !drill.trigger && (
-                                  <p className="text-[10px] text-primary/70 mt-1 flex items-center gap-0.5">
+                                  <p className="text-xs text-primary/70 mt-1 flex items-center gap-0.5">
                                     <ChevronRight className="h-3 w-3" />
                                     {drill.linked_pattern}
                                   </p>

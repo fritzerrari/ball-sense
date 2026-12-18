@@ -16,8 +16,8 @@ interface Props {
 }
 
 const URGENCY_CONFIG: Record<string, { icon: typeof Clock; label: string; color: string }> = {
-  immediate: { icon: Clock, label: "Sofort", color: "text-red-400 bg-red-500/10 border-red-500/30" },
-  next_week: { icon: CalendarDays, label: "Nächste Woche", color: "text-amber-500 bg-amber-500/10 border-amber-500/30" },
+  immediate: { icon: Clock, label: "Sofort", color: "text-red-card bg-red-500/10 border-red-500/30" },
+  next_week: { icon: CalendarDays, label: "Nächste Woche", color: "text-warning bg-amber-500/10 border-amber-500/30" },
   monitor: { icon: Eye, label: "Beobachten", color: "text-muted-foreground bg-muted border-border" },
 };
 
@@ -33,7 +33,7 @@ export default function RiskRadar({ risks }: Props) {
       <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
         <CardContent className="pt-6">
           <div className="flex items-center gap-2 mb-4">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <AlertTriangle className="h-5 w-5 text-warning" />
             <h2 className="font-semibold font-display">Risiko-Matrix</h2>
           </div>
 
@@ -54,7 +54,7 @@ export default function RiskRadar({ risks }: Props) {
                       <h3 className="font-medium text-sm">{risk.title}</h3>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{risk.description}</p>
                       {risk.affected_zone && (
-                        <span className="text-[10px] text-muted-foreground/70 mt-1 block">
+                        <span className="text-xs text-muted-foreground mt-1 block">
                           Zone: {risk.affected_zone}
                         </span>
                       )}
@@ -71,7 +71,7 @@ export default function RiskRadar({ risks }: Props) {
                           />
                         ))}
                       </div>
-                      <Badge variant="outline" className={`text-[9px] gap-1 ${urg.color}`}>
+                      <Badge variant="outline" className={`text-xs gap-1 ${urg.color}`}>
                         <UrgIcon className="h-3 w-3" />
                         {urg.label}
                       </Badge>

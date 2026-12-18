@@ -77,7 +77,7 @@ export function ClubColorEditor() {
           const setter = slot === "primary" ? setPrimary : setSecondary;
           return (
             <div key={slot} className="rounded-xl border border-border bg-card/50 p-3">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">
                 {slot === "primary" ? "Primärfarbe" : "Sekundärfarbe / Akzent"}
               </p>
               <div className="flex items-center gap-3">
@@ -96,6 +96,7 @@ export function ClubColorEditor() {
                     type="color"
                     value={value || "#10b981"}
                     onChange={(e) => setter(e.target.value)}
+                    aria-label={slot === "primary" ? "Hauptfarbe wählen" : "Zweitfarbe wählen"}
                     className="absolute inset-0 opacity-0 cursor-pointer"
                   />
                 </label>
@@ -105,13 +106,13 @@ export function ClubColorEditor() {
                     value={value || ""}
                     onChange={(e) => setter(e.target.value || null)}
                     placeholder="#auto"
-                    className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm font-mono"
+                    className="w-full min-h-11 rounded-md border border-border bg-muted px-2 py-1.5 text-base md:min-h-9 md:text-sm font-mono"
                   />
                   {value && (
                     <button
                       type="button"
                       onClick={() => setter(null)}
-                      className="mt-1 text-[10px] text-muted-foreground hover:text-destructive transition-colors"
+                      className="mt-1 text-xs text-muted-foreground hover:text-destructive transition-colors"
                     >
                       Zurücksetzen
                     </button>
@@ -158,7 +159,7 @@ export function ClubColorEditor() {
         </Button>
       </div>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Tipp: Leere Felder = neutrale Standard-Palette. Änderungen sind nach dem Speichern app-weit sichtbar.
       </p>
     </div>

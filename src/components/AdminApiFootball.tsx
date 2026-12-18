@@ -236,7 +236,7 @@ export default function AdminApiFootball() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Auslastung</span>
-                <span className={`font-medium ${isCritical ? "text-destructive" : isWarning ? "text-yellow-500" : "text-primary"}`}>
+                <span className={`font-medium ${isCritical ? "text-destructive" : isWarning ? "text-warning" : "text-primary"}`}>
                   {usagePct}%
                 </span>
               </div>
@@ -260,9 +260,9 @@ export default function AdminApiFootball() {
 
             {isWarning && !isCritical && (
               <div className="flex items-start gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
-                <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+                <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
                 <div className="text-xs">
-                  <p className="font-semibold text-yellow-600 dark:text-yellow-400">Warnung: Hohes API-Volumen</p>
+                  <p className="font-semibold text-warning dark:text-warning">Warnung: Hohes API-Volumen</p>
                   <p className="text-muted-foreground mt-0.5">
                     {usagePct}% des Tages-Limits verbraucht. Bitte sparsam synchronisieren.
                   </p>
@@ -308,7 +308,7 @@ export default function AdminApiFootball() {
                     <Switch checked={c.sync_enabled} onCheckedChange={() => toggleSync(c)} />
                   </td>
                   <td className="py-3 px-4">
-                    <Badge variant="secondary" className="text-[10px]">{statsCount}</Badge>
+                    <Badge variant="secondary" className="text-xs">{statsCount}</Badge>
                   </td>
                   <td className="py-3 px-4">
                     <Button
@@ -458,8 +458,8 @@ export default function AdminApiFootball() {
             werden getrennt gespeichert und bei der Analyse zusammengefuehrt. Es gibt keine Doppelzaehlung.
           </p>
           <p>
-            Tracking-Daten: <Badge variant="secondary" className="text-[10px]">fieldiq</Badge>{" "}
-            API-Daten: <Badge variant="secondary" className="text-[10px]">api-football</Badge>
+            Tracking-Daten: <Badge variant="secondary" className="text-xs">fieldiq</Badge>{" "}
+            API-Daten: <Badge variant="secondary" className="text-xs">api-football</Badge>
           </p>
         </div>
       </div>
@@ -570,7 +570,7 @@ function OpenLigaDBPanel() {
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold font-display">OpenLigaDB</h3>
-          <Badge variant="secondary" className="text-[10px]">Kostenlos</Badge>
+          <Badge variant="secondary" className="text-xs">Kostenlos</Badge>
         </div>
         <p className="text-xs text-muted-foreground">
           OpenLigaDB liefert Ergebnisse und Tabellen für 1.–3. Liga (Deutschland). Kein API-Key nötig.

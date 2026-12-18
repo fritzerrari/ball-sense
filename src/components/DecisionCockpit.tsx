@@ -60,9 +60,9 @@ const IMPACT_CONFIG: Record<Priority["impact_type"], {
     label: "Risiko",
     border: "border-amber-500/30",
     iconBg: "bg-amber-500/15",
-    iconColor: "text-amber-500",
+    iconColor: "text-warning",
     badgeBg: "bg-amber-500/15",
-    badgeText: "text-amber-500",
+    badgeText: "text-warning",
     topBar: "bg-gradient-to-r from-amber-500 to-orange-400",
   },
   staerke: {
@@ -70,9 +70,9 @@ const IMPACT_CONFIG: Record<Priority["impact_type"], {
     label: "Stärke ausbauen",
     border: "border-emerald-500/30",
     iconBg: "bg-emerald-500/15",
-    iconColor: "text-emerald-500",
+    iconColor: "text-success",
     badgeBg: "bg-emerald-500/15",
-    badgeText: "text-emerald-500",
+    badgeText: "text-success",
     topBar: "bg-gradient-to-r from-emerald-500 to-emerald-400",
   },
   bringt_tore: {
@@ -151,9 +151,9 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
 
   const dnaScore = Math.round(cockpit.dna_match_score ?? 0);
   const dnaColor =
-    dnaScore >= 75 ? "text-emerald-500" :
+    dnaScore >= 75 ? "text-success" :
     dnaScore >= 50 ? "text-primary" :
-    dnaScore >= 30 ? "text-amber-500" : "text-destructive";
+    dnaScore >= 30 ? "text-warning" : "text-destructive";
 
   return (
     <div className="space-y-4">
@@ -214,12 +214,12 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-mono font-bold text-muted-foreground">#{p.rank}</span>
-                        <Badge className={`${cfg.badgeBg} ${cfg.badgeText} border-0 text-[10px]`}>
+                        <span className="text-xs font-mono font-bold text-muted-foreground">#{p.rank}</span>
+                        <Badge className={`${cfg.badgeBg} ${cfg.badgeText} border-0 text-xs`}>
                           {cfg.label}
                         </Badge>
                         {p.linked_event_minutes?.length > 0 && (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             Min {p.linked_event_minutes.join(", ")}
                           </span>
                         )}
@@ -228,7 +228,7 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
                       <p className="text-xs text-muted-foreground leading-relaxed">{p.evidence}</p>
                       <div className="flex items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-2">
                         <Zap className="h-3 w-3 text-primary mt-0.5 shrink-0" />
-                        <p className="text-[11px] leading-relaxed text-foreground/90">
+                        <p className="text-xs leading-relaxed text-foreground/90">
                           <span className="font-semibold">Handlung: </span>{p.recommendation}
                         </p>
                       </div>
@@ -266,7 +266,7 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
       </div>
 
       {cockpit.generated_at && (
-        <p className="text-[10px] text-muted-foreground/60 text-center">
+        <p className="text-xs text-muted-foreground text-center">
           Generiert: {new Date(cockpit.generated_at).toLocaleString("de-DE")}
         </p>
       )}

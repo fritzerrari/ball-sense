@@ -383,7 +383,7 @@ export default function FullGuide() {
                     {section.icon}
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono text-muted-foreground">Kapitel {i + 1}</span>
+                    <span className="text-xs font-mono text-muted-foreground">Kapitel {i + 1}</span>
                     <p className="font-display font-semibold text-sm md:text-base">{section.title}</p>
                   </div>
                 </div>
@@ -402,7 +402,7 @@ export default function FullGuide() {
             <p className="text-xs text-muted-foreground mt-1">
               Diese Anleitung wird bei jedem neuen Feature automatisch ergänzt.
             </p>
-            <p className="text-[10px] text-muted-foreground/60 mt-2 font-mono">Letzte Aktualisierung: März 2026 · Version 3.0</p>
+            <p className="text-xs text-muted-foreground mt-2 font-mono">Letzte Aktualisierung: März 2026 · Version 3.0</p>
           </div>
         </div>
 

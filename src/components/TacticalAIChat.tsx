@@ -127,7 +127,7 @@ export default function TacticalAIChat({ matchId }: Props) {
               <p className="text-xs text-muted-foreground">Frag was wäre, wenn — datenbasiert.</p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             <Sparkles className="h-3 w-3 mr-1" />Beta
           </Badge>
         </div>

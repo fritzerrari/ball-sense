@@ -110,15 +110,15 @@ export default function ContextKpiDetailDialog({
     ? ((currentValue - benchmarkValue) / benchmarkValue) * 100
     : null;
   const TrendIcon = delta == null ? Minus : Math.abs(delta) < 1 ? Minus : delta > 0 ? TrendingUp : TrendingDown;
-  const trendColor = delta == null ? "text-muted-foreground" : Math.abs(delta) < 1 ? "text-muted-foreground" : delta > 0 ? "text-emerald-500" : "text-destructive";
+  const trendColor = delta == null ? "text-muted-foreground" : Math.abs(delta) < 1 ? "text-muted-foreground" : delta > 0 ? "text-success" : "text-destructive";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="space-y-2 text-left">
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="text-[10px]">vs. {scopeLabel}</Badge>
-            <Badge variant="secondary" className="text-[10px]">Letzte {history.length} Heimspiele</Badge>
+            <Badge variant="outline" className="text-xs">vs. {scopeLabel}</Badge>
+            <Badge variant="secondary" className="text-xs">Letzte {history.length} Heimspiele</Badge>
           </div>
           <DialogTitle className="font-display text-lg break-words">{meta.label} im Verlauf</DialogTitle>
           <DialogDescription className="text-sm">
@@ -130,28 +130,28 @@ export default function ContextKpiDetailDialog({
           {/* Top stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-              <p className="text-[10px] uppercase tracking-wider text-primary">Aktuell</p>
+              <p className="text-xs uppercase tracking-wider text-primary">Aktuell</p>
               <p className="text-lg font-bold font-display">
                 {currentValue != null ? currentValue.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Benchmark</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Benchmark</p>
               <p className="text-lg font-bold font-display">
                 {benchmarkValue != null ? benchmarkValue.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Delta</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Delta</p>
               <p className={`text-lg font-bold font-display flex items-center gap-1 ${trendColor}`}>
                 <TrendIcon className="h-4 w-4" />
                 {delta != null ? `${delta > 0 ? "+" : ""}${delta.toFixed(0)}%` : "–"}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Ø letzte 10</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Ø letzte 10</p>
               <p className="text-lg font-bold font-display">
                 {stats ? stats.avg.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
@@ -172,8 +172,8 @@ export default function ContextKpiDetailDialog({
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.4} />
-                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(d) => d.slice(5)} />
-                    <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(d) => d.slice(5)} />
+                    <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
                     <Tooltip
                       contentStyle={{
                         background: "hsl(var(--card))",
@@ -185,7 +185,7 @@ export default function ContextKpiDetailDialog({
                       formatter={(v: number) => [`${v?.toFixed(1)} ${meta.unit}`, meta.label]}
                     />
                     {benchmarkValue != null && (
-                      <ReferenceLine y={benchmarkValue} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" label={{ value: "Benchmark", fontSize: 9, fill: "hsl(var(--muted-foreground))" }} />
+                      <ReferenceLine y={benchmarkValue} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" label={{ value: "Benchmark", fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
                     )}
                     <Line
                       type="monotone"
@@ -203,7 +203,7 @@ export default function ContextKpiDetailDialog({
           </div>
 
           {stats && (
-            <p className="text-[11px] text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center">
               Spanne: <span className="font-semibold text-foreground">{stats.min.toFixed(1)} – {stats.max.toFixed(1)} {meta.unit}</span> · n={stats.count}
             </p>
           )}

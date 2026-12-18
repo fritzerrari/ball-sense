@@ -58,13 +58,13 @@ export default function PlayerRosterPanel({
         <div className="flex gap-1">
           <button
             onClick={onSelectAll}
-            className="text-[10px] px-2 py-0.5 rounded bg-muted hover:bg-primary/10 hover:text-primary text-muted-foreground transition-colors"
+            className="text-xs px-2 py-0.5 rounded bg-muted hover:bg-primary/10 hover:text-primary text-muted-foreground transition-colors"
           >
             Alle
           </button>
           <button
             onClick={onDeselectAll}
-            className="text-[10px] px-2 py-0.5 rounded bg-muted hover:bg-destructive/10 hover:text-destructive text-muted-foreground transition-colors"
+            className="text-xs px-2 py-0.5 rounded bg-muted hover:bg-destructive/10 hover:text-destructive text-muted-foreground transition-colors"
           >
             Keine
           </button>
@@ -91,7 +91,7 @@ export default function PlayerRosterPanel({
             >
               {/* Color dot / number */}
               <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-all"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all"
                 style={{
                   backgroundColor: isSelected ? color : "hsl(var(--muted))",
                   color: isSelected ? "white" : "hsl(var(--muted-foreground))",
@@ -105,7 +105,7 @@ export default function PlayerRosterPanel({
                 <div className={`text-xs font-medium truncate ${isSelected ? "text-foreground" : "text-muted-foreground"}`}>
                   {player.name}
                 </div>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   {player.position ?? "–"}
                 </div>
               </div>
@@ -122,7 +122,7 @@ export default function PlayerRosterPanel({
       {/* Selected player stats */}
       {selectedPlayers.length > 0 && (
         <div className="border-t border-border px-3 py-2.5 space-y-2 bg-muted/20">
-          <div className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase">
+          <div className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">
             {selectedPlayers.length === 1 ? selectedPlayers[0].name : `${selectedPlayers.length} Spieler`} — Statistiken
           </div>
 
@@ -131,7 +131,7 @@ export default function PlayerRosterPanel({
           ) : selectedPlayers.length > 1 ? (
             <AggregatedStats players={selectedPlayers} />
           ) : (
-            <div className="text-[10px] text-muted-foreground italic py-1">Keine Daten verfügbar</div>
+            <div className="text-xs text-muted-foreground italic py-1">Keine Daten verfügbar</div>
           )}
         </div>
       )}
@@ -154,8 +154,8 @@ function SinglePlayerStats({ stats }: { stats: NonNullable<PlayerRosterItem["sta
       {items.map(item => (
         <div key={item.label} className="flex flex-col items-center p-1.5 rounded-lg bg-background/50 border border-border/50">
           <item.icon className="h-3 w-3 text-primary mb-0.5" />
-          <span className="text-[10px] font-bold text-foreground">{item.value}</span>
-          <span className="text-[8px] text-muted-foreground">{item.label}</span>
+          <span className="text-xs font-bold text-foreground">{item.value}</span>
+          <span className="text-xs text-muted-foreground">{item.label}</span>
         </div>
       ))}
     </div>
@@ -165,7 +165,7 @@ function SinglePlayerStats({ stats }: { stats: NonNullable<PlayerRosterItem["sta
 function AggregatedStats({ players }: { players: PlayerRosterItem[] }) {
   const withStats = players.filter(p => p.stats);
   if (withStats.length === 0) {
-    return <div className="text-[10px] text-muted-foreground italic py-1">Keine Daten verfügbar</div>;
+    return <div className="text-xs text-muted-foreground italic py-1">Keine Daten verfügbar</div>;
   }
 
   const totalDist = withStats.reduce((s, p) => s + (p.stats!.distance_km ?? 0), 0);
@@ -184,8 +184,8 @@ function AggregatedStats({ players }: { players: PlayerRosterItem[] }) {
     <div className="grid grid-cols-2 gap-1.5">
       {items.map(item => (
         <div key={item.label} className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-background/50 border border-border/50">
-          <span className="text-[9px] text-muted-foreground">{item.label}</span>
-          <span className="text-[10px] font-bold text-foreground">{item.value}</span>
+          <span className="text-xs text-muted-foreground">{item.label}</span>
+          <span className="text-xs font-bold text-foreground">{item.value}</span>
         </div>
       ))}
     </div>

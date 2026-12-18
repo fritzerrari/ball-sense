@@ -48,22 +48,22 @@ export default function AdminHealth() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         <Card className="glass-card">
           <CardHeader className="pb-2"><CardTitle className="text-xs flex items-center gap-2 text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5" /> Hängende Jobs</CardTitle></CardHeader>
-          <CardContent><div className={`text-2xl font-bold ${stuck > 0 ? "text-destructive" : "text-emerald-500"}`}>{stuck}</div><div className="text-[10px] text-muted-foreground">&gt;30 min stuck</div></CardContent>
+          <CardContent><div className={`text-2xl font-bold ${stuck > 0 ? "text-destructive" : "text-success"}`}>{stuck}</div><div className="text-xs text-muted-foreground">&gt;30 min stuck</div></CardContent>
         </Card>
         <Card className="glass-card">
           <CardHeader className="pb-2"><CardTitle className="text-xs flex items-center gap-2 text-muted-foreground"><Coins className="h-3.5 w-3.5" /> KI-Burn 24h</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{burn?.tokens?.toLocaleString("de-DE") ?? 0}</div><div className="text-[10px] text-muted-foreground">{burn?.calls ?? 0} Calls · ø {burn?.avg_ms ?? 0}ms</div></CardContent>
+          <CardContent><div className="text-2xl font-bold">{burn?.tokens?.toLocaleString("de-DE") ?? 0}</div><div className="text-xs text-muted-foreground">{burn?.calls ?? 0} Calls · ø {burn?.avg_ms ?? 0}ms</div></CardContent>
         </Card>
         <Card className="glass-card">
           <CardHeader className="pb-2"><CardTitle className="text-xs flex items-center gap-2 text-muted-foreground"><Send className="h-3.5 w-3.5" /> Eltern-Push 24h</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-emerald-500">{push?.sent ?? 0}</div><div className="text-[10px] text-muted-foreground">{push?.failed ?? 0} failed · {push?.expired ?? 0} expired</div></CardContent>
+          <CardContent><div className="text-2xl font-bold text-success">{push?.sent ?? 0}</div><div className="text-xs text-muted-foreground">{push?.failed ?? 0} failed · {push?.expired ?? 0} expired</div></CardContent>
         </Card>
         <Card className="glass-card">
           <CardHeader className="pb-2"><CardTitle className="text-xs flex items-center gap-2 text-muted-foreground"><Activity className="h-3.5 w-3.5" /> Match-Status</CardTitle></CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-1">
               {Object.entries(data?.matches_by_status ?? {}).map(([k, v]) => (
-                <Badge key={k} variant="secondary" className="text-[10px]">{k}: {v}</Badge>
+                <Badge key={k} variant="secondary" className="text-xs">{k}: {v}</Badge>
               ))}
             </div>
           </CardContent>
@@ -80,7 +80,7 @@ export default function AdminHealth() {
                 <tr key={c.name} className="border-b border-border/30">
                   <td className="py-2 font-mono">{c.name}</td>
                   <td className="font-mono text-muted-foreground">{c.schedule}</td>
-                  <td><Badge variant={c.active ? "default" : "secondary"} className="text-[10px]">{c.active ? "aktiv" : "pausiert"}</Badge></td>
+                  <td><Badge variant={c.active ? "default" : "secondary"} className="text-xs">{c.active ? "aktiv" : "pausiert"}</Badge></td>
                 </tr>
               ))}
             </tbody>
@@ -88,7 +88,7 @@ export default function AdminHealth() {
         </CardContent>
       </Card>
 
-      {data?.generated_at && <p className="text-[10px] text-muted-foreground text-right">Aktualisiert: {new Date(data.generated_at).toLocaleString("de-DE")}</p>}
+      {data?.generated_at && <p className="text-xs text-muted-foreground text-right">Aktualisiert: {new Date(data.generated_at).toLocaleString("de-DE")}</p>}
     </div>
   );
 }

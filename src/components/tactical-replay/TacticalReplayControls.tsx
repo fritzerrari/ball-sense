@@ -34,13 +34,13 @@ export default function TacticalReplayControls({
   return (
     <>
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onSkipTo(currentFrame - 1)} disabled={currentFrame <= 0}>
+        <Button variant="ghost" size="icon" className="h-11 md:h-8 w-11 md:w-8" onClick={() => onSkipTo(currentFrame - 1)} disabled={currentFrame <= 0}>
           <SkipBack className="h-4 w-4" />
         </Button>
-        <Button variant="outline" size="icon" className="h-8 w-8" onClick={onTogglePlay}>
+        <Button variant="outline" size="icon" className="h-11 md:h-8 w-11 md:w-8" onClick={onTogglePlay}>
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onSkipTo(currentFrame + 1)} disabled={currentFrame >= totalFrames - 1}>
+        <Button variant="ghost" size="icon" className="h-11 md:h-8 w-11 md:w-8" onClick={() => onSkipTo(currentFrame + 1)} disabled={currentFrame >= totalFrames - 1}>
           <SkipForward className="h-4 w-4" />
         </Button>
 
@@ -82,7 +82,7 @@ export default function TacticalReplayControls({
               <span className={`text-xs font-bold font-display tabular-nums ${f.idx === currentFrame ? "text-primary" : "text-muted-foreground"}`}>
                 ~{Math.round((f.idx * intervalSec) / 60)}′
               </span>
-              <span className={`text-[11px] max-w-[120px] truncate ${f.idx === currentFrame ? "text-foreground" : "text-muted-foreground"}`}>
+              <span className={`text-xs max-w-[120px] truncate ${f.idx === currentFrame ? "text-foreground" : "text-muted-foreground"}`}>
                 {f.label}
               </span>
             </button>

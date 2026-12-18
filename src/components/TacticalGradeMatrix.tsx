@@ -24,12 +24,12 @@ const DIMENSION_LABELS: Record<string, string> = {
 };
 
 const GRADE_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  A: { bg: "bg-emerald-500/15", text: "text-emerald-500", border: "border-emerald-500/30" },
+  A: { bg: "bg-emerald-500/15", text: "text-success", border: "border-emerald-500/30" },
   B: { bg: "bg-primary/10", text: "text-primary", border: "border-primary/30" },
-  C: { bg: "bg-amber-500/15", text: "text-amber-500", border: "border-amber-500/30" },
-  D: { bg: "bg-orange-500/15", text: "text-orange-500", border: "border-orange-500/30" },
-  E: { bg: "bg-red-500/15", text: "text-red-400", border: "border-red-400/30" },
-  F: { bg: "bg-red-600/20", text: "text-red-500", border: "border-red-500/40" },
+  C: { bg: "bg-amber-500/15", text: "text-warning", border: "border-amber-500/30" },
+  D: { bg: "bg-orange-500/15", text: "text-warning", border: "border-orange-500/30" },
+  E: { bg: "bg-red-500/15", text: "text-red-card", border: "border-red-400/30" },
+  F: { bg: "bg-red-600/20", text: "text-red-card", border: "border-red-500/40" },
 };
 
 export default function TacticalGradeMatrix({ grades }: Props) {
@@ -61,7 +61,7 @@ export default function TacticalGradeMatrix({ grades }: Props) {
                     <CollapsibleTrigger className="w-full text-left">
                       <div className={`rounded-xl border ${style.border} ${style.bg} p-4 transition-all hover:scale-[1.02] cursor-pointer`}>
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</span>
+                          <span className="text-xs uppercase tracking-widest text-muted-foreground">{label}</span>
                           <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${openIdx === i ? "rotate-180" : ""}`} />
                         </div>
                         <div className={`text-3xl font-black font-display mt-1 ${style.text}`}>{g.grade}</div>

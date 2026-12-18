@@ -342,7 +342,7 @@ export default function Login() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-[11px] text-muted-foreground">{pwStrength.label}</span>
+                  <span className="text-xs text-muted-foreground">{pwStrength.label}</span>
                 </div>
               </div>
             )}

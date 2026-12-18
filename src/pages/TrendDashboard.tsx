@@ -169,7 +169,7 @@ export default function TrendDashboard() {
           </div>
         ) : !hasData ? (
           <EmptyState
-            icon={<TrendingUp className="h-12 w-12 text-muted-foreground/50" />}
+            icon={<TrendingUp className="h-12 w-12 text-muted-foreground" />}
             title={language === "de" ? "Noch nicht genug Daten" : "Not enough data yet"}
             description={
               language === "de"
@@ -191,8 +191,8 @@ export default function TrendDashboard() {
                 <CardContent>
                   <ResponsiveContainer width="100%" height={200}>
                     <LineChart data={trendData}>
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip
                         contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
                         labelStyle={{ color: "hsl(var(--foreground))" }}
@@ -214,8 +214,8 @@ export default function TrendDashboard() {
                 <CardContent>
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={trendData}>
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
                       <Tooltip
                         contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
                       />
@@ -242,8 +242,8 @@ export default function TrendDashboard() {
                 <CardContent>
                   <ResponsiveContainer width="100%" height={180}>
                     <LineChart data={trendData.filter((d) => d.confidence !== null)}>
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
                       <Line type="monotone" dataKey="confidence" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} name="Confidence %" />
                     </LineChart>
@@ -295,15 +295,15 @@ export default function TrendDashboard() {
                           : `of goals conceded (${inFatigue}/${allConceded.length}) fall in fatigue windows`}
                       </span>
                       {isSignificant && (
-                        <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive text-[10px]">
+                        <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive text-xs">
                           {language === "de" ? "Auffällig" : "Significant"}
                         </Badge>
                       )}
                     </div>
                     <ResponsiveContainer width="100%" height={150}>
                       <BarChart data={bucketData}>
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                        <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
                         <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
                         <Bar dataKey="count" name={language === "de" ? "Gegentore" : "Goals conceded"} radius={[4, 4, 0, 0]}>
                           {bucketData.map((d, i) => (
@@ -448,7 +448,7 @@ function LeagueBenchmarkSection({ language, trendData }: { language: string; tre
         <CardTitle className="text-sm font-display flex items-center gap-2">
           <Users className="h-4 w-4 text-primary" />
           {language === "de" ? "Liga-Benchmark" : "League Benchmark"}
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {benchmarks.participants} {language === "de" ? "Vereine" : "clubs"}
           </Badge>
         </CardTitle>

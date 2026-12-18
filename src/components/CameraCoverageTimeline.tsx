@@ -59,7 +59,7 @@ export default function CameraCoverageTimeline({ matchId }: Props) {
         <div className="flex items-center gap-2">
           <Camera className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold">Kamera-Abdeckung über die Zeit</h3>
-          <span className="text-[10px] text-muted-foreground ml-auto">
+          <span className="text-xs text-muted-foreground ml-auto">
             {data.cameras.length} Kameras · {totalMinutes} Min Aufnahme
           </span>
         </div>
@@ -82,7 +82,7 @@ export default function CameraCoverageTimeline({ matchId }: Props) {
 
               return (
                 <div key={cam.camera_index} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between text-xs">
                     <span className="font-medium">
                       {cameraLabel(cam.camera_index)}
                       <span className="text-muted-foreground font-normal ml-1.5">
@@ -105,7 +105,7 @@ export default function CameraCoverageTimeline({ matchId }: Props) {
             })}
         </div>
 
-        <p className="text-[10px] text-muted-foreground italic">
+        <p className="text-xs text-muted-foreground italic">
           Frames aus allen Kameras werden zeitsortiert zur KI-Analyse zusammengeführt — Überlappungen
           erhöhen die Präzision, Lücken werden ehrlich dargestellt.
         </p>

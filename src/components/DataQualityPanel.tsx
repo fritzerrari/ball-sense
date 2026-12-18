@@ -31,18 +31,18 @@ export function DataQualityPanel({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Top-Speed</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Top-Speed</p>
             <p className="mt-2 text-lg font-bold font-display">{displayTopSpeed ? `${displayTopSpeed.toFixed(1)} km/h` : "—"}</p>
             {metrics.corrected_top_speed_kmh && metrics.top_speed_kmh !== metrics.corrected_top_speed_kmh ? (
               <p className="text-xs text-muted-foreground">Rohwert: {metrics.top_speed_kmh?.toFixed(1)} km/h</p>
             ) : null}
           </div>
           <div className="rounded-xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Ø Speed</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Ø Speed</p>
             <p className="mt-2 text-lg font-bold font-display">{displayAvgSpeed ? `${displayAvgSpeed.toFixed(1)} km/h` : "—"}</p>
           </div>
           <div className="rounded-xl border border-border bg-background/60 p-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Distanz</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Distanz</p>
             <p className="mt-2 text-lg font-bold font-display">{displayDistance ? `${displayDistance.toFixed(1)} km` : "—"}</p>
           </div>
         </div>

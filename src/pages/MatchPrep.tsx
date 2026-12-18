@@ -105,7 +105,7 @@ export default function MatchPrep() {
 
   const severityColors: Record<string, string> = {
     high: "bg-destructive/10 text-destructive",
-    medium: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    medium: "bg-amber-500/10 text-warning dark:text-warning",
     low: "bg-muted text-muted-foreground",
   };
 
@@ -114,7 +114,7 @@ export default function MatchPrep() {
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center gap-3">
-          <Link to="/dashboard" className="rounded-lg p-2 transition-colors hover:bg-muted">
+          <Link to="/dashboard" aria-label="Zurück zur Startseite" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
@@ -134,7 +134,7 @@ export default function MatchPrep() {
                   value={opponentName}
                   onChange={(e) => setOpponentName(e.target.value)}
                   placeholder="Gegner eingeben…"
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 text-sm text-foreground"
+                  className="w-full min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-base md:text-sm text-foreground"
                   list="opponents-list"
                 />
                 <datalist id="opponents-list">
@@ -226,7 +226,7 @@ export default function MatchPrep() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-500" />
+                    <AlertTriangle className="h-4 w-4 text-warning" />
                     Gegner-Warnungen
                   </CardTitle>
                 </CardHeader>
@@ -234,7 +234,7 @@ export default function MatchPrep() {
                   <div className="space-y-3">
                     {prep.opponent_warnings.map((w: any, i: number) => (
                       <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border/50">
-                        <Badge variant="outline" className={`shrink-0 text-[10px] border-0 ${severityColors[w.severity] ?? severityColors.low}`}>
+                        <Badge variant="outline" className={`shrink-0 text-xs border-0 ${severityColors[w.severity] ?? severityColors.low}`}>
                           {w.severity === "high" ? "Hoch" : w.severity === "medium" ? "Mittel" : "Gering"}
                         </Badge>
                         <div>
@@ -261,7 +261,7 @@ export default function MatchPrep() {
                   <div className="space-y-2">
                     {prep.lineup_suggestions.map((ls: any, i: number) => (
                       <div key={i} className="flex items-center gap-3 p-2.5 rounded-lg border border-border/30">
-                        <Badge variant={ls.recommendation === "start" ? "default" : "secondary"} className="text-[10px] shrink-0">
+                        <Badge variant={ls.recommendation === "start" ? "default" : "secondary"} className="text-xs shrink-0">
                           {ls.recommendation === "start" ? "Startelf" : ls.recommendation === "bench" ? "Bank" : "Beobachten"}
                         </Badge>
                         <div className="min-w-0 flex-1">
@@ -304,7 +304,7 @@ export default function MatchPrep() {
                       {prep.own_risk_factors.map((rf: any, i: number) => (
                         <div key={i}>
                           <p className="text-xs font-medium">{rf.title}</p>
-                          <p className="text-[11px] text-muted-foreground">{rf.description}</p>
+                          <p className="text-xs text-muted-foreground">{rf.description}</p>
                         </div>
                       ))}
                     </div>

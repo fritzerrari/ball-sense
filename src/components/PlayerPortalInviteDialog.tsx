@@ -86,16 +86,16 @@ export default function PlayerPortalInviteDialog({
 
           {invites.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Bisherige Einladungen</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Bisherige Einladungen</p>
               <div className="space-y-1">
                 {invites.map(inv => (
                   <div key={inv.id} className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs">
                     <Mail className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="flex-1 truncate">{inv.email}</span>
-                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      inv.status === "accepted" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                    <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                      inv.status === "accepted" ? "bg-emerald-500/15 text-success dark:text-success"
                       : inv.status === "revoked" ? "bg-muted text-muted-foreground"
-                      : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                      : "bg-amber-500/15 text-warning dark:text-warning"
                     }`}>{inv.status}</span>
                     {inv.status !== "revoked" && (
                       <button onClick={() => revoke(inv.id)} className="rounded p-0.5 hover:bg-destructive/20" title="Widerrufen">

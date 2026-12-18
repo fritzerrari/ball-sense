@@ -19,7 +19,7 @@ function CustomTooltip({ active, payload }: any) {
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-xs">
       <p className="font-bold font-display">{d.minute}'</p>
-      <p className={d.score > 0 ? "text-emerald-500" : d.score < 0 ? "text-red-400" : "text-muted-foreground"}>
+      <p className={d.score > 0 ? "text-success" : d.score < 0 ? "text-red-card" : "text-muted-foreground"}>
         Momentum: {d.score > 0 ? "+" : ""}{d.score}
       </p>
       {d.event && <p className="text-muted-foreground mt-1">{d.event}</p>}
@@ -43,7 +43,7 @@ export default function MomentumTimeline({ data }: Props) {
             <h2 className="font-semibold font-display">Momentum-Verlauf</h2>
           </div>
 
-          <div className="flex justify-between text-[10px] text-muted-foreground mb-1 px-2">
+          <div className="flex justify-between text-xs text-muted-foreground mb-1 px-2">
             <span>← Gast-Dominanz</span>
             <span>Heim-Dominanz →</span>
           </div>
@@ -61,8 +61,8 @@ export default function MomentumTimeline({ data }: Props) {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.3} />
-              <XAxis dataKey="minute" tick={{ fontSize: 10 }} tickFormatter={v => `${v}'`} />
-              <YAxis domain={[-100, 100]} tick={{ fontSize: 10 }} ticks={[-100, -50, 0, 50, 100]} />
+              <XAxis dataKey="minute" tick={{ fontSize: 12 }} tickFormatter={v => `${v}'`} />
+              <YAxis domain={[-100, 100]} tick={{ fontSize: 12 }} ticks={[-100, -50, 0, 50, 100]} />
               <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.4} />
               <Tooltip content={<CustomTooltip />} />
               <Area
@@ -80,7 +80,7 @@ export default function MomentumTimeline({ data }: Props) {
           {data.filter(d => d.event).length > 0 && (
             <div className="flex flex-wrap gap-2 mt-3">
               {data.filter(d => d.event).map((d, i) => (
-                <span key={i} className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-[10px]">
+                <span key={i} className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-xs">
                   <span className="font-bold">{d.minute}'</span>
                   <span className="text-muted-foreground">{d.event}</span>
                 </span>

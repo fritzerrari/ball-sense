@@ -14,12 +14,12 @@ import { de } from "date-fns/locale";
 
 const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   role_assigned: { label: "Rolle zugewiesen", color: "bg-blue-500/20 text-blue-400" },
-  role_removed: { label: "Rolle entfernt", color: "bg-yellow-500/20 text-yellow-400" },
+  role_removed: { label: "Rolle entfernt", color: "bg-yellow-500/20 text-warning" },
   user_banned: { label: "Nutzer gesperrt", color: "bg-destructive/20 text-destructive" },
-  user_unbanned: { label: "Nutzer entsperrt", color: "bg-emerald-500/20 text-emerald-400" },
+  user_unbanned: { label: "Nutzer entsperrt", color: "bg-emerald-500/20 text-success" },
   user_deleted: { label: "Nutzer gelöscht", color: "bg-destructive/20 text-destructive" },
   plan_changed: { label: "Plan geändert", color: "bg-purple-500/20 text-purple-400" },
-  legal_doc_created: { label: "Dokument erstellt", color: "bg-emerald-500/20 text-emerald-400" },
+  legal_doc_created: { label: "Dokument erstellt", color: "bg-emerald-500/20 text-success" },
   legal_doc_updated: { label: "Dokument bearbeitet", color: "bg-blue-500/20 text-blue-400" },
   legal_doc_deleted: { label: "Dokument gelöscht", color: "bg-destructive/20 text-destructive" },
   upload_status_changed: { label: "Upload-Status geändert", color: "bg-blue-500/20 text-blue-400" },
@@ -128,9 +128,9 @@ export default function AdminLogs() {
               </div>
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <Badge className={`text-[10px] ${meta.color} border-0`}>{meta.label}</Badge>
+                  <Badge className={`text-xs ${meta.color} border-0`}>{meta.label}</Badge>
                   {log.entity_type && (
-                    <span className="text-[10px] text-muted-foreground font-mono">{log.entity_type}/{log.entity_id?.slice(0, 8)}</span>
+                    <span className="text-xs text-muted-foreground font-mono">{log.entity_type}/{log.entity_id?.slice(0, 8)}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -142,13 +142,13 @@ export default function AdminLogs() {
                   </span>
                 </div>
                 {log.details && Object.keys(log.details).length > 0 && (
-                  <div className="text-[10px] font-mono text-muted-foreground bg-muted/50 rounded px-2 py-1 mt-1">
+                  <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2 py-1 mt-1">
                     {JSON.stringify(log.details)}
                   </div>
                 )}
               </div>
               <Button
-                variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                variant="ghost" size="icon" className="h-11 md:h-7 w-11 md:w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
                 onClick={() => setDeleteId(log.id)}
               >
                 <Trash2 className="h-3.5 w-3.5" />

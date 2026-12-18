@@ -37,7 +37,7 @@ export default function TacticalBlueprintBoard({ blocks }: Props) {
           <div className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-primary" />
             <h2 className="font-semibold font-display">Taktischer Blueprint</h2>
-            <span className="text-[10px] text-muted-foreground ml-auto">{blocks.length} Bausteine</span>
+            <span className="text-xs text-muted-foreground ml-auto">{blocks.length} Bausteine</span>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {blocks.map((b, i) => {
@@ -52,7 +52,7 @@ export default function TacticalBlueprintBoard({ blocks }: Props) {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+                      <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
                       <h3 className="font-semibold text-sm mt-0.5 leading-tight">{b.headline}</h3>
                     </div>
                   </div>
@@ -62,8 +62,8 @@ export default function TacticalBlueprintBoard({ blocks }: Props) {
                       <p className="text-foreground/80"><span className="font-semibold text-muted-foreground">Beobachtung: </span>{b.observation}</p>
                     </div>
                     <div className="flex gap-2">
-                      <Lightbulb className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                      <p className="text-foreground/90"><span className="font-semibold text-amber-500">Empfehlung: </span>{b.recommendation}</p>
+                      <Lightbulb className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
+                      <p className="text-foreground/90"><span className="font-semibold text-warning">Empfehlung: </span>{b.recommendation}</p>
                     </div>
                     <div className="flex gap-2 pt-1 border-t border-border/40">
                       <BarChart3 className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
