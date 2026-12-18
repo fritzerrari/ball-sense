@@ -23,15 +23,18 @@ export function DashboardCharts() {
     queryFn: async () => {
       if (!clubId) return null;
 
-      const { data: matches } = await supabase
+      // Die 20 NEUESTEN Spiele laden (absteigend) und danach chronologisch drehen.
+      // Vorher wurden aufsteigend die 20 ältesten geladen – ab Spiel 21 fehlten neue Spiele.
+      const { data: newestMatches } = await supabase
         .from("matches")
         .select("id, date, away_club_name")
         .eq("home_club_id", clubId)
         .eq("status", "done")
-        .order("date", { ascending: true })
+        .order("date", { ascending: false })
         .limit(20);
 
-      if (!matches?.length) return null;
+      if (!newestMatches?.length) return null;
+      const matches = [...newestMatches].reverse();
 
       const matchIds = matches.map((m) => m.id);
 

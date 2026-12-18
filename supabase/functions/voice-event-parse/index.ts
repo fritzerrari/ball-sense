@@ -1,4 +1,5 @@
 // Voice-Event Parser — transkribiert Audio (Gemini multimodal) und extrahiert Event-Vorschlag.
+import { guard, requireMatchAccessOrHelper } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { logAiUsage, extractUsage } from "../_shared/ai-usage-logger.ts";
 
@@ -17,7 +18,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { audio_base64, mime_type, match_id, current_minute, home_team, away_team, roster } = await req.json();
+    const { audio_base64, mime_type, match_id, current_minute, home_team, away_team, roster, session_token } = await req.json();
     if (!audio_base64 || !match_id) {
       return new Response(JSON.stringify({ error: "audio_base64 und match_id erforderlich" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -32,6 +33,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    // Trainer mit Login ODER Helfer-Handy mit gültiger Kamera-Session für dieses Spiel.
+    const denied = await guard(() => requireMatchAccessOrHelper(req, supabase, match_id, session_token), corsHeaders);
+    if (denied) return denied;
+
     // Falls roster nicht mitgegeben: lade aus DB
     let rosterText = "";
     if (Array.isArray(roster) && roster.length) {
@@ -42,8 +47,18 @@ Deno.serve(async (req) => {
         .from("match_lineups")
         .select("team, shirt_number, player_name, players(name, number)")
         .eq("match_id", match_id);
-      rosterText = (lineups ?? []).map((l: { team?: string; shirt_number?: number | null; player_name?: string | null; players?: { name?: string; number?: number } }) =>
-        `${l.team} #${l.shirt_number ?? l.players?.number ?? "-"} ${l.player_name ?? l.players?.name ?? ""}`).join("\n");
+      type LineupPlayer = { name?: string; number?: number };
+      type LineupRow = {
+        team?: string;
+        shirt_number?: number | null;
+        player_name?: string | null;
+        players?: LineupPlayer | LineupPlayer[] | null;
+      };
+      rosterText = ((lineups ?? []) as LineupRow[]).map((l) => {
+        // PostgREST liefert die Relation je nach Schema als Objekt oder Liste.
+        const p = Array.isArray(l.players) ? l.players[0] : l.players;
+        return `${l.team} #${l.shirt_number ?? p?.number ?? "-"} ${l.player_name ?? p?.name ?? ""}`;
+      }).join("\n");
     }
 
     const systemPrompt = `Du bist ein Fußball-Assistent. Höre die Audio-Notiz eines Trainers/Helpers an und extrahiere genau EIN Spiel-Event.

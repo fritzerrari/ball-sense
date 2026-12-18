@@ -36,10 +36,37 @@ export async function fetchCameraCoverage(matchId: string): Promise<CameraCovera
       },
     );
     if (!res.ok) return null;
-    return (await res.json()) as CameraCoverageResult;
+    return normalizeCoverage(await res.json());
   } catch {
     return null;
   }
+}
+
+function toFiniteOrNull(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Prüft die Antwort von camera-ops, bevor sie angezeigt wird.
+ * Fehlt etwa die Kameraliste, stürzte vorher der ganze Spielbericht ab.
+ */
+export function normalizeCoverage(raw: unknown): CameraCoverageResult | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const cameras = (Array.isArray(r.cameras) ? r.cameras : [])
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+    .map((c) => ({
+      camera_index: toFiniteOrNull(c.camera_index) ?? 0,
+      first_ts: toFiniteOrNull(c.first_ts),
+      last_ts: toFiniteOrNull(c.last_ts),
+      frame_count: Math.max(0, toFiniteOrNull(c.frame_count) ?? 0),
+    }));
+  return {
+    recording_started_at: typeof r.recording_started_at === "string" ? r.recording_started_at : null,
+    recording_ended_at: typeof r.recording_ended_at === "string" ? r.recording_ended_at : null,
+    cameras,
+  };
 }
 
 const CAMERA_LABELS: Record<number, string> = {

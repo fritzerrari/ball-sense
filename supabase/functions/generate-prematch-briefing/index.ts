@@ -1,5 +1,6 @@
 // Pre-Match Briefing: generates a compact 3-section briefing
 // (Opponent DNA, Key Threats, Tactical Plan) from match-preparation + own match history.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -30,6 +31,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, body.match_id), corsHeaders);
+    if (denied) return denied;
 
     const { data: match } = await supabase
       .from("matches")

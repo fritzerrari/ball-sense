@@ -18,6 +18,8 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
+// KI- und Nutzer-HTML immer bereinigen, bevor es gerendert wird (Schutz vor XSS).
+import { sanitizeHtml } from "@/lib/legal";
 
 interface LegalDoc {
   id: string;
@@ -213,7 +215,7 @@ export default function AdminLegal() {
               {preview ? (
                 <div
                   className="min-h-[300px] p-4 rounded-lg border border-border bg-background prose prose-sm dark:prose-invert max-w-none"
-                  dangerouslySetInnerHTML={{ __html: htmlContent }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }}
                 />
               ) : (
                 <Textarea

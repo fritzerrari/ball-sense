@@ -39,9 +39,10 @@ export default function TrendDashboard() {
         .select("id, date, away_club_name, status")
         .eq("home_club_id", clubId)
         .eq("status", "done")
-        .order("date", { ascending: true })
+        // Neueste 20 laden, danach chronologisch (alt → neu) für die x-Achse.
+        .order("date", { ascending: false })
         .limit(20);
-      return (data ?? []) as MatchInfo[];
+      return ((data ?? []) as MatchInfo[]).reverse();
     },
     enabled: !!clubId,
   });
@@ -105,11 +106,12 @@ export default function TrendDashboard() {
     const dominanceMap: Record<string, number> = {
       dominant: 90, controlled: 70, balanced: 50, passive: 30, overwhelmed: 10,
     };
-    const dominance = dominanceMap[String(matchStructure?.dominance ?? "balanced")] ?? 50;
+    // Ohne Analyse-Wert bleibt der Punkt leer (null) – keine erfundenen 50 %/55 %.
+    const dominance: number | null = dominanceMap[String(matchStructure?.dominance)] ?? null;
     const tempoMap: Record<string, number> = {
       high: 85, medium: 55, low: 25,
     };
-    const tempo = tempoMap[String(matchStructure?.tempo ?? "medium")] ?? 55;
+    const tempo: number | null = tempoMap[String(matchStructure?.tempo)] ?? null;
 
     const matchReports = reportSections?.filter((r) => r.match_id === match.id) ?? [];
     const confidence = insights?.confidence ?? null;
@@ -141,7 +143,8 @@ export default function TrendDashboard() {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
 
-  const hasData = trendData.length >= 2;
+  // Trends erst ab 2 Spielen mit echtem Analyse-Wert.
+  const hasData = trendData.filter((d) => d.dominance !== null).length >= 2;
 
   return (
     <AppLayout>
@@ -194,8 +197,8 @@ export default function TrendDashboard() {
                         contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
                         labelStyle={{ color: "hsl(var(--foreground))" }}
                       />
-                      <Line type="monotone" dataKey="dominance" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} name={language === "de" ? "Dominanz" : "Dominance"} />
-                      <Line type="monotone" dataKey="tempo" stroke="hsl(var(--accent-foreground))" strokeWidth={1.5} dot={{ r: 3 }} strokeDasharray="4 4" name="Tempo" />
+                      <Line type="monotone" dataKey="dominance" connectNulls stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} name={language === "de" ? "Dominanz" : "Dominance"} />
+                      <Line type="monotone" dataKey="tempo" connectNulls stroke="hsl(var(--accent-foreground))" strokeWidth={1.5} dot={{ r: 3 }} strokeDasharray="4 4" name="Tempo" />
                     </LineChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -369,7 +372,7 @@ export default function TrendDashboard() {
                         <span className="text-muted-foreground ml-2">vs. {d.opponent}</span>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                        <span>{language === "de" ? "Dominanz" : "Dominance"}: {d.dominance}%</span>
+                        <span>{language === "de" ? "Dominanz" : "Dominance"}: {d.dominance === null ? "–" : `${d.dominance}%`}</span>
                         {d.confidence !== null && <span>Conf: {d.confidence}%</span>}
                       </div>
                     </div>
@@ -385,7 +388,7 @@ export default function TrendDashboard() {
   );
 }
 
-function LeagueBenchmarkSection({ language, trendData }: { language: string; trendData: Array<{ dominance: number; tempo: number }> }) {
+function LeagueBenchmarkSection({ language, trendData }: { language: string; trendData: Array<{ dominance: number | null; tempo: number | null }> }) {
   const { optedIn, isPro } = useBenchmarkOptIn();
   const { data: benchmarks, isLoading } = useLeagueBenchmarks();
 
@@ -416,8 +419,9 @@ function LeagueBenchmarkSection({ language, trendData }: { language: string; tre
   }
 
   // Own averages from trendData
-  const ownDominance = trendData.length > 0
-    ? Math.round(trendData.reduce((s, d) => s + d.dominance, 0) / trendData.length)
+  const measuredDominance = trendData.map((d) => d.dominance).filter((v): v is number => v !== null);
+  const ownDominance = measuredDominance.length > 0
+    ? Math.round(measuredDominance.reduce((s, v) => s + v, 0) / measuredDominance.length)
     : null;
 
   const items = [

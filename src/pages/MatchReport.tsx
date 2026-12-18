@@ -1,6 +1,7 @@
 import AppLayout from "@/components/AppLayout";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, type ReactNode } from "react";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   ArrowLeft, Brain, Lightbulb, Target, Shield, Zap,
   ClipboardList, AlertTriangle, TrendingUp, Calendar,
@@ -118,6 +119,14 @@ function parseJson(content: string): any {
   try { return JSON.parse(content); } catch { return null; }
 }
 
+/** Ein fehlerhaftes Widget soll nur seinen eigenen Bereich ausblenden, nicht den ganzen Bericht. */
+function Safe({ label, children }: { label: string; children: ReactNode }) {
+  return <ErrorBoundary variant="section" label={label}>{children}</ErrorBoundary>;
+}
+
+const FINISHED_MATCH_STATUSES = ["done", "completed", "complete"];
+const JOB_POLL_INTERVAL_MS = 3000;
+
 function resolveActiveJob(jobs: AnalysisJob[] | null | undefined): AnalysisJob | null {
   if (!jobs?.length) return null;
   return jobs.find((candidate) => ACTIVE_JOB_STATUSES.includes(candidate.status as typeof ACTIVE_JOB_STATUSES[number])) ?? null;
@@ -138,7 +147,7 @@ export default function MatchReport() {
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [loadingReport, setLoadingReport] = useState(true);
   const [reprocessing, setReprocessing] = useState(false);
-  const VALID_TABS = ["cockpit", "overview", "tactics", "players", "opponent", "training"] as const;
+  const VALID_TABS = ["cockpit", "overview", "tactics", "players", "opponent", "training", "press"] as const;
   const [activeTab, setActiveTab] = useState(() => {
     const t = searchParams.get("tab");
     return t && (VALID_TABS as readonly string[]).includes(t) ? t : "cockpit";
@@ -164,43 +173,82 @@ export default function MatchReport() {
     setSearchParams(next, { replace: true });
   }, [activeTab, searchParams, setSearchParams]);
 
+  // Wird erhöht, sobald eine neue Analyse startet; startet das Abfragen des Job-Status neu.
+  const [pollGeneration, setPollGeneration] = useState(0);
+  const sawActiveJobRef = useRef(false);
+
+  const loadReportData = async (): Promise<AnalysisJob | null> => {
+    if (!id) return null;
+    setLoadingReport(true);
+    try {
+      const [sectionsRes, trainingRes, resultsRes, jobsRes] = await Promise.all([
+        supabase.from("report_sections").select("*").eq("match_id", id).order("sort_order"),
+        supabase.from("training_recommendations").select("*").eq("match_id", id).order("priority"),
+        supabase.from("analysis_results").select("*").eq("match_id", id),
+        supabase.from("analysis_jobs").select("id, status, progress, error_message, created_at").eq("match_id", id).order("created_at", { ascending: false }).limit(5),
+      ]);
+      const firstError = sectionsRes.error ?? trainingRes.error ?? resultsRes.error ?? jobsRes.error;
+      if (firstError) {
+        toast.error("Bericht konnte nicht vollständig geladen werden. Bitte später erneut versuchen.");
+      }
+      setSections(sectionsRes.data ?? []);
+      setTraining(trainingRes.data ?? []);
+      setAnalysisResults(resultsRes.data ?? []);
+      const active = resolveActiveJob(jobsRes.data ?? []);
+      setJob(active);
+      return active;
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  // Lädt den Bericht und fragt den Job-Status ab, solange eine Analyse läuft.
+  // Ist sie fertig, wird der Bericht automatisch neu geladen.
   useEffect(() => {
     if (!id) return;
-    void loadReportData();
-    const interval = setInterval(async () => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = async () => {
       const { data } = await supabase
         .from("analysis_jobs")
         .select("id, status, progress, error_message, created_at")
         .eq("match_id", id)
         .order("created_at", { ascending: false })
         .limit(5);
-
+      if (cancelled) return;
       const activeJob = resolveActiveJob(data ?? []);
       setJob(activeJob);
-
-      if (!activeJob) {
-        clearInterval(interval);
+      if (activeJob) {
+        sawActiveJobRef.current = true;
+        timer = setTimeout(poll, JOB_POLL_INTERVAL_MS);
+      } else if (sawActiveJobRef.current) {
+        sawActiveJobRef.current = false;
+        const failed = (data ?? [])[0];
+        if (failed?.status === "failed") {
+          toast.error(failed.error_message ? `Analyse fehlgeschlagen: ${failed.error_message}` : "Analyse fehlgeschlagen.");
+        } else {
+          toast.success("Analyse fertig – der Bericht ist aktualisiert.");
+        }
         void loadReportData();
       }
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [id]);
+    };
 
-  const loadReportData = async () => {
-    if (!id) return;
-    setLoadingReport(true);
-    const [sectionsRes, trainingRes, resultsRes, jobsRes] = await Promise.all([
-      supabase.from("report_sections").select("*").eq("match_id", id).order("sort_order"),
-      supabase.from("training_recommendations").select("*").eq("match_id", id).order("priority"),
-      supabase.from("analysis_results").select("*").eq("match_id", id),
-      supabase.from("analysis_jobs").select("id, status, progress, error_message, created_at").eq("match_id", id).order("created_at", { ascending: false }).limit(5),
-    ]);
-    setSections(sectionsRes.data ?? []);
-    setTraining(trainingRes.data ?? []);
-    setAnalysisResults(resultsRes.data ?? []);
-    setJob(resolveActiveJob(jobsRes.data ?? []));
-    setLoadingReport(false);
-  };
+    void loadReportData().then((active) => {
+      if (cancelled) return;
+      if (active) {
+        sawActiveJobRef.current = true;
+        timer = setTimeout(poll, JOB_POLL_INTERVAL_MS);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+    // loadReportData liest nur id; ein neuer Lauf startet über pollGeneration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, pollGeneration]);
 
   const handleReprocess = async () => {
     if (!id) return;
@@ -210,11 +258,29 @@ export default function MatchReport() {
         match_id: id, status: "queued", progress: 0,
       }).select().single();
       if (error) throw error;
-      await supabase.from("matches").update({ status: "processing" }).eq("id", id);
-      await supabase.functions.invoke("analyze-match", { body: { match_id: id, job_id: newJob.id } });
-      toast.success("Neue Analyse gestartet!");
+      const { error: matchError } = await supabase.from("matches").update({ status: "processing" }).eq("id", id);
+      if (matchError) throw matchError;
+
+      setJob({ id: newJob.id, status: "queued", progress: 0 });
+      toast.success("Analyse gestartet. Das dauert einige Minuten – der Bericht aktualisiert sich von selbst.");
+
+      // Nicht auf die komplette KI-Auswertung warten: der Status kommt über das Abfragen.
+      void supabase.functions
+        .invoke("analyze-match", { body: { match_id: id, job_id: newJob.id } })
+        .then(async ({ error: fnError }) => {
+          if (!fnError) return;
+          const status = (fnError as { context?: { status?: number } }).context?.status;
+          // 4xx: Anfrage wurde abgelehnt, die Analyse läuft also gar nicht erst.
+          if (typeof status === "number" && status < 500) {
+            await supabase.from("analysis_jobs")
+              .update({ status: "failed", error_message: fnError.message })
+              .eq("id", newJob.id);
+          }
+          console.warn("[MatchReport] analyze-match:", fnError);
+        });
+      setPollGeneration((g) => g + 1);
     } catch (err: any) {
-      toast.error(err.message ?? "Fehler");
+      toast.error(err?.message ?? "Analyse konnte nicht gestartet werden.");
     } finally {
       setReprocessing(false);
     }
@@ -315,23 +381,25 @@ export default function MatchReport() {
         </div>
 
         {/* Camera Remote */}
-        {id && <Suspense fallback={null}><CameraRemotePanel matchId={id} /></Suspense>}
+        {id && <Safe label="Kamera-Fernsteuerung"><Suspense fallback={null}><CameraRemotePanel matchId={id} /></Suspense></Safe>}
 
         {/* Camera Coverage Timeline (only renders when 2+ cameras contributed) */}
-        {id && <Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense>}
+        {id && <Safe label="Kamera-Zeitleiste"><Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense></Safe>}
 
         {/* Camera Coverage Map: visual pitch with detection heatmap, blind zones & camera FOV rectangles */}
         {id && (
-          <Suspense fallback={null}>
-            <CameraCoverageMap
-              matchId={id}
-              framePositions={(framePositions?.data as any)?.frames ?? null}
-            />
-          </Suspense>
+          <Safe label="Kamera-Abdeckung">
+            <Suspense fallback={null}>
+              <CameraCoverageMap
+                matchId={id}
+                framePositions={(framePositions?.data as any)?.frames ?? null}
+              />
+            </Suspense>
+          </Safe>
         )}
 
         {/* AI Suggestions: Scenes & Goal candidates from Phase 3 */}
-        {id && <AISuggestionsPanel matchId={id} onEventsChanged={loadReportData} />}
+        {id && <Safe label="KI-Vorschläge"><AISuggestionsPanel matchId={id} onEventsChanged={loadReportData} /></Safe>}
 
         {/* Processing state */}
         {isProcessing && (
@@ -381,22 +449,26 @@ export default function MatchReport() {
           <>
             {/* HERO SCORECARD */}
             {matchRating && (
-              <MatchScorecard
-                rating={matchRating}
-                homeTeam={clubName ?? "Heim"}
-                awayTeam={match.away_club_name || "Gegner"}
-                date={match.date}
-                kickoff={match.kickoff}
-              />
+              <Safe label="Spielbewertung">
+                <MatchScorecard
+                  rating={matchRating}
+                  homeTeam={clubName ?? "Heim"}
+                  awayTeam={match.away_club_name || "Gegner"}
+                  date={match.date}
+                  kickoff={match.kickoff}
+                />
+              </Safe>
             )}
 
             {/* QUICK-ACTION CARDS */}
-            <QuickActionCards
-              insights={insights}
-              riskMatrix={riskMatrix}
-              nextMatchActions={nextMatchActions}
-              onTabChange={setActiveTab}
-            />
+            <Safe label="Schnellüberblick">
+              <QuickActionCards
+                insights={insights}
+                riskMatrix={riskMatrix}
+                nextMatchActions={nextMatchActions}
+                onTabChange={setActiveTab}
+              />
+            </Safe>
 
             {/* TAB NAVIGATION */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
@@ -433,18 +505,19 @@ export default function MatchReport() {
 
               {/* ═══ COCKPIT TAB — Decision-First ═══ */}
               <TabsContent value="cockpit" className="space-y-4">
-                {id && <MatchContextBanner matchId={id} />}
-                {id && <DecisionCockpit matchId={id} onJumpToTab={handleJumpToTab} />}
-                {id && <LiveCoachingPanel matchId={id} currentMinute={90} half={2} />}
-                {id && <AutoPatternClips matchId={id} />}
-                {id && <WhatIfBoard matchId={id} />}
-                {id && <HighlightReelGenerator matchId={id} />}
-                {id && <FoulProbabilityPanel matchId={id} />}
+                {id && <Safe label="Spielkontext"><MatchContextBanner matchId={id} /></Safe>}
+                {id && <Safe label="Entscheidungs-Cockpit"><DecisionCockpit matchId={id} onJumpToTab={handleJumpToTab} /></Safe>}
+                {id && <Safe label="Coaching-Tipps"><LiveCoachingPanel matchId={id} currentMinute={90} half={2} /></Safe>}
+                {id && <Safe label="Muster-Clips"><AutoPatternClips matchId={id} /></Safe>}
+                {id && <Safe label="Was-wäre-wenn"><WhatIfBoard matchId={id} /></Safe>}
+                {id && <Safe label="Highlight-Reel"><HighlightReelGenerator matchId={id} /></Safe>}
+                {id && <Safe label="Foul-Analyse"><FoulProbabilityPanel matchId={id} /></Safe>}
               </TabsContent>
 
 
               {/* ═══ OVERVIEW TAB ═══ */}
               <TabsContent value="overview" className="space-y-4">
+                <Safe label="Übersicht">
                 {/* Analysis Quality */}
                 {(() => {
                   const totalSections = sections.length;
@@ -519,7 +592,7 @@ export default function MatchReport() {
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
                                       <h3 className="font-medium text-sm flex-1">{ins.title}</h3>
-                                      {impactScore && (
+                                      {typeof impactScore === "number" && (
                                         <span className={`text-xs font-bold font-display ${
                                           impactScore >= 8 ? "text-emerald-500" : impactScore >= 5 ? "text-amber-500" : "text-muted-foreground"
                                         }`}>
@@ -657,10 +730,12 @@ export default function MatchReport() {
                     </CardContent>
                   </Card>
                 )}
+                </Safe>
               </TabsContent>
 
               {/* ═══ TACTICS TAB — neu konzipiert ═══ */}
               <TabsContent value="tactics" className="space-y-4">
+                <Safe label="Taktik">
                 {/* 1. Tactical Blueprint — die wichtigste Erkenntnis zuerst */}
                 {tacticalBlueprint && Array.isArray(tacticalBlueprint) && (
                   <TacticalBlueprintBoard blocks={tacticalBlueprint} />
@@ -702,7 +777,7 @@ export default function MatchReport() {
                   <Suspense fallback={<SkeletonCard count={1} />}>
                     <CoachingCockpit
                       matchId={id}
-                      defaultMoment={match?.status === "complete" ? "fulltime" : "halftime"}
+                      defaultMoment={FINISHED_MATCH_STATUSES.includes(match?.status ?? "") ? "fulltime" : "halftime"}
                     />
                   </Suspense>
                 )}
@@ -748,10 +823,12 @@ export default function MatchReport() {
                     Keine taktischen Daten verfügbar. Starte eine neue Analyse.
                   </div>
                 )}
+                </Safe>
               </TabsContent>
 
               {/* ═══ PLAYERS TAB ═══ */}
               <TabsContent value="players" className="space-y-4">
+                <Safe label="Spieler">
                 {/* AI Player Development Cards (neu, datenbasiert pro Spieler) */}
                 {id && <PlayerDevelopmentCards matchId={id} />}
 
@@ -766,10 +843,12 @@ export default function MatchReport() {
                     <FatigueIndicator frames={framePositions.data.frames} intervalSec={framePositions.data.interval_sec ?? 30} />
                   </Suspense>
                 )}
+                </Safe>
               </TabsContent>
 
               {/* ═══ OPPONENT TAB ═══ */}
               <TabsContent value="opponent" className="space-y-4">
+                <Safe label="Gegner">
                 {/* Opponent DNA */}
                 {opponentDna && (
                   <OpponentDNA dna={opponentDna} actions={nextMatchActions ?? undefined} />
@@ -799,10 +878,12 @@ export default function MatchReport() {
                     Keine Gegner-Daten verfügbar.
                   </div>
                 )}
+                </Safe>
               </TabsContent>
 
               {/* ═══ TRAINING TAB ═══ */}
               <TabsContent value="training" className="space-y-4">
+                <Safe label="Training">
                 {/* Training Micro-Cycle */}
                 {trainingMicroCycle && <TrainingMicroCycle sessions={trainingMicroCycle} />}
 
@@ -850,10 +931,12 @@ export default function MatchReport() {
                     Keine Trainingsempfehlungen verfügbar.
                   </div>
                 )}
+                </Safe>
               </TabsContent>
 
               {/* ═══ PRESS TAB — Vor- & Nachbericht ═══ */}
               <TabsContent value="press" className="space-y-4">
+                <Safe label="Presse">
                 {id && (
                   <PressReleaseGenerator
                     matchId={id}
@@ -862,6 +945,7 @@ export default function MatchReport() {
                     awayTeam={match?.away_club_name ?? undefined}
                   />
                 )}
+                </Safe>
               </TabsContent>
             </Tabs>
 

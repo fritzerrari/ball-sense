@@ -1,3 +1,4 @@
+import { guard, requireInternal } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -24,6 +25,9 @@ Deno.serve(async (req) => {
     try { body = await req.json(); } catch { body = null; }
 
     if (body?.trigger === "post_analysis" && body?.match_id) {
+      // Nur analyze-match (Server-Key) darf den Post-Analyse-Weg nutzen.
+      const denied = await guard(() => requireInternal(req), corsHeaders);
+      if (denied) return denied;
       triggerMatchId = body.match_id;
       const { data: m } = await supabase.from("matches").select("home_club_id").eq("id", triggerMatchId).maybeSingle();
       clubId = m?.home_club_id ?? null;

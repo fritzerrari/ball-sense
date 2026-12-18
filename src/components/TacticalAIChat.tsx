@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Brain, Send, Sparkles, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import ReactMarkdown from "react-markdown";
+import { supabase } from "@/integrations/supabase/client";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -51,11 +52,14 @@ export default function TacticalAIChat({ matchId }: Props) {
 
     try {
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tactical-ai-chat`;
+      // Login-Token mitsenden: Die Funktion prüft jetzt, ob das Spiel zum eigenen Verein gehört.
+      const { data: { session } } = await supabase.auth.getSession();
       const resp = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${session?.access_token ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
         body: JSON.stringify({ matchId, messages: next }),
       });

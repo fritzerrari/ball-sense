@@ -1,5 +1,6 @@
 // Coaching Cockpit – generates a halftime/fulltime locker-room address
 // based on match events, score and player stats. Returns structured JSON.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -28,6 +29,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, body.match_id), corsHeaders);
+    if (denied) return denied;
 
     // Pull context
     const [{ data: match }, { data: events }, { data: playerStats }, { data: lineups }] =

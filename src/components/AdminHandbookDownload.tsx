@@ -119,7 +119,7 @@ async function buildDocx(audience: Audience): Promise<Blob> {
   }
 
   const today = new Date().toLocaleDateString("de-DE");
-  const children: Paragraph[] = [
+  const children: (Paragraph | TableOfContents)[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
       heading: HeadingLevel.TITLE,
@@ -145,9 +145,8 @@ async function buildDocx(audience: Audience): Promise<Blob> {
       heading: HeadingLevel.HEADING_1,
       children: [new TextRun({ text: "Inhaltsverzeichnis", bold: true })],
     }),
-    new Paragraph({
-      children: [new TableOfContents("Inhaltsverzeichnis", { hyperlink: true, headingStyleRange: "1-3" })],
-    }),
+    // Das Inhaltsverzeichnis ist ein eigenes Abschnittselement, kein Absatz-Inhalt.
+    new TableOfContents("Inhaltsverzeichnis", { hyperlink: true, headingStyleRange: "1-3" }),
     new Paragraph({ children: [new PageBreak()] }),
   ];
 

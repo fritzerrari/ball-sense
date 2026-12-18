@@ -1,3 +1,5 @@
+import { guard, requireMatchAccess } from "../_shared/access.ts";
+import { runInBackground } from "../_shared/background.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { shouldPersistAnalysisResult } from "./result-scope.ts";
@@ -512,6 +514,10 @@ export async function handleAnalyzeMatch(req: Request): Promise<Response> {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, match_id), corsHeaders);
+    if (denied) return denied;
 
     // The stored job kind also protects H1 invocations whose request omits phase.
     const { data: analysisJob, error: jobReadError } = await supabase
@@ -1144,24 +1150,25 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     // Fire-and-forget: trigger generate-insights from server (no client dependency)
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    fetch(`${supabaseUrl}/functions/v1/generate-insights`, {
+    // runInBackground hält die Laufzeit am Leben, bis der Folgeauftrag angenommen ist.
+    runInBackground("generate-insights", fetch(`${supabaseUrl}/functions/v1/generate-insights`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${serviceKey}`,
       },
       body: JSON.stringify({ match_id, job_id }),
-    }).catch((err) => console.error("generate-insights server trigger error:", err));
+    }));
 
     // Fire-and-forget: refresh opponent scouting profile after final analysis
-    fetch(`${supabaseUrl}/functions/v1/update-opponent-scout`, {
+    runInBackground("update-opponent-scout", fetch(`${supabaseUrl}/functions/v1/update-opponent-scout`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${serviceKey}`,
       },
       body: JSON.stringify({ match_id }),
-    }).catch((err) => console.error("update-opponent-scout trigger error:", err));
+    }));
 
     // Block D #1 — finalize match status so DB trigger fires parent-notify
     // System-wide canonical final status is 'done' (not 'completed').
@@ -1175,14 +1182,14 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     }
 
     // Block D #11 — Auto-Run Coach-Inbox after final analysis (fire-and-forget)
-    fetch(`${supabaseUrl}/functions/v1/coach-inbox-generate`, {
+    runInBackground("coach-inbox-generate", fetch(`${supabaseUrl}/functions/v1/coach-inbox-generate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${serviceKey}`,
       },
       body: JSON.stringify({ match_id, trigger: "post_analysis" }),
-    }).catch((err) => console.error("coach-inbox auto-trigger error:", err));
+    }));
 
     return new Response(JSON.stringify({
       success: true,

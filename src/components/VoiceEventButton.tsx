@@ -61,7 +61,8 @@ export default function VoiceEventButton({
           const elapsedMin = Math.max(1, Math.round((Date.now() - recordingStartTime) / 60000));
           const minute = halfNumber === 2 ? 45 + elapsedMin : elapsedMin;
           const { data, error } = await supabase.functions.invoke("voice-event-parse", {
-            body: { audio_base64: b64, mime_type: mime, match_id: matchId, current_minute: minute, home_team: homeTeamName, away_team: awayTeamName },
+            // session_token weist Helfer-Handys ohne Login für genau dieses Spiel aus.
+            body: { audio_base64: b64, mime_type: mime, match_id: matchId, current_minute: minute, home_team: homeTeamName, away_team: awayTeamName, session_token: sessionToken || undefined },
           });
           if (error) throw error;
           if (data?.event) setProposal(data.event);
@@ -80,7 +81,7 @@ export default function VoiceEventButton({
       toast.error("Mikrofon nicht verfügbar");
       console.error(e);
     }
-  }, [matchId, recordingStartTime, halfNumber, homeTeamName, awayTeamName, stop]);
+  }, [matchId, recordingStartTime, halfNumber, homeTeamName, awayTeamName, sessionToken, stop]);
 
   const confirm = useCallback(async () => {
     if (!proposal) return;

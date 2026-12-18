@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, FileText, Loader2 } from "lucide-react";
+// KI- und Nutzer-HTML immer bereinigen, bevor es gerendert wird (Schutz vor XSS).
+import { sanitizeHtml } from "@/lib/legal";
 
 export default function LegalPage() {
   const { slug } = useParams();
@@ -61,7 +63,7 @@ export default function LegalPage() {
             <h1 className="text-3xl font-bold font-display mb-6">{doc.title}</h1>
             <div
               className="prose prose-sm dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: doc.html_content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(doc.html_content ?? "") }}
             />
             <div className="mt-8 pt-4 border-t border-border text-xs text-muted-foreground">
               Zuletzt aktualisiert: {new Date(doc.updated_at).toLocaleDateString("de-DE")}

@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { guard, requireMatchAccess, requireUser } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -13,6 +15,14 @@ serve(async (req) => {
   try {
     const { image_base64, match_id } = await req.json();
     if (!image_base64) throw new Error("image_base64 is required");
+
+    // KI-Auswertung nur für eingeloggte Nutzer; mit match_id nur für den eigenen Verein.
+    const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const denied = await guard(
+      () => (match_id ? requireMatchAccess(req, authClient, match_id) : requireUser(req, authClient)),
+      corsHeaders,
+    );
+    if (denied) return denied;
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");

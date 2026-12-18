@@ -33,6 +33,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { openWhatsAppShare } from "@/lib/share-whatsapp";
+// KI- und Nutzer-HTML immer bereinigen, bevor es gerendert wird (Schutz vor XSS).
+import { sanitizeHtml } from "@/lib/legal";
 
 type Tone = "neutral" | "enthusiastic" | "analytical";
 type Length = "short" | "medium" | "long";
@@ -353,7 +355,7 @@ ${(r.quotes ?? []).map((q) => `<blockquote>„${q.text}" – <strong>${q.author}
                       <p className="font-medium text-foreground">{r.lead}</p>
                       <div
                         className="prose prose-sm dark:prose-invert max-w-none"
-                        dangerouslySetInnerHTML={{ __html: r.body_html }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(r.body_html ?? "") }}
                       />
                       {(r.quotes ?? []).length > 0 && (
                         <div className="space-y-2 border-l-2 border-primary/40 pl-3">

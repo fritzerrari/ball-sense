@@ -1,5 +1,6 @@
 // Live-Coaching: generates real-time tactical recommendations during a match
 // based on the latest events, score and positional data. Persists to live_coaching_advice.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -34,6 +35,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, body.match_id), corsHeaders);
+    if (denied) return denied;
 
     const [matchRes, eventsRes, positionsRes] = await Promise.all([
       supabase.from("matches").select("id, away_club_name, home_score, away_score, home_formation, away_formation").eq("id", body.match_id).maybeSingle(),

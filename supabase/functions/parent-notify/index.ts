@@ -1,6 +1,7 @@
 // Sends parent push notifications via Web Push (VAPID/aes128gcm) when a match is finalized.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendWebPush } from "../_shared/web-push.ts";
+import { isUuid } from "../_shared/access.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,19 +13,28 @@ Deno.serve(async (req) => {
 
   try {
     const { match_id } = await req.json().catch(() => ({}));
-    if (!match_id) return new Response(JSON.stringify({ error: "match_id required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // Wird vom DB-Trigger mit dem Anon-Key aufgerufen und ist daher öffentlich erreichbar:
+    // nur gültige IDs, nur fertige Spiele, Antwort ohne personenbezogene Daten.
+    if (!isUuid(match_id)) return new Response(JSON.stringify({ error: "match_id required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { data: match } = await supabase
+    // Vorher wurden die nicht existierenden Spalten "opponent" und "match_date" abgefragt;
+    // dadurch lieferte die Abfrage nie ein Spiel und es ging nie eine Benachrichtigung raus.
+    const { data: rawMatch, error: matchError } = await supabase
       .from("matches")
-      .select("id, opponent, home_score, away_score, match_date, home_club_id")
+      .select("id, away_club_name, home_score, away_score, date, home_club_id, status")
       .eq("id", match_id)
       .maybeSingle();
-    if (!match) return new Response(JSON.stringify({ error: "match not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (matchError) throw matchError;
+    if (!rawMatch) return new Response(JSON.stringify({ error: "match not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!["done", "completed"].includes(rawMatch.status)) {
+      return new Response(JSON.stringify({ sent: 0, reason: "not_finished" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const match = { ...rawMatch, opponent: rawMatch.away_club_name ?? "Gegner" };
 
     const { data: lineup } = await supabase
       .from("match_lineups")

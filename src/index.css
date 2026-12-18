@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap');
+/* Schriften werden lokal ausgeliefert (siehe main.tsx) – keine Verbindung zu Google Fonts (DSGVO). */
 
 @tailwind base;
 @tailwind components;
@@ -58,8 +58,8 @@
     --shadow-glow: 0 0 40px hsl(178 85% 42% / 0.18);
     --shadow-card: 0 4px 18px hsl(175 30% 14% / 0.06);
 
-    --font-display: 'Space Grotesk', sans-serif;
-    --font-body: 'Inter', sans-serif;
+    --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
     --recording-dark: 0 0% 0%;
     --recording-dark-foreground: 160 5% 65%;
   }
@@ -137,17 +137,9 @@
     font-family: var(--font-display);
   }
 
-  /* Prevent iOS rubber-banding in standalone mode */
-  @supports (display-mode: standalone) {
-    body {
-      overflow: hidden;
-    }
-    #root {
-      overflow: auto;
-      height: 100dvh;
-      -webkit-overflow-scrolling: touch;
-    }
-  }
+  /* Hinweis: Der frühere Block "@supports (display-mode: standalone)" war ungültig
+     (display-mode ist ein Media-Feature, keine Eigenschaft) und griff nie.
+     Gummiband-Scrollen verhindert bereits overscroll-behavior-y am body. */
 }
 
 @layer components {
