@@ -1,4 +1,5 @@
 // Highlight story — generates narrated 6-scene reel script via Gemini tool-calling.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -26,6 +27,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, matchId), corsHeaders);
+    if (denied) return denied;
 
     const [matchRes, eventsRes] = await Promise.all([
       supabase.from("matches").select("home_score,away_score,date,away_club_name,home_formation,away_formation").eq("id", matchId).maybeSingle(),

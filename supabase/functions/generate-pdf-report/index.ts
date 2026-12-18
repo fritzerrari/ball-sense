@@ -1,3 +1,4 @@
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -400,6 +401,10 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, match_id), corsHeaders);
+    if (denied) return denied;
 
     // ── Load all data in parallel ──
     const { data: match } = await supabase

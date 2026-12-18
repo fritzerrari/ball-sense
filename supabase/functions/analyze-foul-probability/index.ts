@@ -1,5 +1,6 @@
 // Schiri-Assist: estimates foul probability for a recent contact scene using Gemini Vision.
 // Input: match_id + frame URLs (signed) OR base64 image array (max 4 frames)
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -36,6 +37,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, body.match_id), corsHeaders);
+    if (denied) return denied;
 
     const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) return json({ error: "LOVABLE_API_KEY missing" }, 500);

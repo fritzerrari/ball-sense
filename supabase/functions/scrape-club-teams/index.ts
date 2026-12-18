@@ -3,6 +3,7 @@
 // Modes:
 //  - default (with club_url + club_id + auth): per-user import
 //  - resync_all (internal): nightly cron — re-scrapes every club_team with external_url
+import { AccessError, guard, requireUser } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -220,6 +221,14 @@ Deno.serve(async (req) => {
 
     // ====== MODE: resync_all (cron) ======
     if (mode === "resync_all") {
+      // Kostenpflichtiges Scraping aller Vereine: nur intern oder Plattform-Admin.
+      const denied = await guard(async () => {
+        const caller = await requireUser(req, supabase);
+        if (caller.kind === "user" && !caller.isPlatformAdmin) {
+          throw new AccessError(403, "Nur für Administratoren");
+        }
+      }, corsHeaders);
+      if (denied) return denied;
       const { data: roots } = await supabase
         .from("club_teams")
         .select("club_id, external_url, metadata")

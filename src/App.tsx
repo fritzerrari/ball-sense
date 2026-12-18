@@ -2,10 +2,11 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./components/ThemeProvider";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { lazy, Suspense } from "react";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { lazy, Suspense, type ReactNode } from "react";
 
 // Eagerly loaded (landing + auth)
 import LandingPage from "./pages/LandingPage";
@@ -54,9 +55,19 @@ const queryClient = new QueryClient({
 
 function PageLoader() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Wird geladen">
       <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
+  );
+}
+
+/** Fehler einer Seite bleiben auf dieser Seite; ein Seitenwechsel setzt die Anzeige zurück. */
+function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  return (
+    <ErrorBoundary variant="page" resetKeys={[location.pathname]}>
+      {children}
+    </ErrorBoundary>
   );
 }
 
@@ -67,7 +78,8 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Suspense fallback={<PageLoader />}> 
+          <RouteErrorBoundary>
+          <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/camera/:id/track" element={<CameraTrackingPage />} />
@@ -105,6 +117,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </RouteErrorBoundary>
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

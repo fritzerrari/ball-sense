@@ -1,3 +1,4 @@
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -47,6 +48,10 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, admin, matchId), corsHeaders);
+    if (denied) return denied;
 
     // Load match summary
     const { data: match } = await admin

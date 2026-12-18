@@ -1,3 +1,4 @@
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -26,6 +27,10 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, match_id), corsHeaders);
+    if (denied) return denied;
 
     const { data: match } = await supabase
       .from("matches")
@@ -327,8 +332,13 @@ REGELN:
                         category: { type: "string", enum: ["offense", "defense", "transition", "set_piece", "general"] },
                         confidence: { type: "string", enum: ["high", "medium", "estimated"] },
                         impact_score: { type: "number", description: "1-10 impact on match outcome" },
+                        polarity: {
+                          type: "string",
+                          enum: ["strength", "weakness", "neutral"],
+                          description: "strength = worked well for the home team, weakness = home team must improve, neutral = observation",
+                        },
                       },
-                      required: ["title", "description", "category", "confidence", "impact_score"],
+                      required: ["title", "description", "category", "confidence", "impact_score", "polarity"],
                     },
                   },
                   risk_matrix: {
@@ -507,7 +517,7 @@ REGELN:
       ...insights.key_insights.map((ins: any, i: number) => ({
         section_type: "insight",
         title: ins.title,
-        content: JSON.stringify({ description: ins.description, impact_score: ins.impact_score, category: ins.category }),
+        content: JSON.stringify({ description: ins.description, impact_score: ins.impact_score, category: ins.category, polarity: ins.polarity ?? null }),
         confidence: ins.confidence,
         sort_order: 20 + i,
       })),

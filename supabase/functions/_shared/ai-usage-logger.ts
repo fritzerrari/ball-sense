@@ -2,7 +2,7 @@
 // Best-effort: Fehler beim Logging dürfen die eigentliche Function nicht killen.
 
 interface LogParams {
-  supabase: { from: (t: string) => { insert: (rows: unknown) => Promise<{ error: unknown }> } };
+  supabase: { from: (t: string) => { insert: (rows: unknown) => PromiseLike<{ error: unknown }> } };
   function_name: string;
   model: string;
   club_id?: string | null;

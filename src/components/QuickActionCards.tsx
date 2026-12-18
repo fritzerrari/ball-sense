@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { TrendingUp, AlertTriangle, Gamepad2 } from "lucide-react";
+import { pickHighlights } from "@/lib/report-highlights";
 
 interface ReportSection {
   id: string;
@@ -16,46 +17,16 @@ interface QuickActionCardsProps {
   onTabChange: (tab: string) => void;
 }
 
-function parseJson(content: string): any {
-  try { return JSON.parse(content); } catch { return null; }
-}
-
 export default function QuickActionCards({ insights, riskMatrix, nextMatchActions, onTabChange }: QuickActionCardsProps) {
-  // Extract top 3 strengths from insights with highest impact_score
-  const parsedInsights = insights
-    .map(ins => ({ ...ins, parsed: parseJson(ins.content) }))
-    .filter(ins => ins.parsed?.impact_score)
-    .sort((a, b) => (b.parsed.impact_score ?? 0) - (a.parsed.impact_score ?? 0));
-
-  const strengths = parsedInsights.slice(0, 3).map(ins => ins.parsed?.description ?? ins.content);
-
-  // Extract top risks
-  const risks: string[] = [];
-  if (riskMatrix && Array.isArray(riskMatrix)) {
-    const urgent = riskMatrix
-      .filter((r: any) => r.urgency === "immediate" || r.severity === "high")
-      .slice(0, 3);
-    urgent.forEach((r: any) => risks.push(r.title ?? r.description ?? "Risiko"));
-  }
-  if (risks.length === 0 && riskMatrix && Array.isArray(riskMatrix)) {
-    riskMatrix.slice(0, 3).forEach((r: any) => risks.push(r.title ?? r.description ?? "Risiko"));
-  }
-
-  // Extract do-actions for next match
-  const doActions: string[] = [];
-  if (nextMatchActions) {
-    const actions = nextMatchActions.do ?? nextMatchActions.actions ?? [];
-    (Array.isArray(actions) ? actions : []).slice(0, 3).forEach((a: any) =>
-      doActions.push(typeof a === "string" ? a : a.action ?? a.description ?? "")
-    );
-  }
+  // Stärken, Baustellen und nächste Schritte sauber getrennt (siehe report-highlights).
+  const { strengthsTitle, strengths, risks, actions: doActions } = pickHighlights(insights, riskMatrix, nextMatchActions);
 
   const cards = [
     {
       key: "strengths",
-      title: "Top-Stärken",
+      title: strengthsTitle,
       icon: TrendingUp,
-      items: strengths.length > 0 ? strengths : ["Analyse noch unvollständig"],
+      items: strengths.length > 0 ? strengths : ["Noch keine Stärken erkannt"],
       gradient: "from-emerald-500/20 via-emerald-500/5 to-transparent",
       accent: "bg-emerald-500",
       iconBg: "bg-emerald-500/15",
@@ -79,7 +50,7 @@ export default function QuickActionCards({ insights, riskMatrix, nextMatchAction
       key: "plan",
       title: "Nächstes Spiel",
       icon: Gamepad2,
-      items: doActions.length > 0 ? doActions : ["Spielplan wird generiert…"],
+      items: doActions.length > 0 ? doActions : ["Noch keine Vorgaben für das nächste Spiel"],
       gradient: "from-blue-500/20 via-blue-500/5 to-transparent",
       accent: "bg-blue-500",
       iconBg: "bg-blue-500/15",

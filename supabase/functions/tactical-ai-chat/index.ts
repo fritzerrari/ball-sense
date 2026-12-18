@@ -1,4 +1,5 @@
 // Tactical AI chat — streams Gemini responses for in-report coaching Q&A.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -26,6 +27,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, matchId), corsHeaders);
+    if (denied) return denied;
 
     // Lade Match-Kontext kompakt
     const [matchRes, eventsRes, statsRes, sectionsRes] = await Promise.all([

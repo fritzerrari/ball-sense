@@ -1,3 +1,4 @@
+import { guard, requireClubAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -21,6 +22,10 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Nur der eigene Verein (oder interne Aufrufe) darf Gegnerdaten des Vereins lesen.
+    const denied = await guard(() => requireClubAccess(req, supabase, club_id), corsHeaders);
+    if (denied) return denied;
 
     // 1. Get all matches against this opponent
     const { data: matches } = await supabase

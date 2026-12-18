@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { I18nProvider } from "@/lib/i18n";
 import App from "./App";
+// Selbst gehostete Schriften statt Google Fonts (keine IP-Weitergabe an Google, DSGVO).
+import "./fonts.css";
 import "./index.css";
 
 const hostname = window.location.hostname;

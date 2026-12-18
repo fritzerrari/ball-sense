@@ -13,14 +13,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HelpTooltip } from "@/components/HelpTooltip";
+import { calendarDaysUntil, localDateString } from "@/lib/dates";
 
 function formatDate(d: string, t?: string | null) {
   const dt = new Date(d + (t ? `T${t}` : "T12:00"));
   return dt.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) + (t ? ` · ${t.slice(0, 5)}` : "");
 }
 function daysUntil(d: string) {
-  const ms = new Date(d + "T12:00").getTime() - Date.now();
-  return Math.ceil(ms / 86_400_000);
+  return calendarDaysUntil(d) ?? Number.POSITIVE_INFINITY;
 }
 
 export function MissionControl() {
@@ -50,7 +50,7 @@ export function MissionControl() {
         .from("team_fixtures")
         .select("*")
         .eq("team_id", defaultTeam!.id)
-        .gte("match_date", new Date().toISOString().slice(0, 10))
+        .gte("match_date", localDateString())
         .order("match_date", { ascending: true })
         .limit(1)
         .maybeSingle();
@@ -121,14 +121,15 @@ export function MissionControl() {
 
   // ZONE 1 — what matters most right now
   const heroAction = (() => {
-    if (nextFixture) {
-      const d = daysUntil(nextFixture.match_date);
-      if (d <= 0) return { emoji: "⚽", title: "Spieltag heute!", body: `${nextFixture.is_home ? "vs." : "@"} ${nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}`, cta: "Spiel starten", to: "/matches/new" };
+    const d = nextFixture ? daysUntil(nextFixture.match_date) : Number.NaN;
+    // Vergangene Termine (d < 0) sind kein "nächstes Spiel".
+    if (nextFixture && d >= 0 && Number.isFinite(d)) {
+      if (d === 0) return { emoji: "⚽", title: "Spieltag heute!", body: `${nextFixture.is_home ? "vs." : "@"} ${nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}`, cta: "Spiel starten", to: "/matches/new" };
       if (d <= 2) return { emoji: "🎯", title: `Spiel in ${d} Tag${d === 1 ? "" : "en"}`, body: `${nextFixture.is_home ? "vs." : "@"} ${nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name} · Aufstellung & Briefing vorbereiten`, cta: "Spiel anlegen", to: "/matches/new" };
       return { emoji: "📅", title: `Nächstes Spiel in ${d} Tagen`, body: `${formatDate(nextFixture.match_date, nextFixture.kickoff_time)} · ${nextFixture.is_home ? "Heim" : "Auswärts"} ${nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}`, cta: "Spiel anlegen", to: "/matches/new" };
     }
     if (!matches?.length) return { emoji: "🚀", title: "Willkommen, Trainer!", body: "Lege dein erstes Spiel an – wir analysieren es automatisch.", cta: "Erstes Spiel anlegen", to: "/matches/new" };
-    return { emoji: "✨", title: "Alles im Griff", body: "Kein Spiel in Sicht. Schau dir Trends & Analysen an.", cta: "Trends ansehen", to: "/trend" };
+    return { emoji: "✨", title: "Alles im Griff", body: "Kein Spiel in Sicht. Schau dir Trends & Analysen an.", cta: "Trends ansehen", to: "/trends" };
   })();
 
   return (

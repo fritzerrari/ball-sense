@@ -2,6 +2,7 @@
 // Sammelt alle vergangenen Spiele desselben Heim-Vereins gegen diesen Gegner,
 // aggregiert Stats + Patterns, und persistiert ein Scouting-Snapshot in
 // match_preparations.preparation_data (mit type="scouting_auto").
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -31,6 +32,10 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, match_id), corsHeaders);
+    if (denied) return denied;
 
     // Resolve current match → home_club_id + opponent name
     const { data: thisMatch, error: matchErr } = await supabase

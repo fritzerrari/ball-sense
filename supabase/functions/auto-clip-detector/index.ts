@@ -1,5 +1,6 @@
 // Auto-Clip Detector: Erkennt taktische Muster aus Positionsdaten und Events
 // und legt virtuelle Clip-Marker (video_type='auto_pattern') an.
+import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -29,6 +30,10 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Zugriff nur für den eigenen Verein (Service-Role umgeht RLS).
+    const denied = await guard(() => requireMatchAccess(req, supabase, match_id), corsHeaders);
+    if (denied) return denied;
 
     // If not forcing, check whether auto-pattern clips already exist
     if (!force_refresh) {

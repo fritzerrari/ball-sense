@@ -116,7 +116,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const planLabel = clubPlan === "starter" ? "Starter" : clubPlan === "club" ? "Club" : clubPlan === "pro" ? "Pro" : "Trial";
 
   return (
-    <div className="min-h-screen bg-background md:grid md:grid-cols-[240px_1fr]">
+    // minmax(0,1fr) + min-w-0: breite Inhalte (Tabellen) scrollen in ihrem Bereich statt die Seite seitlich zu verschieben.
+    <div className="min-h-screen bg-background md:grid md:grid-cols-[240px_minmax(0,1fr)]">
       {/* Desktop sidebar */}
       <aside className="hidden border-r border-sidebar-border bg-sidebar md:flex md:min-h-screen md:flex-col">
         <div className="border-b border-sidebar-border px-5 py-5">
@@ -202,8 +203,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="min-h-[100dvh] pb-20 md:pb-0">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+      <main className="min-h-[100dvh] min-w-0 pb-20 md:pb-0">
+        {/* Im iPhone-App-Modus klebt der Header unter der Statusleiste; ::before füllt die Fläche darüber. */}
+        <header className="sticky top-[env(safe-area-inset-top)] z-30 border-b border-border bg-background/90 backdrop-blur before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background before:content-['']">
           <div className="flex h-14 items-center gap-4 px-4 md:px-6">
             <div className="min-w-0 md:hidden">
               <Link to="/dashboard" className="font-display text-lg font-bold">Field<span className="gradient-text">IQ</span></Link>
