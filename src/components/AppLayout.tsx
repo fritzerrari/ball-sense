@@ -26,6 +26,7 @@ import { MobileInstallFab } from "./MobileInstallFab";
 import { NotificationBell } from "./NotificationBell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useTranslation } from "@/lib/i18n";
+import { ClubCrest } from "@/components/matchday/primitives";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -80,10 +81,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     return () => { cancelled = true; cleanup?.(); };
   }, [user, navigate]);
 
-  const NEW_BADGE = <span className="ml-auto inline-flex items-center rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Neu</span>;
+  const NEW_BADGE = <span className="ml-auto inline-flex items-center rounded-[3px] bg-yellow-card px-1.5 py-0.5 text-[11px] font-semibold leading-none text-ink">Neu</span>;
 
   const mainItems = [
-    { label: t("nav.dashboard"), icon: Home, href: "/dashboard" },
+    { label: "Start", icon: Home, href: "/dashboard" },
     { label: t("nav.matches"), icon: Swords, href: "/matches" },
     { label: t("nav.squad"), icon: Users, href: "/players" },
     { label: t("nav.trends"), icon: TrendingUp, href: "/trends" },
@@ -103,6 +104,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   const adminItems = isAdmin ? [{ label: t("nav.admin"), icon: Shield, href: "/admin" }] : [];
 
+  // Mobil: vier Ziele plus Aufnahme-Knopf in der Mitte; alles Weitere unter "Mehr".
+  const bottomLeft = [
+    { label: "Start", icon: Home, href: "/dashboard" },
+    { label: t("nav.matches"), icon: Swords, href: "/matches" },
+  ];
+  const bottomRight = [{ label: "Team", icon: Users, href: "/players" }];
+  const moreItems = [
+    { label: t("nav.trends"), icon: TrendingUp, href: "/trends" },
+    { label: t("nav.matchPrep") ?? "Spielvorbereitung", icon: Brain, href: "/match-prep" },
+    { label: "Season Hub", icon: Trophy, href: "/season" },
+    { label: "Saison-Wrapped", icon: Trophy, href: "/season/wrapped" },
+    { label: t("nav.assistant"), icon: BrainCircuit, href: "/assistant" },
+    { label: "Coach-Inbox", icon: Inbox, href: "/inbox" },
+    ...manageItems,
+    ...adminItems,
+  ];
+
   const isActive = (href: string) => {
     if (href === "/dashboard") return location.pathname === "/dashboard";
     return location.pathname.startsWith(href);
@@ -115,184 +133,170 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   const planLabel = clubPlan === "starter" ? "Starter" : clubPlan === "club" ? "Club" : clubPlan === "pro" ? "Pro" : "Trial";
 
+  const navLink = (item: { label: string; icon: typeof Home; href: string; badge?: ReactNode }) => (
+    <Link
+      key={item.href}
+      to={item.href}
+      aria-current={isActive(item.href) ? "page" : undefined}
+      className={`relative flex min-h-11 items-center gap-3 rounded-md px-3 text-[15px] font-medium transition-colors ${
+        isActive(item.href)
+          ? "bg-sidebar-accent text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-club before:content-['']"
+          : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+      }`}
+    >
+      <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+      <span>{item.label}</span>
+      {item.badge}
+    </Link>
+  );
+
+  const bottomLink = (item: { label: string; icon: typeof Home; href: string }) => (
+    <Link
+      key={item.href}
+      to={item.href}
+      aria-current={isActive(item.href) ? "page" : undefined}
+      className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium ${
+        isActive(item.href) ? "text-foreground" : "text-muted-foreground"
+      }`}
+    >
+      <item.icon className="h-6 w-6" aria-hidden="true" />
+      <span>{item.label}</span>
+    </Link>
+  );
+
   return (
     // minmax(0,1fr) + min-w-0: breite Inhalte (Tabellen) scrollen in ihrem Bereich statt die Seite seitlich zu verschieben.
-    <div className="min-h-screen bg-background md:grid md:grid-cols-[240px_minmax(0,1fr)]">
-      {/* Desktop sidebar */}
-      <aside className="hidden border-r border-sidebar-border bg-sidebar md:flex md:min-h-screen md:flex-col">
-        <div className="border-b border-sidebar-border px-5 py-5">
-          <Link to="/dashboard" className="flex items-center gap-2 font-display text-lg font-bold">
-            {clubLogoUrl ? (
-              <img src={clubLogoUrl} alt={clubName ?? "FieldIQ"} className="h-9 w-9 rounded-lg border border-border object-cover" />
-            ) : (
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-black text-primary-foreground">F</span>
-            )}
-            <span>Field<span className="gradient-text">IQ</span></span>
+    <div className="min-h-screen bg-background md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+      {/* Desktop: Seitenleiste */}
+      <aside className="hidden border-r border-sidebar-border bg-sidebar md:sticky md:top-0 md:flex md:h-screen md:flex-col">
+        <div className="px-5 pb-4 pt-5">
+          <Link to="/dashboard" className="font-display text-2xl font-extrabold leading-none tracking-tight text-foreground">
+            FieldIQ
           </Link>
-          {clubName && <p className="mt-2 text-sm text-muted-foreground">{clubName}</p>}
+          <div className="mt-5 flex items-center gap-3">
+            <ClubCrest name={clubName} logoUrl={clubLogoUrl} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">{clubName ?? "Dein Verein"}</p>
+              <p className="text-xs text-muted-foreground">Paket {planLabel}</p>
+            </div>
+          </div>
         </div>
 
-        <div className="flex-1 space-y-6 px-3 py-5">
-          <nav className="space-y-1">
-            <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{t("nav.core")}</p>
-            {mainItems.map((item) => (
-              <Link
-                key={item.href}
-                to={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
-                  isActive(item.href)
-                    ? "border border-primary/20 bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span>{item.label}</span>
-                {(item as any).badge}
-              </Link>
-            ))}
+        <div className="flex-1 space-y-6 overflow-y-auto px-3 pb-5">
+          <nav aria-label={t("nav.core")} className="space-y-0.5">
+            {mainItems.map(navLink)}
           </nav>
-
-          <nav className="space-y-1">
-            <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{t("nav.manage")}</p>
-            {manageItems.map((item) => (
-              <Link
-                key={item.href}
-                to={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
-                  isActive(item.href)
-                    ? "border border-primary/20 bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            ))}
+          <nav aria-label={t("nav.manage")} className="space-y-0.5">
+            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{t("nav.manage")}</p>
+            {manageItems.map(navLink)}
           </nav>
-
           {adminItems.length > 0 && (
-            <nav className="space-y-1">
-              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Admin</p>
-              {adminItems.map((item) => (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
-                    isActive(item.href)
-                      ? "border border-primary/20 bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <item.icon className="h-5 w-5 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
+            <nav aria-label="Admin" className="space-y-0.5">
+              <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">Admin</p>
+              {adminItems.map(navLink)}
             </nav>
           )}
         </div>
 
         <div className="border-t border-sidebar-border p-3">
+          <div className="mb-2 flex items-center gap-1 px-1">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
           <button
             onClick={handleSignOut}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive"
+            className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
           >
-            <LogOut className="h-5 w-5 shrink-0" />
+            <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{t("nav.signout")}</span>
           </button>
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="min-h-[100dvh] min-w-0 pb-20 md:pb-0">
+      {/* Inhalt */}
+      <main className="min-h-[100dvh] min-w-0 pb-28 md:pb-0">
         {/* Im iPhone-App-Modus klebt der Header unter der Statusleiste; ::before füllt die Fläche darüber. */}
-        <header className="sticky top-[env(safe-area-inset-top)] z-30 border-b border-border bg-background/90 backdrop-blur before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background before:content-['']">
-          <div className="flex h-14 items-center gap-4 px-4 md:px-6">
-            <div className="min-w-0 md:hidden">
-              <Link to="/dashboard" className="font-display text-lg font-bold">Field<span className="gradient-text">IQ</span></Link>
-            </div>
-            <div className="hidden min-w-0 md:block">
-              {clubName && <p className="truncate text-sm font-medium font-display">{clubName}</p>}
-            </div>
-            <div className="ml-auto flex items-center gap-2">
+        <header className="sticky top-[env(safe-area-inset-top)] z-30 border-b border-border bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background before:content-[''] md:border-b-0 md:bg-transparent">
+          <div className="flex h-14 items-center gap-3 px-4 md:h-12 md:justify-end md:px-8">
+            <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5 md:hidden">
+              <ClubCrest name={clubName} logoUrl={clubLogoUrl} size="sm" />
+              <span className="truncate font-display text-lg font-semibold">{clubName ?? "FieldIQ"}</span>
+            </Link>
+            <div className="ml-auto flex items-center gap-1">
               <NotificationBell />
-              <LanguageToggle />
-              <ThemeToggle />
-              <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">{planLabel}</span>
             </div>
           </div>
         </header>
 
-        <div className="p-4 md:p-6 lg:p-8">{children}</div>
+        <div className="px-4 pb-6 pt-4 md:px-8 md:pb-10 md:pt-2">{children}</div>
         <MobileInstallFab />
       </main>
 
-      {/* Mobile bottom navigation — clean 4-tab + more */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden">
-        <div className="grid grid-cols-6 px-1">
-          {[
-            { label: t("nav.dashboard"), icon: Home, href: "/dashboard" },
-            { label: t("nav.matches"), icon: Swords, href: "/matches" },
-            { label: t("nav.squad"), icon: Users, href: "/players" },
-            { label: t("nav.trends"), icon: TrendingUp, href: "/trends" },
-            { label: "Season", icon: Trophy, href: "/season" },
-          ].map((item) => (
-            <Link
-              key={item.href}
-              to={item.href}
-              className={`flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium transition-colors ${
-                isActive(item.href) ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              <item.icon className={`h-5 w-5 ${isActive(item.href) ? "" : "opacity-70"}`} />
-              <span>{item.label}</span>
-            </Link>
-          ))}
-
+      {/* Mobil: Daumen-Navigation mit Aufnahme-Knopf in der Mitte */}
+      <nav
+        aria-label="Hauptnavigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div className="grid grid-cols-5 items-end px-1">
+          {bottomLeft.map(bottomLink)}
+          <Link
+            to="/matches/new"
+            aria-label="Spiel aufnehmen"
+            className="flex min-h-14 flex-col items-center justify-end gap-1 pb-1.5 text-xs font-semibold text-foreground"
+          >
+            <span className="-mt-6 flex h-16 w-16 items-center justify-center rounded-full border-4 border-background bg-primary">
+              <span className="h-5 w-5 rounded-full bg-red-card" aria-hidden="true" />
+            </span>
+            <span>Aufnehmen</span>
+          </Link>
+          {bottomRight.map(bottomLink)}
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium text-muted-foreground"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground"
           >
-            <MoreHorizontal className="h-5 w-5 opacity-70" />
+            <MoreHorizontal className="h-6 w-6" aria-hidden="true" />
             <span>{t("nav.more")}</span>
           </button>
         </div>
-      </div>
+      </nav>
 
-      {/* More sheet */}
+      {/* Mehr */}
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl border-border bg-background">
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-xl border-border bg-background pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <SheetHeader>
-            <SheetTitle className="font-display">{t("nav.more")}</SheetTitle>
-            <SheetDescription>{t("nav.manage")}</SheetDescription>
+            <SheetTitle className="font-display text-2xl">{t("nav.more")}</SheetTitle>
+            <SheetDescription className="sr-only">Weitere Bereiche und Einstellungen</SheetDescription>
           </SheetHeader>
 
-          <div className="mt-6 space-y-2">
-            {[
-              { label: t("nav.assistant"), icon: BrainCircuit, href: "/assistant" },
-              ...manageItems,
-              ...adminItems,
-            ].map((item) => (
+          <div className="mt-4 divide-y divide-border">
+            {moreItems.map((item) => (
               <Link
                 key={item.href}
                 to={item.href}
                 onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 text-sm font-medium text-foreground"
+                className="flex min-h-12 items-center gap-3 text-[15px] font-medium text-foreground"
               >
-                <item.icon className="h-5 w-5 text-primary" />
+                <item.icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             ))}
-
+            <div className="flex min-h-12 items-center gap-2">
+              <span className="text-[15px] font-medium">Darstellung</span>
+              <span className="ml-auto flex items-center gap-1">
+                <LanguageToggle />
+                <ThemeToggle />
+              </span>
+            </div>
             <button
               type="button"
               onClick={async () => {
                 setMoreOpen(false);
                 await handleSignOut();
               }}
-              className="flex w-full items-center gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 text-sm font-medium text-foreground"
+              className="flex min-h-12 w-full items-center gap-3 text-[15px] font-medium text-foreground"
             >
-              <LogOut className="h-5 w-5 text-primary" />
+              <LogOut className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               <span>{t("nav.signout")}</span>
             </button>
           </div>

@@ -7,19 +7,21 @@ interface ThemeContextType {
   toggleTheme: () => void;
 }
 
-const ThemeContext = createContext<ThemeContextType>({ theme: "light", toggleTheme: () => {} });
+const ThemeContext = createContext<ThemeContextType>({ theme: "dark", toggleTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem("fieldiq-theme");
-    return (stored === "dark" ? "dark" : "light") as Theme;
+    // Matchday-Design: Flutlicht (dunkel) ist Standard; eine eigene Wahl bleibt erhalten.
+    let stored: string | null = null;
+    try { stored = localStorage.getItem("fieldiq-theme"); } catch { /* privater Modus */ }
+    return (stored === "light" ? "light" : "dark") as Theme;
   });
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove("light", "dark");
     root.classList.add(theme);
-    localStorage.setItem("fieldiq-theme", theme);
+    try { localStorage.setItem("fieldiq-theme", theme); } catch { /* privater Modus */ }
   }, [theme]);
 
   const toggleTheme = () => setTheme(t => t === "light" ? "dark" : "light");

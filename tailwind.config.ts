@@ -57,6 +57,17 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Matchday-Design: Anzeigetafel-Farben
+        chalk: "hsl(var(--chalk))",
+        ink: "hsl(var(--ink))",
+        raised: "hsl(var(--raised))",
+        "yellow-card": "hsl(var(--yellow-card))",
+        "red-card": "hsl(var(--red-card))",
+        win: "hsl(var(--win))",
+        club: {
+          DEFAULT: "hsl(var(--club))",
+          2: "hsl(var(--club-2))",
+        },
         pitch: "hsl(var(--pitch))",
         "pitch-line": "hsl(var(--pitch-line))",
         "pitch-dark": "hsl(var(--pitch-dark))",
@@ -69,8 +80,8 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        display: ['Space Grotesk Variable', 'Space Grotesk', 'system-ui', 'sans-serif'],
-        body: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['Barlow Condensed', 'Arial Narrow', 'system-ui', 'sans-serif'],
+        body: ['Barlow', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         "accordion-down": {
