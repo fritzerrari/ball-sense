@@ -6,14 +6,14 @@ function b64urlEncode(bytes: Uint8Array): string {
   let s = ""; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-function b64urlDecode(str: string): Uint8Array {
+function b64urlDecode(str: string): Uint8Array<ArrayBuffer> {
   const pad = str.length % 4 === 0 ? "" : "=".repeat(4 - (str.length % 4));
   const b = atob(str.replace(/-/g, "+").replace(/_/g, "/") + pad);
   const out = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
   return out;
 }
-function concat(...arrs: Uint8Array[]): Uint8Array {
+function concat(...arrs: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const len = arrs.reduce((s, a) => s + a.length, 0);
   const out = new Uint8Array(len); let o = 0;
   for (const a of arrs) { out.set(a, o); o += a.length; }
@@ -46,15 +46,15 @@ async function signVapidJwt(audience: string, subject: string, pubKey: string, p
   return `${h}.${p}.${b64urlEncode(new Uint8Array(sigDer))}`;
 }
 
-async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", salt, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const prk = new Uint8Array(await crypto.subtle.sign("HMAC", key, ikm));
+async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array<ArrayBuffer>> {
+  const key = await crypto.subtle.importKey("raw", new Uint8Array(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const prk = new Uint8Array(await crypto.subtle.sign("HMAC", key, new Uint8Array(ikm)));
   const prkKey = await crypto.subtle.importKey("raw", prk, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const t = new Uint8Array(await crypto.subtle.sign("HMAC", prkKey, concat(info, new Uint8Array([0x01]))));
   return t.slice(0, length);
 }
 
-async function encryptPayload(payload: Uint8Array, p256dhB64: string, authB64: string): Promise<{ body: Uint8Array; localPub: Uint8Array }> {
+async function encryptPayload(payload: Uint8Array, p256dhB64: string, authB64: string): Promise<{ body: Uint8Array<ArrayBuffer>; localPub: Uint8Array<ArrayBuffer> }> {
   const recipientPub = b64urlDecode(p256dhB64);
   const auth = b64urlDecode(authB64);
 

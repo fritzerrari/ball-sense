@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -84,7 +84,7 @@ function buildDataQualityNotes(playerStatsData: any[], teamStatsData: any[]) {
   return notes;
 }
 
-async function buildClubContext(supabase: ReturnType<typeof createClient>, clubId: string) {
+async function buildClubContext(supabase: SupabaseClient<any>, clubId: string) {
   const [playersRes, matchesRes, clubRes, latestDoneMatchRes] = await Promise.all([
     supabase.from("players").select("id, name, number, position, active").eq("club_id", clubId).order("number"),
     supabase
