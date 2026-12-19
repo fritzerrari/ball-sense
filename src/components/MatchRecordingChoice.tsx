@@ -1,4 +1,4 @@
-import { Video, KeyRound, Upload } from "lucide-react";
+import { KeyRound, Upload, Video } from "lucide-react";
 
 type RecordingMode = "self" | "helper" | "upload";
 
@@ -11,59 +11,50 @@ const choices: { mode: RecordingMode; icon: typeof Video; title: string; desc: s
     mode: "self",
     icon: Video,
     title: "Ich filme selbst",
-    desc: "Handy aufstellen — auch nur eine Hälfte möglich",
+    desc: "Handy quer an Zaun, Stativ oder Tribüne, beide Tore im Bild. Eltern können später mit dem Kamera-Code dazukommen.",
     recommended: true,
   },
   {
     mode: "helper",
     icon: KeyRound,
-    title: "Helfer filmt",
-    desc: "6-stelligen Code an deinen Helfer senden",
+    title: "Jemand anderes filmt",
+    desc: "Du schickst einen sechsstelligen Code. Bis zu drei Handys können ihn nutzen.",
   },
   {
     mode: "upload",
     icon: Upload,
     title: "Video hochladen",
-    desc: "Bestehendes Video nachträglich analysieren",
+    desc: "Ein vorhandenes Video vom Spiel. Die App nimmt daraus Einzelbilder.",
   },
 ];
 
 export default function MatchRecordingChoice({ onSelect }: MatchRecordingChoiceProps) {
   return (
-    <div className="space-y-4">
-      <div className="text-center mb-2">
-        <h2 className="text-lg font-bold font-display">Wie willst du aufnehmen?</h2>
-        <p className="text-sm text-muted-foreground mt-1">Wähle eine Option</p>
-      </div>
-
-      <div className="space-y-3">
+    <section aria-labelledby="recording-choice-title" className="space-y-3">
+      <h2 id="recording-choice-title" className="font-display text-2xl font-bold">Wie wird aufgenommen?</h2>
+      <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
         {choices.map(({ mode, icon: Icon, title, desc, recommended }) => (
-          <button
-            key={mode}
-            onClick={() => {
-              if (navigator.vibrate) navigator.vibrate(20);
-              onSelect(mode);
-            }}
-            className={`w-full flex items-center gap-4 rounded-xl border-2 bg-card p-5 text-left
-              transition-all focus:outline-none focus:ring-2 focus:ring-primary/50
-              hover:border-primary/40 hover:bg-primary/5 active:scale-[0.97]
-              ${recommended ? "border-primary/30 ring-1 ring-primary/10" : "border-border"}`}
-          >
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-              <Icon className="h-7 w-7 text-primary" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-base font-semibold font-display">{title}</p>
-                {recommended && (
-                  <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">Empfohlen</span>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground mt-0.5">{desc}</p>
-            </div>
-          </button>
+          <li key={mode}>
+            <button
+              type="button"
+              onClick={() => {
+                if (navigator.vibrate) navigator.vibrate(20);
+                onSelect(mode);
+              }}
+              className="flex min-h-[5rem] w-full items-start gap-4 px-4 py-4 text-left hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <Icon className="mt-1 h-6 w-6 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-display text-xl font-semibold leading-tight">{title}</span>
+                  {recommended && <span className="text-sm text-muted-foreground">empfohlen</span>}
+                </span>
+                <span className="mt-1 block text-[15px] leading-snug text-muted-foreground">{desc}</span>
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

@@ -1,18 +1,15 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/components/AuthProvider";
-import { useCreatePlayer } from "@/hooks/use-players";
+import { useBulkCreatePlayers } from "@/hooks/use-players";
 import { useCreateField } from "@/hooks/use-fields";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { extractLogoColors } from "@/lib/extract-logo-colors";
-import {
-  Building2, Users, Map, Download, CheckCircle2,
-  Plus, Trash2, ChevronRight, ChevronLeft, Loader2, Smartphone,
-  Camera, X, ImageIcon, BrainCircuit, Wifi, HardDrive, Palette, Check,
-} from "lucide-react";
+import { POSITION_LABELS } from "@/lib/constants";
+import { Camera, Check, Download, Loader2, Plus, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const POSITIONS = ["TW", "IV", "LV", "RV", "ZM", "ZDM", "ZOM", "LA", "RA", "ST"];
 
@@ -22,18 +19,15 @@ interface PlayerEntry {
   position: string;
 }
 
-const STEPS = [
-  { label: "Verein", icon: Building2 },
-  { label: "Kader", icon: Users },
-  { label: "Spielfeld", icon: Map },
-  { label: "App installieren", icon: Download },
-  { label: "Fertig", icon: CheckCircle2 },
-];
+const STEPS = ["Verein", "Kader", "Platz", "Handy", "Fertig"];
+
+const INPUT =
+  "h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function Onboarding() {
   const navigate = useNavigate();
   const { clubId, clubName, refreshClubData } = useAuth();
-  const createPlayer = useCreatePlayer();
+  const bulkCreatePlayers = useBulkCreatePlayers();
   const createField = useCreateField();
 
   const [step, setStep] = useState(0);
@@ -75,7 +69,7 @@ export default function Onboarding() {
     return () => window.removeEventListener("beforeinstallprompt", handler as any);
   }, []);
 
-  const progress = ((step + 1) / STEPS.length) * 100;
+  const ids = { club: useId(), city: useId(), league: useId(), field: useId(), length: useId(), width: useId() };
 
   const addPlayer = () => setPlayers([...players, { name: "", number: "", position: "" }]);
   const removePlayer = (i: number) => setPlayers(players.filter((_, idx) => idx !== i));
@@ -191,15 +185,17 @@ export default function Onboarding() {
     await refreshClubData();
   };
 
+  // Alle Spieler in einer Anfrage (eine Meldung statt einer pro Spieler). Leer lassen ist erlaubt.
   const savePlayers = async () => {
     const valid = players.filter((p) => p.name.trim());
-    for (const p of valid) {
-      await createPlayer.mutateAsync({
+    if (valid.length === 0) return;
+    await bulkCreatePlayers.mutateAsync(
+      valid.map((p) => ({
         name: p.name.trim(),
-        number: p.number ? parseInt(p.number) : null,
+        number: p.number ? Number.parseInt(p.number, 10) : null,
         position: p.position || null,
-      });
-    }
+      })),
+    );
   };
 
   const saveField = async () => {
@@ -257,505 +253,324 @@ export default function Onboarding() {
 
   const canProceed = () => {
     if (step === 0) return !!(newClubName.trim() || clubName);
-    if (step === 1) return players.some((p) => p.name.trim());
+    if (step === 1) return true; // Kader geht auch später (Kader-Seite, Foto-Import)
     if (step === 2) return fieldName.trim().length > 0;
     return true;
   };
 
+  const namedPlayers = players.filter((p) => p.name.trim()).length;
+
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-background via-primary/5 to-accent/10 relative">
-      {/* Decorative blobs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-0">
-        <div className="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-primary/20 blur-3xl" />
-        <div className="absolute top-1/3 -right-32 w-[28rem] h-[28rem] rounded-full bg-accent/15 blur-3xl" />
-      </div>
-
-      {/* Progress header */}
-      <div className="relative z-10 border-b border-primary/10 bg-card/70 backdrop-blur-xl sticky top-0">
-        <div className="max-w-lg mx-auto px-4 py-4">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-primary-foreground text-sm font-black shadow-md shadow-primary/30">F</span>
-            <span className="font-display font-bold text-foreground">Field</span>
-            <span className="font-display font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">IQ</span>
-            <span className="ml-auto text-xs font-medium text-muted-foreground">
-              Schritt {step + 1} von {STEPS.length}
-            </span>
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="mx-auto max-w-lg px-4 pb-3 pt-2">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex h-11 items-center font-display text-2xl font-bold leading-none">FieldIQ</span>
+            <span className="text-sm text-muted-foreground">Schritt {step + 1} von {STEPS.length}</span>
           </div>
-          <Progress value={progress} className="h-2" />
-          <div className="flex justify-between mt-2.5">
-            {STEPS.map((s, i) => {
-              const active = i <= step;
-              return (
-                <div
-                  key={s.label}
-                  className={`flex flex-col items-center gap-1 transition-colors ${
-                    active ? "text-primary" : "text-muted-foreground/40"
-                  }`}
-                >
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                    active ? "bg-primary/15 ring-1 ring-primary/30" : "bg-muted/40"
-                  }`}>
-                    <s.icon className="h-3.5 w-3.5" />
-                  </div>
-                  <span className="text-xs hidden sm:block font-medium">{s.label}</span>
-                </div>
-              );
-            })}
-          </div>
+          <ol className="mt-1 grid grid-cols-5 gap-1.5" aria-label="Einrichtung">
+            {STEPS.map((label, i) => (
+              <li key={label} aria-current={i === step ? "step" : undefined} className="space-y-1">
+                <span aria-hidden="true" className={cn("block h-1.5 rounded-full", i <= step ? "bg-foreground" : "bg-border")} />
+                <span className={cn("hidden text-xs sm:block", i === step ? "font-semibold text-foreground" : "text-muted-foreground")}>{label}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-      </div>
+      </header>
 
-      {/* Content */}
-      <div className="flex-1 flex items-start justify-center px-4 py-8">
-        <div className="w-full max-w-lg space-y-6">
-          {/* Step 0 — Club */}
+      <main className="flex-1 px-4 py-8">
+        <div className="mx-auto w-full max-w-lg space-y-7">
           {step === 0 && (
-            <div className="space-y-6">
+            <section className="space-y-6" aria-labelledby="ob-club">
               <div>
-                <h2 className="text-xl font-bold font-display">Vereinsdaten bestätigen</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Ergänze optional Stadt, Liga und dein Vereinslogo.
-                </p>
+                <h1 id="ob-club" className="font-display text-4xl font-bold leading-none">Dein Verein</h1>
+                <p className="mt-3 text-[15px] text-muted-foreground">Name reicht. Logo und Farben färben die App in euren Vereinsfarben.</p>
               </div>
-              <div className="glass-card p-5 space-y-4">
-                {/* Logo Upload */}
-                <div>
-                  <label className="text-sm text-muted-foreground block mb-2">Vereinslogo / Teamfoto <span className="text-muted-foreground">(optional)</span></label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleLogoSelect}
-                    className="hidden"
-                  />
-                  {logoPreview ? (
-                    <div className="relative w-full flex justify-center">
-                      <div className="relative">
-                        <img
-                          src={logoPreview}
-                          alt="Logo-Vorschau"
-                          className="w-28 h-28 rounded-xl object-cover border-2 border-border shadow-sm"
-                        />
-                        <button
-                          onClick={removeLogo}
-                          className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-md hover:scale-110 transition-transform"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex flex-col items-center gap-2 p-6 rounded-xl border-2 border-dashed border-border hover:border-primary/40 hover:bg-muted/50 transition-all cursor-pointer"
-                    >
-                      <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Camera className="h-6 w-6 text-primary" />
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm font-medium">Logo oder Foto hochladen</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">JPG, PNG – max. 5 MB</p>
-                      </div>
-                    </button>
-                  )}
-                </div>
 
-                {/* Color suggestions from logo */}
-                {(extractingColors || suggestedColors.length > 0) && (
-                  <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 p-4 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Palette className="h-4 w-4 text-primary" />
-                      <p className="text-sm font-semibold">Vereinsfarben aus Logo</p>
-                      {extractingColors && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-auto" />
-                      )}
-                    </div>
-                    {!extractingColors && (
-                      <>
-                        <p className="text-xs text-muted-foreground">
-                          Klicke auf eine Farbe, um sie als <strong>Primär</strong>- oder <strong>Sekundär</strong>farbe zu setzen.
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {suggestedColors.map((hex) => {
-                            const isPrimary = primaryColor === hex;
-                            const isSecondary = secondaryColor === hex;
-                            return (
-                              <button
-                                key={hex}
-                                type="button"
-                                onClick={() => {
-                                  if (isPrimary) {
-                                    // already primary → make secondary
-                                    setPrimaryColor(null);
-                                    setSecondaryColor(hex);
-                                  } else if (isSecondary) {
-                                    setSecondaryColor(null);
-                                  } else if (!primaryColor) {
-                                    setPrimaryColor(hex);
-                                  } else if (!secondaryColor) {
-                                    setSecondaryColor(hex);
-                                  } else {
-                                    // both set → replace primary
-                                    setPrimaryColor(hex);
-                                  }
-                                }}
-                                className="group relative w-12 h-12 rounded-xl border-2 border-border shadow-sm hover:scale-110 transition-transform"
-                                style={{ backgroundColor: hex }}
-                                title={hex}
-                              >
-                                {(isPrimary || isSecondary) && (
-                                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-foreground text-background text-xs font-black flex items-center justify-center shadow">
-                                    {isPrimary ? "1" : "2"}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <div className="flex items-center gap-2 rounded-lg bg-card/50 px-2.5 py-1.5">
-                            <div className="w-5 h-5 rounded shadow-sm" style={{ backgroundColor: primaryColor || "transparent", border: primaryColor ? "none" : "1px dashed hsl(var(--border))" }} />
-                            <div className="min-w-0">
-                              <p className="text-xs uppercase tracking-wide text-muted-foreground">Primär</p>
-                              <p className="text-xs font-mono truncate">{primaryColor || "—"}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 rounded-lg bg-card/50 px-2.5 py-1.5">
-                            <div className="w-5 h-5 rounded shadow-sm" style={{ backgroundColor: secondaryColor || "transparent", border: secondaryColor ? "none" : "1px dashed hsl(var(--border))" }} />
-                            <div className="min-w-0">
-                              <p className="text-xs uppercase tracking-wide text-muted-foreground">Sekundär</p>
-                              <p className="text-xs font-mono truncate">{secondaryColor || "—"}</p>
-                            </div>
-                          </div>
-                        </div>
+              <div>
+                <label htmlFor={ids.club} className="mb-1.5 block text-sm font-medium">Vereinsname</label>
+                <input id={ids.club} value={newClubName || clubName || ""} onChange={(e) => setNewClubName(e.target.value)} placeholder="z. B. FC Musterstadt" autoComplete="organization" className={INPUT} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor={ids.city} className="mb-1.5 block text-sm font-medium">Ort <span className="font-normal text-muted-foreground">(optional)</span></label>
+                  <input id={ids.city} value={city} onChange={(e) => setCity(e.target.value)} placeholder="z. B. Aschaffenburg" className={INPUT} />
+                </div>
+                <div>
+                  <label htmlFor={ids.league} className="mb-1.5 block text-sm font-medium">Liga <span className="font-normal text-muted-foreground">(optional)</span></label>
+                  <input id={ids.league} value={league} onChange={(e) => setLeague(e.target.value)} placeholder="z. B. Kreisliga A" className={INPUT} />
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-sm font-medium">Logo <span className="font-normal text-muted-foreground">(optional)</span></p>
+                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoSelect} className="hidden" />
+                {logoPreview ? (
+                  <div className="flex items-center gap-4">
+                    <img src={logoPreview} alt="Logo-Vorschau" className="h-20 w-20 rounded-md border border-border object-cover" />
+                    <Button variant="outline" className="h-11" onClick={removeLogo}>
+                      <X className="mr-2 h-4 w-4" aria-hidden="true" /> Logo entfernen
+                    </Button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex min-h-[4.5rem] w-full items-center gap-4 rounded-md border border-dashed border-border px-4 text-left hover:bg-raised"
+                  >
+                    <Camera className="h-6 w-6 shrink-0" aria-hidden="true" />
+                    <span>
+                      <span className="block font-medium">Logo oder Mannschaftsfoto wählen</span>
+                      <span className="block text-sm text-muted-foreground">JPG oder PNG, höchstens 5 MB</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {(extractingColors || suggestedColors.length > 0) && (
+                <fieldset className="space-y-3 border-t border-border pt-5">
+                  <legend className="text-sm font-medium">Vereinsfarben aus dem Logo</legend>
+                  {extractingColors ? (
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Farben werden erkannt …
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">Erste Farbe antippen für die Hauptfarbe, zweite für die Zweitfarbe.</p>
+                      <div className="flex flex-wrap gap-2">
+                        {suggestedColors.map((hex) => {
+                          const isPrimary = primaryColor === hex;
+                          const isSecondary = secondaryColor === hex;
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              aria-pressed={isPrimary || isSecondary}
+                              aria-label={`Farbe ${hex}${isPrimary ? ", Hauptfarbe" : isSecondary ? ", Zweitfarbe" : ""}`}
+                              onClick={() => {
+                                if (isPrimary) {
+                                  setPrimaryColor(null);
+                                  setSecondaryColor(hex);
+                                } else if (isSecondary) {
+                                  setSecondaryColor(null);
+                                } else if (!primaryColor) {
+                                  setPrimaryColor(hex);
+                                } else if (!secondaryColor) {
+                                  setSecondaryColor(hex);
+                                } else {
+                                  setPrimaryColor(hex);
+                                }
+                              }}
+                              className="relative h-12 w-12 rounded-md ring-1 ring-inset ring-foreground/20"
+                              style={{ backgroundColor: hex }}
+                            >
+                              {(isPrimary || isSecondary) && (
+                                <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-foreground font-display text-sm font-bold text-background">
+                                  {isPrimary ? "1" : "2"}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden="true" className="h-5 w-5 rounded-[3px] ring-1 ring-inset ring-foreground/20" style={{ backgroundColor: primaryColor ?? "transparent" }} />
+                          Hauptfarbe {primaryColor ? "" : "offen"}
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden="true" className="h-5 w-5 rounded-[3px] ring-1 ring-inset ring-foreground/20" style={{ backgroundColor: secondaryColor ?? "transparent" }} />
+                          Zweitfarbe {secondaryColor ? "" : "offen"}
+                        </span>
                         <button
                           type="button"
                           onClick={() => { setPrimaryColor(null); setSecondaryColor(null); }}
                           disabled={!primaryColor && !secondaryColor}
-                          className="text-xs font-medium text-muted-foreground hover:text-primary disabled:opacity-40 disabled:hover:text-muted-foreground transition-colors underline-offset-2 hover:underline"
+                          className="inline-flex min-h-11 items-center font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
                         >
-                          ↺ Standard-Farben wiederherstellen
+                          Standardfarben nutzen
                         </button>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <div>
-                  <label className="text-sm text-muted-foreground block mb-1">Vereinsname *</label>
-                  <input
-                    value={newClubName || clubName || ""}
-                    onChange={(e) => setNewClubName(e.target.value)}
-                    placeholder="z.B. FC Musterstadt"
-                    className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-muted-foreground block mb-1">Stadt</label>
-                  <input
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="z.B. München"
-                    className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-muted-foreground block mb-1">Liga / Spielklasse</label>
-                  <input
-                    value={league}
-                    onChange={(e) => setLeague(e.target.value)}
-                    placeholder="z.B. Kreisliga A"
-                    className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                  />
-                </div>
-              </div>
-            </div>
+                      </div>
+                    </>
+                  )}
+                </fieldset>
+              )}
+            </section>
           )}
 
-          {/* Step 1 — Players */}
           {step === 1 && (
-            <div className="space-y-6">
+            <section className="space-y-6" aria-labelledby="ob-squad">
               <div>
-                <h2 className="text-xl font-bold font-display">Kader anlegen</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Füge deine Spieler hinzu. Du kannst später jederzeit weitere ergänzen.
+                <h1 id="ob-squad" className="font-display text-4xl font-bold leading-none">Kader</h1>
+                <p className="mt-3 text-[15px] text-muted-foreground">
+                  Ein paar Namen reichen für den Anfang. Den Rest kannst du später im Kader ergänzen, auch per Foto der Spielerliste.
                 </p>
               </div>
-              <div className="space-y-3">
+              <ul className="space-y-3">
                 {players.map((p, i) => (
-                  <div key={i} className="glass-card p-4 flex gap-2 items-start">
-                    <div className="flex-1 space-y-2">
-                      <input
-                        value={p.name}
-                        onChange={(e) => updatePlayer(i, "name", e.target.value)}
-                        placeholder="Name"
-                        className="w-full px-3 py-2 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                      />
-                      <div className="flex gap-2">
+                  <li key={i} className="rounded-md border border-border bg-card p-3">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <input
-                          value={p.number}
-                          onChange={(e) => updatePlayer(i, "number", e.target.value)}
-                          placeholder="Nr."
-                          type="number"
-                          className="w-20 px-3 py-2 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
+                          value={p.name}
+                          onChange={(e) => updatePlayer(i, "name", e.target.value)}
+                          placeholder="Name"
+                          aria-label={`Spieler ${i + 1}: Name`}
+                          autoComplete="off"
+                          className={INPUT}
                         />
-                        <select
-                          value={p.position}
-                          onChange={(e) => updatePlayer(i, "position", e.target.value)}
-                          className="flex-1 px-3 py-2 rounded-lg bg-muted border border-border text-foreground text-sm"
+                        <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+                          <input
+                            value={p.number}
+                            onChange={(e) => updatePlayer(i, "number", e.target.value.replace(/\D/g, "").slice(0, 2))}
+                            placeholder="Nr."
+                            inputMode="numeric"
+                            aria-label={`Spieler ${i + 1}: Rückennummer`}
+                            className={cn(INPUT, "tabular-nums")}
+                          />
+                          <select value={p.position} onChange={(e) => updatePlayer(i, "position", e.target.value)} aria-label={`Spieler ${i + 1}: Position`} className={INPUT}>
+                            <option value="">Position</option>
+                            {POSITIONS.map((pos) => (
+                              <option key={pos} value={pos}>{POSITION_LABELS[pos] ?? pos}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      {players.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removePlayer(i)}
+                          aria-label={`Spieler ${i + 1} entfernen`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                         >
-                          <option value="">Position</option>
-                          {POSITIONS.map((pos) => (
-                            <option key={pos} value={pos}>{pos}</option>
-                          ))}
-                        </select>
-                      </div>
+                          <Trash2 className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
-                    {players.length > 1 && (
-                      <button
-                        onClick={() => removePlayer(i)}
-                        className="p-2 text-muted-foreground hover:text-destructive transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
+                  </li>
                 ))}
-              </div>
-              <Button variant="outline" onClick={addPlayer} className="w-full">
-                <Plus className="h-4 w-4 mr-2" /> Weiteren Spieler hinzufügen
+              </ul>
+              <Button variant="outline" onClick={addPlayer} className="h-12 w-full text-base">
+                <Plus className="mr-2 h-5 w-5" aria-hidden="true" /> Weiteren Spieler
               </Button>
-            </div>
+            </section>
           )}
 
-          {/* Step 2 — Field */}
           {step === 2 && (
-            <div className="space-y-6">
+            <section className="space-y-6" aria-labelledby="ob-field">
               <div>
-                <h2 className="text-xl font-bold font-display">Spielfeld erstellen</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Erstelle dein Spielfeld. Standard-Maße sind vorausgefüllt.
-                </p>
+                <h1 id="ob-field" className="font-display text-4xl font-bold leading-none">Platz</h1>
+                <p className="mt-3 text-[15px] text-muted-foreground">Wo ihr meistens spielt. Die Maße eines Großfelds sind schon eingetragen.</p>
               </div>
-              <div className="glass-card p-5 space-y-4">
+              <div>
+                <label htmlFor={ids.field} className="mb-1.5 block text-sm font-medium">Name des Platzes</label>
+                <input id={ids.field} value={fieldName} onChange={(e) => setFieldName(e.target.value)} placeholder="z. B. Hauptplatz" className={INPUT} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-sm text-muted-foreground block mb-1">Feldname</label>
-                  <input
-                    value={fieldName}
-                    onChange={(e) => setFieldName(e.target.value)}
-                    placeholder="z.B. Hauptplatz"
-                    className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                  />
+                  <label htmlFor={ids.length} className="mb-1.5 block text-sm font-medium">Länge in Metern</label>
+                  <input id={ids.length} value={fieldWidth} onChange={(e) => setFieldWidth(e.target.value)} type="number" inputMode="numeric" className={INPUT} />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm text-muted-foreground block mb-1">Länge (m)</label>
-                    <input
-                      value={fieldWidth}
-                      onChange={(e) => setFieldWidth(e.target.value)}
-                      type="number"
-                      className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm text-muted-foreground block mb-1">Breite (m)</label>
-                    <input
-                      value={fieldHeight}
-                      onChange={(e) => setFieldHeight(e.target.value)}
-                      type="number"
-                      className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm"
-                    />
-                  </div>
+                <div>
+                  <label htmlFor={ids.width} className="mb-1.5 block text-sm font-medium">Breite in Metern</label>
+                  <input id={ids.width} value={fieldHeight} onChange={(e) => setFieldHeight(e.target.value)} type="number" inputMode="numeric" className={INPUT} />
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
-          {/* Step 3 — PWA Install */}
           {step === 3 && (
-            <div className="space-y-6">
+            <section className="space-y-6" aria-labelledby="ob-phone">
               <div>
-                <h2 className="text-xl font-bold font-display">App installieren</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  FieldIQ enthält alles — inklusive KI-Tracking. Keine zusätzliche Software nötig.
-                </p>
+                <h1 id="ob-phone" className="font-display text-4xl font-bold leading-none">Das Handy</h1>
+                <p className="mt-3 text-[15px] text-muted-foreground">FieldIQ läuft im Browser. Als App auf dem Startbildschirm startet es schneller und im Vollbild.</p>
               </div>
-
-              {/* Info: Was ist in der App enthalten? */}
-              <div className="glass-card p-5 space-y-3">
-                <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <BrainCircuit className="h-4 w-4 text-primary" />
-                  Was ist alles in FieldIQ enthalten?
-                </h3>
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <Camera className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Kamera-Tracking</p>
-                      <p className="text-xs text-muted-foreground">Nutzt die Handy-Kamera direkt — keine externe Kamera-App nötig.</p>
-                    </div>
+              <ul className="divide-y divide-border border-y border-border">
+                {[
+                  "Die Kamera läuft direkt im Browser, eine Kamera-App braucht es nicht.",
+                  "Während des Spiels schickt das Handy Fotos an den Server. Dort wertet die KI sie aus, nicht auf dem Handy.",
+                  "Dafür braucht das Handy Internet. Fällt es kurz aus, schickt die App die Bilder später nach.",
+                ].map((text) => (
+                  <li key={text} className="flex gap-3 py-3 text-[15px]">
+                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-win" aria-hidden="true" />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+              {deferredPrompt ? (
+                <Button className="h-12 w-full text-base" onClick={handleInstall}>
+                  <Download className="mr-2 h-5 w-5" aria-hidden="true" /> Als App installieren
+                </Button>
+              ) : (
+                <dl className="space-y-3">
+                  <div className="rounded-md border border-border bg-card p-4">
+                    <dt className="font-display text-xl font-semibold">iPhone mit Safari</dt>
+                    <dd className="mt-1 text-[15px] text-muted-foreground">Teilen-Symbol antippen, dann „Zum Home-Bildschirm“.</dd>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <BrainCircuit className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">KI-Spielererkennung (YOLOv8)</p>
-                      <p className="text-xs text-muted-foreground">Das KI-Modell läuft direkt auf deinem Smartphone im Browser — kein Server, kein Extra-Download.</p>
-                    </div>
+                  <div className="rounded-md border border-border bg-card p-4">
+                    <dt className="font-display text-xl font-semibold">Android mit Chrome</dt>
+                    <dd className="mt-1 text-[15px] text-muted-foreground">Menü (drei Punkte) antippen, dann „App installieren“.</dd>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <HardDrive className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Offline-fähig</p>
-                      <p className="text-xs text-muted-foreground">Das KI-Modell wird beim ersten Start gecacht und funktioniert danach auch ohne Internet.</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <Wifi className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Cloud-Upload</p>
-                      <p className="text-xs text-muted-foreground">Tracking-Daten werden nach dem Spiel automatisch hochgeladen.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Installation */}
-              <div className="glass-card p-6 space-y-5">
-                <h3 className="text-sm font-semibold">So installierst du FieldIQ auf dem Handy:</h3>
-                {deferredPrompt ? (
-                  <Button variant="hero" className="w-full text-lg py-6" onClick={handleInstall}>
-                    <Download className="h-5 w-5 mr-2" /> Jetzt installieren
-                  </Button>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-4 p-4 rounded-lg bg-muted">
-                      <Smartphone className="h-6 w-6 text-primary mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-sm font-medium">iPhone / Safari</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Tippe auf das <strong>Teilen</strong>-Symbol (□↑) und wähle <strong>„Zum Home-Bildschirm"</strong>.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-4 p-4 rounded-lg bg-muted">
-                      <Smartphone className="h-6 w-6 text-primary mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-sm font-medium">Android / Chrome</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Tippe auf das <strong>Menü</strong> (⋮) und wähle <strong>„App installieren"</strong>.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="border-t border-border pt-4">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => window.open("/install", "_blank")}
-                  >
-                    <Smartphone className="h-4 w-4 mr-2" />
-                    Ausführliche Installationsanleitung öffnen
-                  </Button>
-                </div>
-
-                <p className="text-xs text-center text-muted-foreground">
-                  Du kannst die App auch später jederzeit über <strong>Menü → Installation</strong> installieren.
-                </p>
-              </div>
-            </div>
+                </dl>
+              )}
+              <a href="/install" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">
+                Ausführliche Anleitung öffnen
+              </a>
+            </section>
           )}
 
-          {/* Step 4 — Done */}
           {step === 4 && (
-            <div className="space-y-6 text-center">
-              {logoPreview ? (
-                <img src={logoPreview} alt="Vereinslogo" className="w-20 h-20 rounded-xl object-cover mx-auto shadow-md border border-border" />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="h-8 w-8 text-primary" />
-                </div>
-              )}
+            <section className="space-y-6" aria-labelledby="ob-done">
+              {logoPreview && <img src={logoPreview} alt="" className="h-20 w-20 rounded-md border border-border object-cover" />}
               <div>
-                <h2 className="text-xl font-bold font-display">Alles eingerichtet!</h2>
-                <p className="text-sm text-muted-foreground mt-2">
-                  {clubName} ist bereit für das erste Tracking. Erstelle jetzt dein erstes Spiel oder erkunde das Dashboard.
-                </p>
+                <h1 id="ob-done" className="font-display text-4xl font-bold leading-none">Startklar</h1>
+                <p className="mt-3 text-[15px] text-muted-foreground">{clubName || "Dein Verein"} ist eingerichtet. Am besten legst du gleich das nächste Spiel an.</p>
               </div>
-              <div className="glass-card p-5 text-left space-y-3">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-sm">Verein eingerichtet {logoFile ? "inkl. Logo" : ""}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-sm">
-                    {players.filter((p) => p.name.trim()).length} Spieler hinzugefügt
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-sm">Spielfeld erstellt</span>
-                </div>
+              <ul className="divide-y divide-border border-y border-border">
+                <li className="flex gap-3 py-3 text-[15px]"><Check className="mt-0.5 h-5 w-5 shrink-0 text-win" aria-hidden="true" /> Verein{logoFile ? " mit Logo" : ""}</li>
+                <li className="flex gap-3 py-3 text-[15px]">
+                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-win" aria-hidden="true" />
+                  {namedPlayers === 0 ? "Kader: später ergänzen" : namedPlayers === 1 ? "1 Spieler im Kader" : `${namedPlayers} Spieler im Kader`}
+                </li>
+                <li className="flex gap-3 py-3 text-[15px]"><Check className="mt-0.5 h-5 w-5 shrink-0 text-win" aria-hidden="true" /> Platz „{fieldName.trim() || "Hauptplatz"}“</li>
+              </ul>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Button className="h-12 text-base" onClick={() => navigate("/matches/new")}>Erstes Spiel anlegen</Button>
+                <Button variant="outline" className="h-12 text-base" onClick={() => navigate("/dashboard")}>Zur Übersicht</Button>
               </div>
+            </section>
+          )}
+
+          {step < 4 && (
+            <div className="space-y-3 pt-2">
               <div className="flex gap-3">
-                <Button variant="heroOutline" className="flex-1" onClick={() => navigate("/matches/new")}>
-                  Erstes Spiel anlegen
-                </Button>
-                <Button variant="hero" className="flex-1" onClick={() => navigate("/dashboard")}>
-                  Zum Dashboard
-                </Button>
+                {step > 0 && (
+                  <Button variant="outline" onClick={() => setStep(step - 1)} className="h-12 flex-1 text-base">
+                    Zurück
+                  </Button>
+                )}
+                {step === 3 ? (
+                  <Button onClick={() => setStep(4)} className="h-12 flex-1 text-base">Weiter</Button>
+                ) : (
+                  <Button onClick={handleNext} disabled={saving || uploadingLogo || !canProceed()} className="h-12 flex-1 text-base">
+                    {(saving || uploadingLogo) && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {step === 1 && namedPlayers === 0 ? "Ohne Kader weiter" : "Weiter"}
+                  </Button>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={handleSkip}
+                disabled={saving}
+                className="mx-auto flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                {saving ? "Wird übersprungen …" : "Einrichtung überspringen"}
+              </button>
             </div>
-          )}
-
-          {/* Navigation */}
-          {step < 4 && (
-            <div className="flex gap-3 pt-2">
-              {step > 0 && (
-                <Button variant="outline" onClick={() => setStep(step - 1)} className="flex-1">
-                  <ChevronLeft className="h-4 w-4 mr-1" /> Zurück
-                </Button>
-              )}
-              {step === 3 ? (
-                <Button variant="hero" onClick={() => setStep(4)} className="flex-1">
-                  Weiter <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-              ) : (
-                <Button
-                  variant="hero"
-                  onClick={handleNext}
-                  disabled={saving || uploadingLogo || !canProceed()}
-                  className="flex-1"
-                >
-                  {(saving || uploadingLogo) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Weiter <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-              )}
-            </div>
-          )}
-
-          {/* Skip link */}
-          {step < 4 && (
-            <button
-              onClick={handleSkip}
-              disabled={saving}
-              className="block mx-auto text-xs font-medium text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {saving ? "Wird übersprungen…" : "Einrichtung überspringen →"}
-            </button>
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 }
