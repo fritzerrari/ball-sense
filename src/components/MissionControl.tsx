@@ -129,7 +129,7 @@ export function MissionControl() {
       return { emoji: "📅", title: `Nächstes Spiel in ${d} Tagen`, body: `${formatDate(nextFixture.match_date, nextFixture.kickoff_time)} · ${nextFixture.is_home ? "Heim" : "Auswärts"} ${nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}`, cta: "Spiel anlegen", to: "/matches/new" };
     }
     if (!matches?.length) return { emoji: "🚀", title: "Willkommen, Trainer!", body: "Lege dein erstes Spiel an – wir analysieren es automatisch.", cta: "Erstes Spiel anlegen", to: "/matches/new" };
-    return { emoji: "✨", title: "Alles im Griff", body: "Kein Spiel in Sicht. Schau dir Trends & Analysen an.", cta: "Trends ansehen", to: "/trends" };
+    return { emoji: "✨", title: "Alles im Griff", body: "Kein Spiel in Sicht. Schau dir Trends & Analysen an.", cta: "Saison ansehen", to: "/season" };
   })();
 
   return (

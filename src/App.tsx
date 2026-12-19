@@ -32,15 +32,14 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const InstallGuide = lazy(() => import("./pages/InstallGuide"));
 const FullGuide = lazy(() => import("./pages/FullGuide"));
-const TrendDashboard = lazy(() => import("./pages/TrendDashboard"));
 const PlayerCompare = lazy(() => import("./pages/PlayerCompare"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
 const MatchPrep = lazy(() => import("./pages/MatchPrep"));
 const TutorialPage = lazy(() => import("./pages/TutorialPage"));
-const SeasonHub = lazy(() => import("./pages/SeasonHub"));
+const Season = lazy(() => import("./pages/Season"));
+const Labs = lazy(() => import("./pages/Labs"));
 const SeasonWrapped = lazy(() => import("./pages/SeasonWrapped"));
 const PlayerPortal = lazy(() => import("./pages/PlayerPortal"));
-const CoachInbox = lazy(() => import("./pages/CoachInbox"));
 const ParentManage = lazy(() => import("./pages/ParentManage"));
 
 const queryClient = new QueryClient({
@@ -110,13 +109,15 @@ const App = () => (
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/assistant" element={<Assistant />} />
                   <Route path="/admin" element={<Admin />} />
-                  <Route path="/trends" element={<TrendDashboard />} />
+                  {/* Trends gehören jetzt zur Saison, Hinweise zur Startseite. */}
+                  <Route path="/trends" element={<Navigate to="/season" replace />} />
                   <Route path="/players/compare" element={<PlayerCompare />} />
                   <Route path="/players/:id" element={<PlayerProfile />} />
                   <Route path="/match-prep" element={<MatchPrep />} />
-                  <Route path="/season" element={<SeasonHub />} />
+                  <Route path="/season" element={<Season />} />
+                  <Route path="/labs" element={<Labs />} />
                   <Route path="/season/wrapped" element={<SeasonWrapped />} />
-                  <Route path="/inbox" element={<CoachInbox />} />
+                  <Route path="/inbox" element={<Navigate to="/dashboard#hinweise" replace />} />
                 </Route>
               </Route>
             </Route>

@@ -9,6 +9,7 @@ import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NextMatchBoard } from "@/components/matchday/NextMatchBoard";
 import { LastMatchBoard } from "@/components/matchday/LastMatchBoard";
 import { AnalysisRunningRow, SeasonStrip, TrainingFocus } from "@/components/matchday/DashboardExtras";
+import { CoachHints } from "@/components/matchday/CoachHints";
 
 /**
  * Startseite im Matchday-Design: zuerst das nächste Spiel (Spieltagstafel),
@@ -56,6 +57,7 @@ export default function Dashboard() {
           <div className="space-y-5 md:space-y-6 lg:col-span-7">
             <SeasonStrip team={team} form={form} />
             <TrainingFocus recs={recs} />
+            <CoachHints />
           </div>
         </div>
       </div>

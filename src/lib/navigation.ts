@@ -1,7 +1,7 @@
-import { Home, Swords, Users, Trophy, Settings, type LucideIcon } from "lucide-react";
+import { FlaskConical, Home, Swords, Users, Trophy, Settings, type LucideIcon } from "lucide-react";
 
-// Fünf Bereiche statt 13 gleichrangiger Menüpunkte. Jeder Bereich hat eine Startseite
-// und wenige Unterseiten; Detailseiten (z. B. ein Spielbericht) gehören zum Bereich.
+// Fünf Bereiche für den Kernablauf plus „Labs“ für Funktionen, die noch reifen. Jeder Bereich
+// hat eine Startseite und wenige Unterseiten; Detailseiten (z. B. ein Spielbericht) gehören zum Bereich.
 
 export interface NavItem {
   label: string;
@@ -10,7 +10,7 @@ export interface NavItem {
 }
 
 export interface NavArea {
-  key: "start" | "spiele" | "team" | "saison" | "verein";
+  key: "start" | "spiele" | "team" | "saison" | "verein" | "labs";
   label: string;
   icon: LucideIcon;
   href: string;
@@ -25,12 +25,9 @@ export const NAV_AREAS: NavArea[] = [
     label: "Start",
     icon: Home,
     href: "/dashboard",
-    prefixes: ["/dashboard", "/inbox", "/assistant"],
-    items: [
-      { label: "Übersicht", href: "/dashboard" },
-      { label: "Hinweise", href: "/inbox" },
-      { label: "Co-Trainer fragen", href: "/assistant" },
-    ],
+    // Hinweise stehen auf der Startseite (/inbox leitet dorthin).
+    prefixes: ["/dashboard", "/inbox"],
+    items: [{ label: "Übersicht", href: "/dashboard" }],
   },
   {
     key: "spiele",
@@ -60,11 +57,7 @@ export const NAV_AREAS: NavArea[] = [
     icon: Trophy,
     href: "/season",
     prefixes: ["/season", "/trends"],
-    items: [
-      { label: "Übersicht", href: "/season" },
-      { label: "Trends", href: "/trends" },
-      { label: "Rückblick", href: "/season/wrapped" },
-    ],
+    items: [{ label: "Saison", href: "/season" }],
   },
   {
     key: "verein",
@@ -76,6 +69,18 @@ export const NAV_AREAS: NavArea[] = [
       { label: "Einstellungen", href: "/settings" },
       { label: "Plätze", href: "/fields" },
       { label: "Admin", href: "/admin", adminOnly: true },
+    ],
+  },
+  {
+    key: "labs",
+    label: "Labs",
+    icon: FlaskConical,
+    href: "/labs",
+    prefixes: ["/labs", "/assistant", "/season/wrapped"],
+    items: [
+      { label: "Übersicht", href: "/labs" },
+      { label: "Co-Trainer", href: "/assistant" },
+      { label: "Rückblick", href: "/season/wrapped" },
     ],
   },
 ];
@@ -90,8 +95,15 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+/** Der längste passende Pfad gewinnt: /season/wrapped gehört zu Labs, nicht zur Saison. */
 export function areaForPath(pathname: string): NavArea | null {
-  return NAV_AREAS.find((area) => area.prefixes.some((p) => matchesPrefix(pathname, p))) ?? null;
+  let best: { area: NavArea; length: number } | null = null;
+  for (const area of NAV_AREAS) {
+    for (const prefix of area.prefixes) {
+      if (matchesPrefix(pathname, prefix) && (!best || prefix.length > best.length)) best = { area, length: prefix.length };
+    }
+  }
+  return best?.area ?? null;
 }
 
 /** Aktiver Unterpunkt: der längste passende Pfad gewinnt (/season/wrapped vor /season). */
