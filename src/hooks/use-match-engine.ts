@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { analyzeMatch, type EngineEvent, type HistoryMatch, type MatchNumbers } from "@/lib/engine/match-engine";
 
 export interface ClubHistoryMatch extends HistoryMatch {
@@ -30,14 +31,14 @@ export function useClubHistory(clubId: string | null, limit = 12) {
       const games = (matches ?? []).filter((m) => m.match_type !== "training");
       if (games.length === 0) return [];
 
-      const { data: events, error: evError } = await supabase
-        .from("match_events")
-        .select(EVENT_COLUMNS)
-        .in("match_id", games.map((m) => m.id));
-      if (evError) throw evError;
+      // Seitenweise: über viele Spiele kommen schnell mehr als 1000 Ereignisse zusammen.
+      const ids = games.map((m) => m.id);
+      const events = await fetchAllRows<EngineEvent & { match_id: string }>((from, to) =>
+        supabase.from("match_events").select(`id, ${EVENT_COLUMNS}`).in("match_id", ids).order("id").range(from, to),
+      );
 
       const byMatch = new Map<string, EngineEvent[]>();
-      for (const e of (events ?? []) as (EngineEvent & { match_id: string })[]) {
+      for (const e of events) {
         byMatch.set(e.match_id, [...(byMatch.get(e.match_id) ?? []), e]);
       }
       return games

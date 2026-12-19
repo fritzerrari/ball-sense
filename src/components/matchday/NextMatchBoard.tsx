@@ -53,6 +53,7 @@ export function NextMatchBoard({
 }) {
   const days = fixture ? calendarDaysUntil(fixture.match_date) : null;
   const countdown = countdownLabel(days);
+  const opponent = fixture ? (fixture.is_home ? fixture.away_team_name : fixture.home_team_name)?.trim() : undefined;
 
   return (
     <section aria-labelledby="next-match-heading" className="relative overflow-hidden rounded-md border border-border bg-card">
@@ -116,7 +117,7 @@ export function NextMatchBoard({
                 </Link>
               </Button>
               <Button asChild size="lg" variant="ghost" className="h-12 text-base">
-                <Link to="/match-prep">
+                <Link to={opponent ? `/match-prep?opponent=${encodeURIComponent(opponent)}` : "/match-prep"}>
                   <ClipboardList className="mr-2 h-5 w-5" aria-hidden="true" />
                   Matchplan ansehen
                 </Link>

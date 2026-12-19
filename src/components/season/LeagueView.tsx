@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { ResultMark } from "@/components/matchday/primitives";
+import { PreparationPlan } from "@/components/matchday/PreparationPlan";
 import type { MatchResult } from "@/lib/match-result";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -80,8 +81,10 @@ const SOURCE_LABEL: Record<string, string> = {
   "own-history": "eure eigenen Spiele",
 };
 
-function toResult(r: FixtureRow["result"]): MatchResult | null {
-  return r === "W" ? "S" : r === "D" ? "U" : r === "L" ? "N" : null;
+/** Quellen liefern die Form englisch (W/D/L) oder deutsch (S/U/N). */
+function toResult(r: string | null | undefined): MatchResult | null {
+  const c = String(r ?? "").toUpperCase();
+  return c === "W" || c === "S" ? "S" : c === "D" || c === "U" ? "U" : c === "L" || c === "N" ? "N" : null;
 }
 
 function shortDate(date?: string) {
@@ -185,64 +188,9 @@ function StandingsTable({ standings, source, sourceUrl }: { standings: StandingR
   );
 }
 
-type BriefingItem = { title?: string; description?: string; severity?: string; player_name?: string; recommendation?: string; reasoning?: string };
-type BriefingData = {
-  recommended_formation?: string;
-  set_piece_plan?: string;
-  confidence_note?: string;
-  opponent_warnings?: BriefingItem[];
-  own_risk_factors?: BriefingItem[];
-  lineup_suggestions?: BriefingItem[];
-};
-
+/** Die KI-Vorbereitung zum nächsten Gegner, im selben Aufbau wie in der Vorbereitung. */
 function BriefingView({ briefing }: { briefing: unknown }) {
-  const raw = briefing as { preparation?: { preparation_data?: unknown }; preparation_data?: unknown } | string | null;
-  const data = (typeof raw === "object" && raw ? raw.preparation?.preparation_data ?? raw.preparation_data ?? raw : raw) as BriefingData | string | null;
-  if (!data) return null;
-  if (typeof data === "string") return <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{data}</p>;
-
-  const list = (items: BriefingItem[] | undefined, title: string, marker?: (item: BriefingItem) => "red" | "yellow" | null) =>
-    Array.isArray(items) && items.length > 0 ? (
-      <div className="space-y-2">
-        <h4 className="font-display text-lg font-semibold">{title}</h4>
-        <ul className="divide-y divide-border border-y border-border">
-          {items.map((item, i) => {
-            const level = marker?.(item) ?? null;
-            return (
-              <li key={i} className="flex gap-3 py-3">
-                {level && <span aria-hidden="true" className={cn("mt-1 inline-block h-4 w-3 shrink-0 -rotate-6 rounded-[2px]", level === "red" ? "bg-red-card" : "bg-yellow-card")} />}
-                <span>
-                  <span className="block font-medium">
-                    {item.title ?? item.player_name}
-                    {item.recommendation && <span className="font-normal text-muted-foreground">, {item.recommendation === "start" ? "Startelf" : item.recommendation === "bench" ? "Bank" : item.recommendation}</span>}
-                  </span>
-                  <span className="mt-0.5 block text-[15px] text-muted-foreground">{item.description ?? item.reasoning}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    ) : null;
-
-  return (
-    <div className="space-y-5">
-      {(data.recommended_formation || data.set_piece_plan) && (
-        <div className="space-y-2">
-          {data.recommended_formation && (
-            <p className="text-[15px]">
-              Vorschlag für die Grundordnung: <span className="font-display text-xl font-bold">{data.recommended_formation}</span>
-            </p>
-          )}
-          {data.set_piece_plan && <p className="text-[15px] leading-relaxed">{data.set_piece_plan}</p>}
-        </div>
-      )}
-      {list(data.opponent_warnings, "Darauf achten", (w) => (w.severity === "high" ? "red" : w.severity === "medium" ? "yellow" : null))}
-      {list(data.own_risk_factors, "Eigene Risiken")}
-      {list(data.lineup_suggestions, "Aufstellung")}
-      {data.confidence_note && <p className="text-sm text-muted-foreground">{data.confidence_note}</p>}
-    </div>
-  );
+  return <PreparationPlan data={briefing} compact />;
 }
 
 export function LeagueView() {
@@ -303,7 +251,8 @@ export function LeagueView() {
     );
   }
 
-  const rank = payload.our_rank;
+  // Manche Quellen liefern our_rank nicht; dann die eigene Zeile aus der Tabelle nehmen.
+  const rank = payload.our_rank ?? payload.standings.find((row) => row.is_us) ?? null;
   const active: Section = section ?? (payload.next_match ? "next" : "schedule");
   const formChars = (rank?.form || payload.last_results.map((r) => r.result ?? "").join("")).split("").slice(-10);
 
@@ -343,7 +292,7 @@ export function LeagueView() {
                 formChars.length > 0 ? (
                   <span className="flex flex-wrap gap-1">
                     {formChars.slice(-5).map((c, i) => {
-                      const r = toResult(c as FixtureRow["result"]);
+                      const r = toResult(c);
                       return r ? <ResultMark key={i} result={r} /> : null;
                     })}
                   </span>

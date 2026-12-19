@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, Download, Trophy, Star, Trash2, Users, Calendar, RefreshCw } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 
 type ClubTeam = {
@@ -14,180 +11,184 @@ type ClubTeam = {
   name: string;
   age_group: string | null;
   league: string | null;
-  spielklasse: string | null;
   table_position: number | null;
   points: number | null;
-  goal_difference: string | null;
   is_default: boolean;
-  external_url: string | null;
   last_synced_at: string | null;
 };
 
+type Counts = Record<string, { fixtures: number; players: number }>;
+
+/**
+ * Mannschaften aus fussball.de übernehmen (Spielplan, Kader, Tabelle). Die Standard-Mannschaft
+ * bestimmt, welches nächste Spiel auf der Startseite und beim Anlegen eines Spiels erscheint.
+ */
 export function ClubTeamsManager() {
   const { clubId } = useAuth();
   const [teams, setTeams] = useState<ClubTeam[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [scraping, setScraping] = useState(false);
+  const [counts, setCounts] = useState<Counts>({});
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
   const [clubUrl, setClubUrl] = useState("");
-  const [counts, setCounts] = useState<Record<string, { fixtures: number; players: number }>>({});
+  const [removeTeam, setRemoveTeam] = useState<ClubTeam | null>(null);
+  const urlId = useId();
+  const hintId = useId();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!clubId) return;
     setLoading(true);
     const { data } = await supabase
       .from("club_teams")
-      .select("*")
+      .select("id, name, age_group, league, table_position, points, is_default, last_synced_at")
       .eq("club_id", clubId)
       .order("is_default", { ascending: false })
       .order("name");
-    setTeams((data ?? []) as ClubTeam[]);
-
-    if (data?.length) {
-      const ids = data.map((t) => t.id);
-      const [{ data: fx }, { data: pl }] = await Promise.all([
-        supabase.from("team_fixtures").select("team_id").in("team_id", ids),
-        supabase.from("team_players").select("team_id").in("team_id", ids),
-      ]);
-      const c: Record<string, { fixtures: number; players: number }> = {};
-      data.forEach((t) => (c[t.id] = { fixtures: 0, players: 0 }));
-      fx?.forEach((r: any) => c[r.team_id] && c[r.team_id].fixtures++);
-      pl?.forEach((r: any) => c[r.team_id] && c[r.team_id].players++);
-      setCounts(c);
-    }
+    const list = (data ?? []) as ClubTeam[];
+    setTeams(list);
+    // Zählen statt Zeilen laden: sonst schneidet die 1000-Zeilen-Grenze bei vielen Mannschaften ab.
+    const entries = await Promise.all(
+      list.map(async (t) => {
+        const [fx, pl] = await Promise.all([
+          supabase.from("team_fixtures").select("id", { count: "exact", head: true }).eq("team_id", t.id),
+          supabase.from("team_players").select("team_id", { count: "exact", head: true }).eq("team_id", t.id),
+        ]);
+        return [t.id, { fixtures: fx.count ?? 0, players: pl.count ?? 0 }] as const;
+      }),
+    );
+    setCounts(Object.fromEntries(entries));
     setLoading(false);
-  };
-
-  useEffect(() => {
-    load();
   }, [clubId]);
 
-  const scrape = async () => {
-    if (!clubUrl.trim()) {
-      toast.error("Bitte Vereins-URL angeben (z.B. fussball.de Vereinsseite)");
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const importTeams = async () => {
+    const url = clubUrl.trim();
+    if (!/^https?:\/\/(www\.)?fussball\.de\//i.test(url)) {
+      toast.error("Bitte die Adresse eurer Vereinsseite auf fussball.de einfügen.");
       return;
     }
-    setScraping(true);
-    const tid = toast.loading("Scrape läuft – das kann 1-2 Minuten dauern...");
+    setImporting(true);
+    const tid = toast.loading("Import läuft, das kann ein bis zwei Minuten dauern …");
     try {
       const { data, error } = await supabase.functions.invoke("scrape-club-teams", {
-        body: { club_url: clubUrl.trim(), club_id: clubId, scope: "all" },
+        body: { club_url: url, club_id: clubId, scope: "all" },
       });
       if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "Unbekannter Fehler");
-      toast.success(
-        `Import fertig: ${data.teams_imported} Teams · ${data.fixtures_imported} Spiele · ${data.players_imported} Spieler`,
-        { id: tid },
-      );
+      if (!data?.success) throw new Error(data?.error || "Der Import hat nicht geklappt.");
+      toast.success(`${data.teams_imported} Mannschaften, ${data.fixtures_imported} Spiele und ${data.players_imported} Spieler übernommen`, { id: tid });
+      setClubUrl("");
       await load();
-    } catch (e: any) {
-      toast.error(`Fehler: ${e.message}`, { id: tid });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Der Import hat nicht geklappt.", { id: tid });
     } finally {
-      setScraping(false);
+      setImporting(false);
     }
   };
 
-  const setDefault = async (id: string) => {
-    await supabase.from("club_teams").update({ is_default: true }).eq("id", id);
-    toast.success("Standard-Mannschaft gesetzt");
-    load();
+  const makeDefault = async (team: ClubTeam) => {
+    // Die Datenbank setzt die bisherige Standard-Mannschaft selbst zurück (Trigger).
+    const { error } = await supabase.from("club_teams").update({ is_default: true }).eq("id", team.id);
+    if (error) toast.error("Das hat nicht geklappt. Bitte erneut versuchen.");
+    else toast.success(`${team.name} ist jetzt die Standard-Mannschaft`);
+    void load();
   };
 
-  const remove = async (id: string) => {
-    if (!confirm("Mannschaft samt Spielplan/Kader wirklich löschen?")) return;
-    await supabase.from("club_teams").delete().eq("id", id);
-    toast.success("Gelöscht");
-    load();
+  const remove = async () => {
+    if (!removeTeam) return;
+    const { error } = await supabase.from("club_teams").delete().eq("id", removeTeam.id);
+    if (error) toast.error("Löschen hat nicht geklappt. Bitte erneut versuchen.");
+    else toast.success(`${removeTeam.name} entfernt`);
+    setRemoveTeam(null);
+    void load();
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold flex items-center gap-2">
-          <Users className="h-5 w-5" /> Mannschafts-Bibliothek
-          <Badge variant="default" className="ml-1">🆕 NEU</Badge>
-        </h3>
-        <p className="text-sm text-muted-foreground mt-1">
-          Importiere alle Mannschaften deines Vereins (Kader, Spielplan, Tabelle).
-          Beim Anlegen eines neuen Spiels wählst du nur noch die Mannschaft – Datum,
-          Gegner, Heim/Auswärts werden automatisch übernommen.
-        </p>
-      </div>
-
-      <Card className="p-4 space-y-3">
-        <Label>fussball.de Vereins-URL</Label>
-        <div className="flex gap-2">
-          <Input
+    <div className="space-y-4">
+      <form
+        className="space-y-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void importTeams();
+        }}
+      >
+        <label htmlFor={urlId} className="text-sm font-medium">
+          Vereinsseite auf fussball.de
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id={urlId}
+            type="url"
+            inputMode="url"
             value={clubUrl}
             onChange={(e) => setClubUrl(e.target.value)}
-            placeholder="https://www.fussball.de/verein/sv-viktoria-aschaffenburg-bayern/-/id/..."
-            disabled={scraping}
+            placeholder="https://www.fussball.de/verein/…"
+            aria-describedby={hintId}
+            disabled={importing}
+            className="h-12 w-full min-w-0 rounded-md border border-input sm:flex-1 bg-background px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-          <Button onClick={scrape} disabled={scraping || !clubId}>
-            {scraping ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )}
-            Importieren
+          <Button type="submit" className="h-12" disabled={importing || !clubId || !clubUrl.trim()}>
+            {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            Mannschaften übernehmen
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Tipp: Suche deinen Verein auf fussball.de und kopiere die URL der Vereinsseite.
+        <p id={hintId} className="text-sm text-muted-foreground">
+          Verein auf fussball.de suchen und die Adresse der Vereinsseite hier einfügen. Spielplan, Kader und Tabelle kommen dann automatisch.
         </p>
-      </Card>
+      </form>
 
       {loading ? (
-        <div className="text-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin mx-auto" />
-        </div>
+        <div className="h-20 animate-pulse rounded-md bg-muted" />
       ) : teams.length === 0 ? (
-        <Card className="p-6 text-center text-sm text-muted-foreground">
-          Noch keine Mannschaften importiert.
-        </Card>
+        <p className="rounded-md border border-dashed border-border p-4 text-[15px] text-muted-foreground">Noch keine Mannschaft übernommen.</p>
       ) : (
-        <div className="space-y-2">
+        <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
           {teams.map((t) => (
-            <Card key={t.id} className="p-4 flex items-center justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium truncate">{t.name}</span>
-                  {t.age_group && <Badge variant="outline">{t.age_group}</Badge>}
-                  {t.is_default && (
-                    <Badge variant="default" className="gap-1">
-                      <Star className="h-3 w-3" /> Standard
-                    </Badge>
-                  )}
-                </div>
-                <div className="text-xs text-muted-foreground mt-1 flex items-center gap-3 flex-wrap">
-                  {t.league && <span>{t.league}</span>}
-                  {t.table_position && (
-                    <span className="flex items-center gap-1">
-                      <Trophy className="h-3 w-3" /> Platz {t.table_position}
-                      {t.points != null && ` · ${t.points} Pkt`}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" /> {counts[t.id]?.fixtures ?? 0} Spiele
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Users className="h-3 w-3" /> {counts[t.id]?.players ?? 0} Spieler
-                  </span>
-                </div>
+            <li key={t.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="truncate font-display text-xl font-semibold leading-tight">{t.name}</span>
+                  {t.is_default && <span className="text-sm font-medium text-muted-foreground">Standard</span>}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {[
+                    t.league,
+                    t.table_position ? `Platz ${t.table_position}${t.points != null ? ` mit ${t.points} Punkten` : ""}` : null,
+                    `${counts[t.id]?.fixtures ?? 0} Spiele im Plan`,
+                    `${counts[t.id]?.players ?? 0} Spieler`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
               </div>
-              <div className="flex gap-1">
-                {!t.is_default && (
-                  <Button size="icon" variant="ghost" onClick={() => setDefault(t.id)} aria-label={`${t.name} als Standard-Mannschaft festlegen`}>
-                    <Star className="h-4 w-4" />
-                  </Button>
-                )}
-                <Button size="icon" variant="ghost" onClick={() => remove(t.id)} aria-label={`${t.name} entfernen`}>
-                  <Trash2 className="h-4 w-4" />
+              {!t.is_default && (
+                <Button variant="ghost" className="h-11 shrink-0" onClick={() => void makeDefault(t)}>
+                  Als Standard
                 </Button>
-              </div>
-            </Card>
+              )}
+              <button
+                type="button"
+                onClick={() => setRemoveTeam(t)}
+                aria-label={`${t.name} entfernen`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+
+      <ConfirmDialog
+        open={!!removeTeam}
+        onOpenChange={(open) => !open && setRemoveTeam(null)}
+        title={`${removeTeam?.name ?? "Mannschaft"} entfernen?`}
+        description="Spielplan, Kader und Tabelle dieser Mannschaft aus fussball.de werden gelöscht. Eure eigenen Spiele und Spieler in FieldIQ bleiben erhalten."
+        confirmLabel="Entfernen"
+        onConfirm={remove}
+        destructive
+      />
     </div>
   );
 }
