@@ -21,6 +21,7 @@ export function ReportScoreboard({
   kickoff,
   rating,
   momentum,
+  momentumSource,
   goals,
 }: {
   clubName: string | null;
@@ -32,6 +33,7 @@ export function ReportScoreboard({
   kickoff?: string | null;
   rating: Record<string, unknown> | null;
   momentum: FlowPoint[];
+  momentumSource?: string;
   goals: GoalMark[];
 }) {
   const result = resultOf(homeScore, awayScore);
@@ -79,7 +81,7 @@ export function ReportScoreboard({
           )}
         </div>
 
-        <MatchFlowStrip momentum={momentum} goals={goals} />
+        <MatchFlowStrip momentum={momentum} goals={goals} sourceLabel={momentumSource} />
       </div>
     </section>
   );

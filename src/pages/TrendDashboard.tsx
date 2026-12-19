@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import AppLayout from "@/components/AppLayout";
+import { useClubHistory } from "@/hooks/use-match-engine";
+import { ResultsTrends } from "@/components/matchday/ResultsTrends";
 import { useTranslation } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TrendingUp, BarChart3, AlertTriangle, Brain, Target, Zap, Users } from "lucide-react";
+import { BarChart3, AlertTriangle, Brain, Target, Zap, Users } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, ReferenceLine } from "recharts";
-import { EmptyState } from "@/components/EmptyState";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { useBenchmarkOptIn, useLeagueBenchmarks } from "@/hooks/use-benchmark";
 
@@ -29,6 +30,8 @@ interface MatchInfo {
 export default function TrendDashboard() {
   const { clubId } = useAuth();
   const { language } = useTranslation();
+  // Echte Ergebnisse und Ereignisse (Auswertungs-Engine) – unabhängig von der KI-Einschätzung
+  const { data: history, isLoading: historyLoading } = useClubHistory(clubId, 20);
 
   const { data: matches, isLoading: matchesLoading } = useQuery({
     queryKey: ["trend-matches", clubId],
@@ -148,18 +151,25 @@ export default function TrendDashboard() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold font-display">
-            {language === "de" ? "Match-Trends" : "Match Trends"}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <h1 className="font-display text-4xl font-bold leading-none">Trends</h1>
+          <p className="mt-2 text-[15px] text-muted-foreground">
             {language === "de"
-              ? "Entwicklung deines Teams über mehrere Spiele hinweg."
-              : "Your team's development across multiple matches."}
+              ? "Wie sich Ergebnisse, Chancen und wiederkehrende Muster über eure Spiele entwickeln."
+              : "How results, chances and recurring patterns develop across your matches."}
           </p>
         </div>
 
+        {historyLoading ? <SkeletonCard /> : <ResultsTrends history={history ?? []} />}
+
+        <section aria-labelledby="ai-trends-heading" className="space-y-4">
+          <div>
+            <h2 id="ai-trends-heading" className="font-display text-2xl font-semibold">KI-Einschätzung aus dem Video</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Dominanz und Tempo schätzt die KI aus den Videobildern. Das ist eine Einschätzung, keine Messung.
+            </p>
+          </div>
         {isLoading ? (
           <div className="grid md:grid-cols-2 gap-4">
             <SkeletonCard />
@@ -168,15 +178,11 @@ export default function TrendDashboard() {
             <SkeletonCard />
           </div>
         ) : !hasData ? (
-          <EmptyState
-            icon={<TrendingUp className="h-12 w-12 text-muted-foreground" />}
-            title={language === "de" ? "Noch nicht genug Daten" : "Not enough data yet"}
-            description={
-              language === "de"
-                ? "Mindestens 2 analysierte Spiele werden benötigt, um Trends anzuzeigen."
-                : "At least 2 analyzed matches are needed to show trends."
-            }
-          />
+          <p className="max-w-prose text-[15px] text-muted-foreground">
+            {language === "de"
+              ? "Für die KI-Einschätzung braucht es mindestens 2 per Video analysierte Spiele."
+              : "The AI assessment needs at least 2 video-analysed matches."}
+          </p>
         ) : (
           <>
             {/* Dominance + Tempo trend */}
@@ -383,6 +389,7 @@ export default function TrendDashboard() {
             <LeagueBenchmarkSection language={language} trendData={trendData} />
           </>
         )}
+        </section>
       </div>
     </AppLayout>
   );

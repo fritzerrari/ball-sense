@@ -1,6 +1,6 @@
 import AppLayout from "@/components/AppLayout";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { useState, useEffect, useRef, lazy, Suspense, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, lazy, Suspense, type ReactNode } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   ArrowLeft, Brain, Lightbulb, Target, Shield, Zap,
@@ -42,6 +42,9 @@ import OpponentDNA from "@/components/OpponentDNA";
 import TrainingMicroCycle from "@/components/TrainingMicroCycle";
 import { ReportScoreboard } from "@/components/matchday/ReportScoreboard";
 import { ReportStory } from "@/components/matchday/ReportStory";
+import { MatchNumbersBoard } from "@/components/matchday/MatchNumbersBoard";
+import { useClubHistory, useMatchNumbers } from "@/hooks/use-match-engine";
+import { compareToAverage } from "@/lib/engine/match-engine";
 import ChanceQualityPanel from "@/components/ChanceQualityPanel";
 import TacticalBlueprintBoard from "@/components/TacticalBlueprintBoard";
 import ShapeRecommendationCard from "@/components/ShapeRecommendationCard";
@@ -135,9 +138,17 @@ function resolveActiveJob(jobs: AnalysisJob[] | null | undefined): AnalysisJob |
 export default function MatchReport() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { clubName, clubLogoUrl } = useAuth();
+  const { clubId, clubName, clubLogoUrl } = useAuth();
   const { data: match, isLoading } = useMatch(id);
   const { data: matchEvents } = useMatchEvents(id);
+  // Auswertungs-Engine: Zahlen aus erfassten Ereignissen + Vergleich mit früheren Spielen
+  const numbers = useMatchNumbers(matchEvents, { us: match?.home_score, them: match?.away_score });
+  const { data: clubHistory } = useClubHistory(clubId);
+  const comparisons = useMemo(() => {
+    if (!numbers || !match) return [];
+    const previous = (clubHistory ?? []).filter((h) => h.id !== match.id && h.date <= match.date).map((h) => h.numbers);
+    return compareToAverage(numbers, previous);
+  }, [numbers, clubHistory, match]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const { hasAccess: hasHighlights } = useModuleAccess("video_highlights");
   const { data: opponentProfile } = useOpponentHistory(match?.away_club_name);
@@ -467,7 +478,12 @@ export default function MatchReport() {
                 date={match.date}
                 kickoff={match.kickoff}
                 rating={matchRating && typeof matchRating === "object" ? matchRating : null}
-                momentum={Array.isArray(momentumData) ? momentumData : []}
+                momentum={numbers && numbers.momentum.length > 0 ? numbers.momentum : Array.isArray(momentumData) ? momentumData : []}
+                momentumSource={
+                  numbers && numbers.momentum.length > 0
+                    ? `aus ${numbers.evidence.n} erfassten Ereignissen`
+                    : "als KI-Schätzung aus dem Video"
+                }
                 goals={(matchEvents ?? [])
                   .filter((e) => e.event_type === "goal" || e.event_type === "conceded_goal")
                   .map((e) => ({
@@ -489,6 +505,12 @@ export default function MatchReport() {
                 onOpenTab={openTab}
               />
             </Safe>
+
+            {numbers && (
+              <Safe label="Spiel in Zahlen">
+                <MatchNumbersBoard numbers={numbers} comparisons={comparisons} />
+              </Safe>
+            )}
 
             {/* TAB NAVIGATION */}
             <div ref={tabsRef} className="scroll-mt-20 pt-2">

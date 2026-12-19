@@ -15,7 +15,7 @@ export interface GoalMark {
  * Spielverlauf-Leiste: Druckphasen als Fläche (oben = wir, unten = Gegner)
  * und Tore als Punkte auf einer 90-Minuten-Achse.
  */
-export function MatchFlowStrip({ momentum, goals }: { momentum: FlowPoint[]; goals: GoalMark[] }) {
+export function MatchFlowStrip({ momentum, goals, sourceLabel }: { momentum: FlowPoint[]; goals: GoalMark[]; sourceLabel?: string }) {
   const clipId = useId().replace(/:/g, "");
   const points = momentum
     .filter((p) => Number.isFinite(p.minute) && Number.isFinite(p.score))
@@ -41,6 +41,7 @@ export function MatchFlowStrip({ momentum, goals }: { momentum: FlowPoint[]; goa
         <span className="font-display text-lg font-semibold">Spielverlauf</span>
         <span className="text-xs text-muted-foreground">oben wir am Drücker, unten der Gegner</span>
       </figcaption>
+      {sourceLabel && points.length > 0 && <p className="-mt-1 text-xs text-muted-foreground">Druckverlauf {sourceLabel}</p>}
       <p className="sr-only">
         {ours.length ? `Unsere Tore: ${describe(ours)}. ` : ""}
         {theirs.length ? `Gegentore: ${describe(theirs)}.` : ""}

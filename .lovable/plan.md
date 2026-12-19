@@ -1,3 +1,8 @@
+> **Status Dezember 2026: Dieser Plan ist abgelöst.** Umgesetzt wurde der Fahrplan „Marktreife“ über GitHub
+> (Phase 1 Sicherheit, Design „Matchday“, Phase 2 App-Rahmen mit 5 Bereichen, Phase 3 Auswertungs-Engine).
+> `MissionControl.tsx` und die alte Sidebar werden nicht mehr verwendet. Aktueller Stand: siehe
+> `.lovable/memory/architecture/app-shell-and-navigation.md` und `.lovable/memory/features/match-engine.md`.
+
 
 # Plan: U19 Viktoria Live-Daten + Coach Mission Control UX
 
