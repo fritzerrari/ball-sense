@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Video, Square, CheckCircle2, Loader2, Camera, ImageIcon, Clock, FileText, Eye, Pause, Play, CloudUpload, Wifi, Maximize2, UserCheck, Users } from "lucide-react";
+import { Video, Square, CheckCircle2, Loader2, Camera, ImageIcon, FileText, Eye, Pause, Play, CloudUpload, Wifi, Maximize2, UserCheck, Users, LogOut, Hand, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { startLiveCapture } from "@/lib/frame-capture";
@@ -29,9 +29,22 @@ import {
   clearBackupAfterConfirmedUpload,
   uploadDirectCaptureToStorage,
   uploadErrorMessage,
+  type DeltaUploadResult,
 } from "@/lib/camera-upload";
+import RecordingAlerts from "@/components/recording/RecordingAlerts";
+import HelperSetup from "@/components/recording/HelperSetup";
+import { LeaveDialog, SecondHalfPrompt } from "@/components/recording/HelperPrompts";
+import ViewCheckCard from "@/components/recording/ViewCheckCard";
+import { FleetAlarmBanner, FleetChip, FleetSheet } from "@/components/recording/CameraFleetPanel";
+import { useCameraFleet } from "@/hooks/use-camera-fleet";
+import { useRecordingWatchdog, type WatchdogMode } from "@/hooks/use-recording-watchdog";
+import { broadcastCameraCommand } from "@/hooks/use-match-cameras";
+import { extractCommands, takeFresh, type QueuedCommand } from "@/lib/helper-commands";
+import { clockFromState, matchMinute, type HelperMatchState } from "@/lib/match-clock";
+import { isCameraRole, ROLE_COPY, type CameraRole } from "@/lib/camera-roles";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-type Phase = "code" | "restoring" | "setup" | "ready" | "recording" | "halftime_pause" | "stopped" | "analyzing" | "done";
+type Phase = "code" | "restoring" | "setup" | "ready" | "recording" | "halftime_pause" | "stopped" | "analyzing" | "done" | "events_only" | "left";
 type StoppedCapture = {
   frames: string[];
   timestamps: number[];
@@ -48,6 +61,9 @@ interface StoredSession {
   sessionToken: string;
   cameraIndex: number;
   createdAt: string;
+  /** Rolle und Name des Helfers, damit nach einem Neuladen alles vorausgefüllt ist. */
+  role?: CameraRole;
+  deviceLabel?: string;
 }
 
 function saveSession(data: StoredSession) {
@@ -71,6 +87,17 @@ function loadSession(): StoredSession | null {
 function clearSession() {
   try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch {}
 }
+
+function updateStoredSession(patch: Partial<StoredSession>) {
+  const stored = loadSession();
+  if (stored) saveSession({ ...stored, ...patch });
+}
+
+function vibrate(pattern: number | number[]) {
+  try { navigator.vibrate?.(pattern); } catch { /* nicht überall verfügbar */ }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Check if user is authenticated */
 function useIsAuthenticated() {
@@ -113,17 +140,17 @@ function HelperBackupStatus({
         error ? "border-destructive/60" : pending > 0 ? "border-warning/50" : "border-primary/40"
       } ${compact ? "max-w-[230px] px-2.5 py-1.5" : "w-full max-w-sm px-3 py-2"}`}
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-medium">
+      <div className="flex items-center gap-1.5 text-xs font-medium">
         <CloudUpload className={`h-3.5 w-3.5 shrink-0 ${error ? "text-destructive" : "text-primary"}`} />
         <span>{confirmed} bestätigt · {pending} ausstehend</span>
       </div>
       {error && (
         <div className="mt-1 space-y-1">
-          <p className="text-[10px] leading-snug text-destructive">{error}</p>
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-destructive">{error}</p>
+          <p className="text-xs leading-snug text-muted-foreground">
             Bilder bleiben lokal erhalten. Seite nicht schließen.
           </p>
-          <button type="button" onClick={onRetry} className="text-[10px] font-semibold text-primary underline">
+          <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline">
             Erneut sichern
           </button>
         </div>
@@ -180,6 +207,23 @@ export default function CameraTrackingPage() {
   const [eventLeadOnly, setEventLeadOnly] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState<string>("");
 
+  // ── Helfer-Paket ──
+  const [cameraRole, setCameraRole] = useState<CameraRole | null>(null);
+  const [matchState, setMatchState] = useState<HelperMatchState | null>(null);
+  const [pingAt, setPingAt] = useState<number | null>(null);
+  const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  const [secondHalfPending, setSecondHalfPending] = useState(false);
+  const [leftSummary, setLeftSummary] = useState<{ frames: number; pending: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [showHelperEvents, setShowHelperEvents] = useState(false);
+  const [showFleet, setShowFleet] = useState(false);
+  const phaseRef = useRef<Phase>(phase);
+  phaseRef.current = phase;
+  const lastCommandAtRef = useRef(0);
+  const lastThumbAtRef = useRef(0);
+  const heartbeatPhaseRef = useRef<string | null>(null);
+  const namesRequestedRef = useRef(false);
+
   useIsAuthenticated();
   const isHelper = !!sessionToken?.trim();
   const isTraining = matchType === "training";
@@ -188,6 +232,8 @@ export default function CameraTrackingPage() {
   const battery = useBatteryStatus();
   const batteryLevel = battery?.level ?? null;
   const severity = batterySeverity(battery);
+  const batteryLevelRef = useRef<number | null>(null);
+  batteryLevelRef.current = batteryLevel;
   const lastBatteryToastRef = useRef<{ low: number; critical: number }>({ low: 0, critical: 0 });
 
   // Pending-frame recovery state (recovered from IndexedDB on mount)
@@ -270,6 +316,8 @@ export default function CameraTrackingPage() {
         if (data.valid) {
           setMatchId(stored.matchId);
           setSessionToken(stored.sessionToken);
+          if (isCameraRole(stored.role)) setCameraRole(stored.role);
+          if (stored.deviceLabel) setDeviceLabel(stored.deviceLabel);
           setPhase("setup");
           toast.info("Session wiederhergestellt");
         } else {
@@ -284,7 +332,7 @@ export default function CameraTrackingPage() {
   }, [matchIdParam]);
 
   // ── Persist timing to DB ──
-  const updateMatchTiming = useCallback(async (fields: Record<string, string>) => {
+  const updateMatchTiming = useCallback(async (fields: Record<string, string | boolean>) => {
     if (!matchId) return;
     if (isHelper && sessionToken) {
       // Route through edge function for anonymous helpers
@@ -468,13 +516,28 @@ export default function CameraTrackingPage() {
     }
   }, []);
 
-  // ── Heartbeat for helpers (sends status + receives commands) ──
-  const sendHeartbeat = useCallback(async (currentPhase: string, currentFrameCount: number) => {
-    if (!isHelper || !matchId || !sessionToken) return;
+  // Wächter-Getter für den Heartbeat (der Wächter-Hook wird weiter unten angelegt).
+  const watchdogRef = useRef<{
+    getCondition: () => { condition: string; since: number | null };
+    getGapSummary: () => { count: number; total_sec: number; last?: { reason: string; started_at: number; seconds: number } };
+    resetGaps: () => void;
+  } | null>(null);
+
+  // ── Heartbeat für Helfer: Status melden, Befehle und Spielstand abholen ──
+  // Alle 15 Sekunden und sofort bei jedem Phasenwechsel. Vorschaubild höchstens
+  // einmal pro Minute (vorher bei jedem neuen Bild zusätzlich ein Heartbeat).
+  const sendHeartbeat = useCallback(async (currentPhase: string): Promise<Record<string, unknown> | null> => {
+    if (!isHelper || !matchId || !sessionToken) return null;
+    const now = Date.now();
+    const thumbPhase = currentPhase === "recording" || currentPhase === "ready" || currentPhase === "halftime_pause";
+    const wantThumb = thumbPhase && (heartbeatPhaseRef.current !== currentPhase || now - lastThumbAtRef.current >= 60_000);
+    const thumbnail = wantThumb ? captureThumbnail() : null;
+    if (thumbnail) lastThumbAtRef.current = now;
+    heartbeatPhaseRef.current = currentPhase;
+    const condition = watchdogRef.current?.getCondition();
+    const frameTotal = liveCaptureRef.current?.getFrameCount() ?? stoppedCaptureRef.current?.frames.length ?? 0;
+    const lastFrameAt = liveCaptureRef.current?.getLastFrameAt?.() ?? null;
     try {
-      const thumbnail = (currentPhase === "recording" || currentPhase === "ready" || currentPhase === "halftime_pause")
-        ? captureThumbnail()
-        : null;
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
         {
@@ -488,24 +551,26 @@ export default function CameraTrackingPage() {
             session_token: sessionToken,
             match_id: matchId,
             phase: currentPhase,
-            frame_count: currentFrameCount,
+            frame_count: frameTotal,
             ...(deviceLabel ? { device_label: deviceLabel } : {}),
+            ...(cameraRole ? { role: cameraRole } : {}),
             ...(thumbnail ? { thumbnail } : {}),
+            ...(condition && currentPhase === "recording"
+              ? { health: { condition: condition.condition, ...(condition.since ? { since: condition.since } : {}) } }
+              : {}),
+            ...(watchdogRef.current ? { gaps: watchdogRef.current.getGapSummary() } : {}),
+            ...(batteryLevelRef.current !== null ? { battery: batteryLevelRef.current } : {}),
+            ...(lastFrameAt ? { last_frame_at: lastFrameAt } : {}),
+            ...(!namesRequestedRef.current ? { want_names: true } : {}),
           }),
         },
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.transfer_authorized !== undefined) {
-          setTransferAuthorized(data.transfer_authorized);
-        }
-        return data.command as string | null;
-      }
+      if (!res.ok) return null;
+      return await res.json();
     } catch {
-      // Heartbeat failure is non-critical
+      return null; // Heartbeat-Fehler sind nicht kritisch, der nächste kommt in 15 s.
     }
-    return null;
-  }, [isHelper, matchId, sessionToken, captureThumbnail, deviceLabel]);
+  }, [isHelper, matchId, sessionToken, captureThumbnail, deviceLabel, cameraRole]);
 
   const clearCaptureIntervals = useCallback(() => {
     if (countIntervalRef.current) {
@@ -519,8 +584,8 @@ export default function CameraTrackingPage() {
   }, []);
 
   // ── Incremental delta upload during recording ──
-  const uploadDelta = useCallback(async () => {
-    if (!matchId || !isHelper || !sessionToken) return;
+  const uploadDelta = useCallback(async (): Promise<DeltaUploadResult | null> => {
+    if (!matchId || !isHelper || !sessionToken) return null;
     const result = await deltaCoordinatorRef.current!.flush(async (request, signal) => {
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
@@ -563,6 +628,7 @@ export default function CameraTrackingPage() {
         });
       }
     }
+    return result;
   }, [matchId, isHelper, sessionToken]);
 
   const startDeltaInterval = useCallback(() => {
@@ -575,30 +641,6 @@ export default function CameraTrackingPage() {
     clearCaptureIntervals();
     deltaCoordinatorRef.current?.cancel();
   }, [clearCaptureIntervals]);
-
-  // ── Heartbeat interval ──
-  useEffect(() => {
-    if (!isHelper || (phase !== "recording" && phase !== "halftime_pause" && phase !== "ready")) return;
-    
-    const fc = liveCaptureRef.current?.getFrameCount() ?? frameCount;
-    sendHeartbeat(phase, fc);
-
-    const interval = setInterval(async () => {
-      const currentFc = liveCaptureRef.current?.getFrameCount() ?? frameCount;
-      const cmd = await sendHeartbeat(phase, currentFc);
-      if (cmd === "stop") {
-        setShowStopConfirm(true);
-      } else if (cmd === "halftime" && phase === "recording") {
-        triggerHalftime();
-      } else if (cmd === "start" && (phase === "ready" || phase === "halftime_pause")) {
-        if (phase === "ready") startRecording();
-        else requestStartSecondHalf();
-      }
-    }, 10000);
-
-    heartbeatRef.current = interval;
-    return () => clearInterval(interval);
-  }, [isHelper, phase, frameCount]);
 
   const initCamera = useCallback(async (coverage: import("@/lib/types").FieldCoverage = "full") => {
     try {
@@ -660,6 +702,69 @@ export default function CameraTrackingPage() {
     }
   }, [ultraWide, matchId, isHelper]);
 
+  // ── Kamera neu starten (gleiches Video-Element → die laufende Bildaufnahme macht weiter) ──
+  const restartCamera = useCallback(async (): Promise<boolean> => {
+    const wasWide = ultraWide.wideAngleActive;
+    // Einen Stream, den der Weitwinkel-Hook nicht kennt (Rückfall-Kamera), vorher
+    // freigeben: Viele Handys erlauben nur einen Kamera-Stream gleichzeitig.
+    const previous = streamRef.current;
+    if (previous && previous !== ultraWide.getStream()) previous.getTracks().forEach((track) => track.stop());
+    let stream: MediaStream | null = null;
+    try {
+      stream = await ultraWide.initStream(undefined, { wide: wasWide });
+    } catch {
+      stream = null;
+    }
+    if (!stream) {
+      try {
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", ...LOW_POWER_CAMERA },
+          audio: false,
+        });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => { /* stumm & inline */ });
+        }
+      } catch {
+        return false;
+      }
+    }
+    streamRef.current = stream;
+    // Highlight-Puffer des Trainers hängt am alten Stream: neu verbinden.
+    if (hasHighlights && !isHelper && phaseRef.current === "recording") {
+      try { videoRecorderRef.current?.stop(); } catch { /* egal */ }
+      videoRecorderRef.current = startVideoRecorder(stream);
+    }
+    return true;
+  }, [ultraWide, hasHighlights, isHelper]);
+
+  /** Vor dem Start einer Halbzeit: lebt die Kamera noch? Sonst erst neu starten. */
+  const ensureCameraLive = useCallback(async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || track.readyState === "ended" || (videoRef.current?.videoWidth ?? 0) === 0) {
+      await restartCamera();
+    }
+  }, [restartCamera]);
+
+  const watchdogMode: WatchdogMode = phase === "recording"
+    ? "recording"
+    : phase === "ready" || phase === "halftime_pause" || phase === "stopped"
+      ? "standby"
+      : "off";
+  const watchdog = useRecordingWatchdog({
+    mode: watchdogMode,
+    videoRef,
+    getStream: () => streamRef.current,
+    getCapture: () => liveCaptureRef.current,
+    restartCamera,
+  });
+  watchdogRef.current = watchdog;
+
+  // Trainer-Übersicht über alle Helfer-Handys (ein Abo für Alarm, Knopf und Liste).
+  const fleetState = useCameraFleet(!isHelper ? matchId : null, phase);
+  const fleetAlarmKey = fleetState.alarm.level === "alarm" ? fleetState.alarm.key : "";
+
   const startRecording = useCallback(() => {
     clearCaptureIntervals();
     deltaCoordinatorRef.current?.cancel();
@@ -687,18 +792,21 @@ export default function CameraTrackingPage() {
     setElapsedSeconds(0);
     setDeltaFailures(0);
     setBackupError(null);
+    watchdogRef.current?.resetGaps();
     if (navigator.vibrate) navigator.vibrate(50);
 
     updateMatchTiming({
       recording_started_at: now,
       h1_started_at: now,
     });
+    // Trainer startet: bereite Helfer-Handys starten automatisch mit.
+    if (!isHelper && matchId) void broadcastCameraCommand(matchId, "start", ["ready"]);
 
     countIntervalRef.current = setInterval(() => {
       setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
     }, 5000);
     startDeltaInterval();
-  }, [hasHighlights, isHelper, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, phase]);
+  }, [hasHighlights, isHelper, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, phase, matchId]);
 
   const handleSetupComplete = useCallback(async (coverage: import("@/lib/types").FieldCoverage, leadOnly: boolean, label: string) => {
     setEventLeadOnly(leadOnly);
@@ -805,9 +913,88 @@ export default function CameraTrackingPage() {
 
     return { job_id: job.id };
   }, [matchId, recordingStartTime]);
+  /**
+   * Helfer: Aufnahme anhalten und die restlichen Bilder über die laufende
+   * Delta-Sicherung schicken, ohne eigenen Analyseauftrag. Vorher startete jedes
+   * Helfer-Handy bei Halbzeit und Stopp eine eigene Analyse; deren Aufräumen
+   * löschte mitten im Spiel die Bilder und Sitzungen aller anderen Kameras.
+   */
+  const secureHelperFrames = useCallback(async (): Promise<{ frames: number; pending: number }> => {
+    if (!matchId) return { frames: 0, pending: 0 };
+    const current = phaseRef.current;
+    let snapshot: { frames: string[]; timestamps: number[] } | null = null;
+    if (current === "recording" && liveCaptureRef.current) {
+      const result = liveCaptureRef.current.stop();
+      snapshot = { frames: result.frames, timestamps: result.timestamps };
+      clearCaptureIntervals();
+    } else if (current === "stopped" && stoppedCaptureRef.current) {
+      const stopped = stoppedCaptureRef.current;
+      snapshot = { frames: stopped.frames, timestamps: stopped.timestamps };
+      // Gestoppte Aufnahme wieder an die Sicherung hängen, ab dem bestätigten Stand.
+      deltaCoordinatorRef.current?.beginCapture({
+        getFrameCount: () => stopped.frames.length,
+        getNewFramesSince: (index) => stopped.frames.slice(index),
+        getNewTimestampsSince: (index) => stopped.timestamps.slice(index),
+      }, { resetChunk: false, initialCursor: Math.min(syncedFrames, stopped.frames.length) });
+    }
+
+    let pending = 0;
+    if (snapshot && snapshot.frames.length > 0) {
+      // Erst lokal sichern (falls das Netz weg ist), dann hochladen.
+      await persistFrames({
+        matchId,
+        sessionToken: isHelper ? sessionToken : undefined,
+        cameraIndex: 0,
+        halfNumber,
+        frames: snapshot.frames,
+        timestamps: snapshot.timestamps,
+        startedAt: snapshot.timestamps[0] ?? recordingStartTime ?? Date.now(),
+      });
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const result = await uploadDelta();
+        if (!result || result.status === "idle") { pending = 0; break; }
+        pending = result.pendingFrames;
+        if (result.status === "confirmed" && result.pendingFrames === 0) break;
+        if (result.status === "busy") { await sleep(1500); continue; }
+        if (result.status === "stale") break;
+        if (result.status === "error") {
+          if (attempt >= 2) break;
+          await sleep(2000);
+        }
+      }
+      if (pending === 0) await clearPersistedFrames();
+    }
+    deltaCoordinatorRef.current?.cancel();
+    stoppedCaptureRef.current = null;
+    liveCaptureRef.current = null;
+    return { frames: snapshot?.frames.length ?? 0, pending };
+  }, [matchId, isHelper, sessionToken, halfNumber, recordingStartTime, syncedFrames, uploadDelta, clearPersistedFrames, clearCaptureIntervals]);
+
   // ── Halftime: upload first half, pause, keep camera stream alive ──
   const triggerHalftime = useCallback(async () => {
     if (!matchId || !liveCaptureRef.current || uploading) return;
+    if (isHelper) {
+      // Helfer: Bilder der 1. Halbzeit über die Delta-Sicherung, die Analyse startet der Trainer.
+      setUploading(true);
+      const result = await secureHelperFrames();
+      setUploading(false);
+      setPhase("halftime_pause");
+      setHalfNumber(2);
+      setFrameCount(0);
+      setSyncedFrames(0);
+      setDeltaFailures(0);
+      vibrate([50, 100, 50]);
+      if (result.pending > 0) {
+        toast.warning(`${result.pending} Bilder warten noch auf Internet`, {
+          description: "Sie bleiben auf diesem Handy gesichert und werden nachgeladen.",
+        });
+      } else {
+        toast.success("1. Halbzeit gesichert. Zur 2. Halbzeit meldet sich dein Handy.");
+      }
+      return;
+    }
+    // Trainer drückt Halbzeit: alle filmenden Helfer-Handys gehen mit in die Pause.
+    void broadcastCameraCommand(matchId, "halftime", ["recording"]);
 
     const captureResult = liveCaptureRef.current.stop();
     liveCaptureRef.current = null;
@@ -876,7 +1063,7 @@ export default function CameraTrackingPage() {
     } finally {
       setUploading(false);
     }
-  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, uploading, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, recordingStartTime, sessionToken, clearPersistedFrames]);
+  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, uploading, updateMatchTiming, clearCaptureIntervals, startDeltaInterval, recordingStartTime, sessionToken, clearPersistedFrames, secureHelperFrames]);
 
   // ── Auto-detect side swap by comparing average player x-positions ──
   // Heuristic: query latest frame_positions before pause; if home avg-x is now in opposite half, suggest swap.
@@ -916,7 +1103,10 @@ export default function CameraTrackingPage() {
   }, [detectSideSwap]);
 
   // ── Start second half (called after side-swap dialog confirms) ──
-  const startSecondHalf = useCallback(async (sidesSwapped: boolean) => {
+  const startSecondHalf = useCallback(async (sidesSwapped: boolean | null) => {
+    setSecondHalfPending(false);
+    // Nach der Pause ist die Kamera oft schon vom System beendet worden.
+    await ensureCameraLive();
     clearCaptureIntervals();
     deltaCoordinatorRef.current?.cancel();
     resumedDurationRef.current = 0;
@@ -940,38 +1130,29 @@ export default function CameraTrackingPage() {
     setBackupError(null);
     if (navigator.vibrate) navigator.vibrate(50);
 
-    updateMatchTiming({ h2_started_at: now });
-    if (matchId && !isHelper) {
-      const { error } = await supabase.from("matches").update({ h2_sides_swapped: sidesSwapped } as any).eq("id", matchId);
-      if (error) toast.warning("Seitenwechsel konnte nicht gespeichert werden", { description: error.message });
-    } else if (matchId && isHelper && sessionToken) {
-      try {
-        await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-            },
-            body: JSON.stringify({
-              action: "update-timing",
-              session_token: sessionToken,
-              match_id: matchId,
-              timing: { h2_sides_swapped: sidesSwapped },
-            }),
-          },
-        );
-      } catch { /* non-critical */ }
+    if (isHelper) {
+      // Ein Aufruf: Der Server übernimmt Anpfiff und Seitenwechsel nur, wenn noch niemand die 2. Halbzeit gestartet hat.
+      updateMatchTiming({ h2_started_at: now, ...(sidesSwapped !== null ? { h2_sides_swapped: sidesSwapped } : {}) });
+    } else {
+      updateMatchTiming({ h2_started_at: now });
+      if (matchId && sidesSwapped !== null) {
+        const { error } = await supabase.from("matches").update({ h2_sides_swapped: sidesSwapped } as any).eq("id", matchId);
+        if (error) toast.warning("Seitenwechsel konnte nicht gespeichert werden", { description: error.message });
+      }
+      // Helfer-Handys in der Pause bekommen die Aufforderung zur 2. Halbzeit.
+      if (matchId) void broadcastCameraCommand(matchId, "start", ["halftime_pause", "ready"]);
     }
 
-    toast.success(sidesSwapped ? "2. Halbzeit gestartet — Seiten getauscht ↔" : "2. Halbzeit gestartet — gleiche Seiten");
+    toast.success(
+      sidesSwapped === null ? "2. Halbzeit läuft — du filmst wieder"
+        : sidesSwapped ? "2. Halbzeit gestartet — Seiten getauscht ↔" : "2. Halbzeit gestartet — gleiche Seiten",
+    );
 
     countIntervalRef.current = setInterval(() => {
       setFrameCount(liveCaptureRef.current?.getFrameCount() ?? 0);
     }, 5000);
     startDeltaInterval();
-  }, [hasHighlights, isHelper, updateMatchTiming, matchId, sessionToken, clearCaptureIntervals, startDeltaInterval]);
+  }, [hasHighlights, isHelper, updateMatchTiming, matchId, clearCaptureIntervals, startDeltaInterval, ensureCameraLive]);
 
   const requestStop = useCallback(() => {
     if (!canStopRecording(frameCount)) {
@@ -1066,6 +1247,10 @@ export default function CameraTrackingPage() {
     const captureResult = stoppedCaptureRef.current;
     const phaseStr = captureResult.phaseStr;
     const now = new Date().toISOString();
+    // Trainer beendet das Spiel: Helfer-Handys sichern ihre Bilder und beenden die Aufnahme.
+    if (!isHelper && phaseStr !== "h1") {
+      void broadcastCameraCommand(matchId, "stop", ["recording", "halftime_pause", "stopped", "ready"]);
+    }
     const timingFields: Record<string, string> = { recording_ended_at: now };
     if (phaseStr === "h2") timingFields.h2_ended_at = now;
     else timingFields.h1_ended_at = now;
@@ -1104,6 +1289,7 @@ export default function CameraTrackingPage() {
       if (videoRef.current) videoRef.current.srcObject = null;
       setPhase("done");
       clearSession();
+      if (isHelper) void sendHeartbeat("done");
       toast.success("Aufnahme sicher hochgeladen — Analyseauftrag bestätigt");
     } catch (err: unknown) {
       const message = uploadErrorMessage(err);
@@ -1115,7 +1301,158 @@ export default function CameraTrackingPage() {
         duration: 9000,
       });
     }
-  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, updateMatchTiming, clearPersistedFrames]);
+  }, [matchId, isHelper, uploadViaEdgeFunction, uploadDirect, updateMatchTiming, clearPersistedFrames, sendHeartbeat]);
+
+  // ── Helfer: Einrichtung abgeschlossen (Rolle, Name) ──
+  const handleHelperSetup = useCallback(async (role: CameraRole, label: string) => {
+    setCameraRole(role);
+    setDeviceLabel(label);
+    updateStoredSession({ role, deviceLabel: label });
+    if (role === "events") {
+      // Ereignis-Helfer filmen nicht: keine Kamera, nur Tippen.
+      setPhase("events_only");
+      return;
+    }
+    await initCamera("full");
+  }, [initCamera]);
+
+  /**
+   * Stopp vom Trainer: ohne Rückfrage sichern und beenden (Eltern sollen nichts
+   * bestätigen müssen). Kein eigener Analyseauftrag: Die Analyse des Trainers
+   * führt alle Kameras zusammen.
+   */
+  const remoteStop = useCallback(async () => {
+    const current = phaseRef.current;
+    if (current !== "recording" && current !== "stopped") return;
+    setLeaving(true);
+    const result = await secureHelperFrames();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setLeaving(false);
+    setPhase("done");
+    await sendHeartbeat("done");
+    if (result.pending === 0) clearSession();
+    else toast.warning(`${result.pending} Bilder warten noch auf Internet`, { description: "Seite später erneut öffnen, dann werden sie nachgeladen." });
+  }, [secureHelperFrames, sendHeartbeat]);
+
+  /** Stopp während Pause oder vor dem Start: nichts mehr hochzuladen. */
+  const finishWithoutUpload = useCallback(() => {
+    clearCaptureIntervals();
+    deltaCoordinatorRef.current?.cancel();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setSecondHalfPending(false);
+    setPhase("done");
+    clearSession();
+    void sendHeartbeat("done");
+  }, [clearCaptureIntervals, sendHeartbeat]);
+
+  /** „Weiterfilmen“ in der Aufforderung zur 2. Halbzeit. */
+  const continueSecondHalf = useCallback(() => {
+    setSecondHalfPending(false);
+    // Läuft die 2. Halbzeit laut Server schon, entscheidet der Trainer den Seitenwechsel.
+    if (matchState?.h2_started_at) void startSecondHalf(null);
+    else void requestStartSecondHalf();
+  }, [matchState?.h2_started_at, startSecondHalf, requestStartSecondHalf]);
+
+  /** „Ich muss los“: Bilder sichern, Trainer informieren, Kamera aus. */
+  const leaveMatch = useCallback(async () => {
+    if (!matchId) return;
+    setShowLeaveDialog(false);
+    setSecondHalfPending(false);
+    setLeaving(true);
+    const result = await secureHelperFrames();
+    await sendHeartbeat("left");
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setLeftSummary(result);
+    setLeaving(false);
+    setPhase("left");
+    if (result.pending === 0) clearSession();
+  }, [matchId, secureHelperFrames, sendHeartbeat]);
+
+  // Befehle des Trainers nacheinander ausführen (jede Kennung genau einmal).
+  const runCommands = useCallback(async (commands: QueuedCommand[]) => {
+    for (const command of commands) {
+      const current = phaseRef.current;
+      if (command.c === "ping") {
+        setPingAt(Date.now());
+        vibrate([200, 100, 200, 100, 200]);
+      } else if (command.c === "halftime" && current === "recording") {
+        await triggerHalftime();
+      } else if (command.c === "start") {
+        if (current === "ready" && transferAuthorized) startRecording();
+        else if (current === "halftime_pause") setSecondHalfPending(true);
+      } else if (command.c === "stop") {
+        if (current === "recording" || current === "stopped") await remoteStop();
+        else if (current === "halftime_pause" || current === "ready" || current === "events_only") finishWithoutUpload();
+      }
+    }
+  }, [triggerHalftime, startRecording, transferAuthorized, remoteStop, finishWithoutUpload]);
+
+  const applyHeartbeat = useCallback((data: Record<string, unknown> | null) => {
+    if (!data) return;
+    if (typeof data.transfer_authorized === "boolean") setTransferAuthorized(data.transfer_authorized);
+    const state = data.match_state as HelperMatchState | null | undefined;
+    if (state && typeof state === "object") {
+      setMatchState(state);
+      if (typeof state.event_lead_only === "boolean") setEventLeadOnly(state.event_lead_only);
+      if (state.away_club_name) setAwayTeamName(state.away_club_name);
+      if ("home_club_name" in state) {
+        namesRequestedRef.current = true;
+        if (state.home_club_name) setHomeTeamName(state.home_club_name);
+      }
+    }
+    const { fresh, lastSeenAt } = takeFresh(extractCommands(data), lastCommandAtRef.current);
+    lastCommandAtRef.current = lastSeenAt;
+    if (fresh.length > 0) void runCommandsRef.current(fresh);
+  }, []);
+
+  const sendHeartbeatRef = useRef(sendHeartbeat);
+  sendHeartbeatRef.current = sendHeartbeat;
+  const applyHeartbeatRef = useRef(applyHeartbeat);
+  applyHeartbeatRef.current = applyHeartbeat;
+  const runCommandsRef = useRef(runCommands);
+  runCommandsRef.current = runCommands;
+
+  // ── Heartbeat-Takt: sofort bei Phasenwechsel, dann alle 15 Sekunden ──
+  useEffect(() => {
+    const active = isHelper && (phase === "ready" || phase === "recording" || phase === "halftime_pause"
+      || phase === "stopped" || phase === "events_only");
+    if (!active) return;
+    let cancelled = false;
+    const beat = async () => {
+      const data = await sendHeartbeatRef.current(phaseRef.current);
+      if (!cancelled) applyHeartbeatRef.current(data);
+    };
+    void beat();
+    const interval = setInterval(() => { void beat(); }, 15_000);
+    heartbeatRef.current = interval;
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [isHelper, phase]);
+
+  // Rückfall, falls der Befehl verloren ging: Läuft laut Server die 2. Halbzeit, Aufforderung zeigen.
+  useEffect(() => {
+    if (!isHelper || phase !== "halftime_pause") return;
+    if (matchState?.h2_started_at && Number.isFinite(Date.parse(matchState.h2_started_at))) setSecondHalfPending(true);
+  }, [isHelper, phase, matchState?.h2_started_at]);
+
+  // Anstupsen nach 20 Sekunden ausblenden.
+  useEffect(() => {
+    if (!pingAt) return;
+    const timer = setTimeout(() => setPingAt(null), 20_000);
+    return () => clearTimeout(timer);
+  }, [pingAt]);
+
+  // Spielminute für Helfer nach dem Anpfiff des Spiels, nicht nach dem eigenen Start.
+  const helperClock = isHelper ? clockFromState(matchState) : null;
+  const getHelperMinute = useCallback(
+    () => matchMinute(Date.now(), helperClock, { startMs: recordingStartTime, half: halfNumber }),
+    [helperClock?.h1StartMs, helperClock?.h2StartMs, recordingStartTime, halfNumber], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // Code entry or restoring phase
   if (phase === "code" || phase === "restoring") {
@@ -1151,13 +1488,45 @@ export default function CameraTrackingPage() {
           userName={isHelper ? (deviceLabel || "Helfer-Kamera") : (deviceLabel || "Trainer")}
         />
       )}
-      <RecordingGuard isRecording={phase === "recording"} frameCount={frameCount} />
+      <RecordingGuard
+        isRecording={phase === "recording" || phase === "events_only"}
+        lockOrientation={phase === "recording"}
+        frameCount={frameCount}
+      />
+      {!isHelper && matchId && (
+        <FleetSheet
+          state={fleetState}
+          open={showFleet}
+          onOpenChange={setShowFleet}
+          trainerPhase={phase}
+          own={{
+            label: deviceLabel,
+            frames: frameCount,
+            gapCount: watchdog.gapSummary.count,
+            gapSeconds: watchdog.gapSummary.total_sec,
+          }}
+        />
+      )}
+      <LeaveDialog
+        open={showLeaveDialog}
+        onOpenChange={setShowLeaveDialog}
+        onConfirm={() => { void leaveMatch(); }}
+        pendingFrames={Math.max(0, (liveCaptureRef.current?.getFrameCount() ?? stoppedCaptureRef.current?.frames.length ?? 0) - syncedFrames)}
+      />
       <RecordingPowerSaver
         active={phase === "recording"}
         confirmed={syncedFrames}
         pending={pendingBackupFrames}
         error={backupError}
         onDimChange={setPreviewDimmed}
+        autoDim={!isHelper || cameraRole !== "scenes"}
+        wakeKey={[
+          pingAt ?? "",
+          watchdog.frozenWarning ? "frozen" : "",
+          watchdog.needsTap ? "tap" : "",
+          watchdog.recovered?.at ?? "",
+          fleetAlarmKey,
+        ].join("|").replace(/^\|+$/, "")}
       />
       <StopConfirmDialog
         open={showStopConfirm}
@@ -1178,16 +1547,18 @@ export default function CameraTrackingPage() {
         <video ref={videoRef} className={`absolute inset-0 w-full h-full object-cover ${previewDimmed ? "opacity-0" : ""}`} playsInline muted autoPlay />
 
         {/* Persistent role/device badge — visible in all live phases so trainer & helpers always know who is who */}
-        {(phase === "ready" || phase === "recording" || phase === "halftime_pause" || phase === "stopped") && (
+        {(phase === "ready" || phase === "halftime_pause" || phase === "stopped") && (
           <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-            <div className={`flex items-center gap-1.5 rounded-full px-3 py-1 backdrop-blur-md border text-[10px] font-semibold shadow-lg ${
+            <div className={`flex items-center gap-1.5 rounded-full px-3 py-1 backdrop-blur-md border text-xs font-semibold shadow-lg ${
               isHelper
                 ? "bg-accent/80 border-accent-foreground/20 text-accent-foreground"
                 : "bg-primary/85 border-primary-foreground/20 text-primary-foreground"
             }`}>
-              {isHelper ? <Users className="h-3 w-3" /> : <UserCheck className="h-3 w-3" />}
+              {isHelper
+                ? (cameraRole === "scenes" ? <Heart className="h-3.5 w-3.5" aria-hidden /> : <Users className="h-3.5 w-3.5" aria-hidden />)
+                : <UserCheck className="h-3.5 w-3.5" aria-hidden />}
               <span>
-                {isHelper ? "Helfer-Kamera" : "Trainer-Gerät · führend"}
+                {isHelper ? (cameraRole ? ROLE_COPY[cameraRole].short : "Helfer-Kamera") : "Trainer · Hauptkamera"}
               </span>
               {deviceLabel && (
                 <>
@@ -1202,7 +1573,7 @@ export default function CameraTrackingPage() {
         {phase === "setup" && (
           <>
             {pendingRecovery && (
-              <div className="absolute top-4 left-4 right-4 z-40 rounded-lg border border-warning/50 bg-warning/10 backdrop-blur p-3 space-y-2">
+              <div className="absolute top-4 left-4 right-4 z-[60] rounded-lg border border-warning/50 bg-background/95 backdrop-blur p-3 space-y-2">
                 <p className="text-sm font-semibold text-warning">
                   🛟 {pendingRecovery.frameCount} ungesicherte Frames gefunden
                 </p>
@@ -1221,28 +1592,40 @@ export default function CameraTrackingPage() {
               </div>
             )}
             <BatteryWarning variant="panel" className="absolute bottom-24 left-4 right-4 z-30" />
-            <CameraSetupOverlay
-              onDismiss={() => initCamera("full")}
-              onStart={handleSetupComplete}
-              showEventLeadToggle={!isHelper}
-              isTrainer={!isHelper}
-            />
+            {isHelper ? (
+              <HelperSetup
+                initialRole={cameraRole}
+                eventLeadOnly={eventLeadOnly}
+                onStart={(role, label) => { void handleHelperSetup(role, label); }}
+              />
+            ) : (
+              <CameraSetupOverlay
+                onDismiss={() => initCamera("full")}
+                onStart={handleSetupComplete}
+                showEventLeadToggle={!isHelper}
+                isTrainer={!isHelper}
+              />
+            )}
           </>
         )}
 
         {phase === "ready" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/70 gap-4 px-6">
-            <Camera className="h-14 w-14 md:h-16 md:w-16" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/90 gap-3 px-6 pt-16 pb-4 overflow-y-auto bg-gradient-to-b from-black/60 via-black/40 to-black/60">
+            <Camera className="h-12 w-12 md:h-16 md:w-16" aria-hidden />
             <p className="text-base md:text-lg font-medium text-center">Kamera bereit</p>
-            <p className="text-xs md:text-sm text-white/40 text-center">
-              <ImageIcon className="inline h-3 w-3 mr-1" />
-              Alle 30 Sek. wird ein Standbild erfasst
+            <p className="text-xs md:text-sm text-white/75 text-center">
+              <ImageIcon className="inline h-3.5 w-3.5 mr-1" aria-hidden />
+              Die App macht automatisch Standbilder, bei viel Bewegung öfter.
             </p>
             {/* Landscape orientation hint */}
             <div className="flex items-center gap-2 bg-white/10 rounded-full px-4 py-2 border border-white/20">
-              <span className="text-lg">📱↔️</span>
-              <span className="text-xs text-white/60">Querformat empfohlen</span>
+              <span className="text-lg" aria-hidden>📱↔️</span>
+              <span className="text-xs text-white/80">Querformat empfohlen</span>
             </div>
+            {/* Hauptkamera-Check: ist das ganze Feld drauf? (Trainer-Handy oder Helfer mit Rolle „Ganzes Feld“) */}
+            {(!isHelper || cameraRole === "overview") && (
+              <ViewCheckCard matchId={matchId} sessionToken={isHelper ? sessionToken : null} videoRef={videoRef} />
+            )}
             {/* Wide-angle toggle — uses zoom-API or device cycling */}
             <button
               onClick={async () => {
@@ -1255,7 +1638,7 @@ export default function CameraTrackingPage() {
                 }
               }}
               disabled={ultraWide.switching || !ultraWide.wideAngleSupported}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 border transition-colors ${
+              className={`flex min-h-11 items-center gap-2 rounded-full px-4 border transition-colors ${
                 ultraWide.wideAngleSupported
                   ? "bg-white/10 hover:bg-white/20 border-white/20"
                   : "bg-white/5 border-white/10 opacity-50"
@@ -1321,7 +1704,8 @@ export default function CameraTrackingPage() {
                     }
                   }}
                   disabled={ultraWide.switching}
-                  className="bg-black/70 hover:bg-black/80 rounded-full px-3 py-1.5 flex items-center gap-1.5 transition-colors"
+                  className="bg-black/70 hover:bg-black/80 rounded-full px-3 min-h-11 flex items-center gap-1.5 transition-colors"
+                  aria-label={`Objektiv wechseln, aktuell ${ultraWide.currentCameraLabel()}`}
                 >
                   <Maximize2 className="h-3 w-3 text-white" />
                   <span className="text-xs text-white font-bold font-mono">
@@ -1330,10 +1714,11 @@ export default function CameraTrackingPage() {
                 </button>
               )}
               <div className="bg-black/60 rounded-full px-3 py-1.5">
-                <span className="text-xs text-white font-medium">{frameCount} Frames</span>
+                <span className="text-xs text-white font-medium">{frameCount} {frameCount === 1 ? "Bild" : "Bilder"}</span>
               </div>
               <BatteryWarning variant="pill" />
-              {isHelper && (
+              {/* Sicherungsstand nur bei Rückstand oder Fehler (sonst Platz fürs Bild) */}
+              {isHelper && (backupError || pendingBackupFrames >= 10) && (
                 <HelperBackupStatus
                   confirmed={syncedFrames}
                   pending={pendingBackupFrames}
@@ -1357,8 +1742,8 @@ export default function CameraTrackingPage() {
               </div>
             </div>
 
-            {/* Event quick bar — bottom center on mobile for thumb access */}
-            {matchId && (
+            {/* Event quick bar — bottom center on mobile for thumb access (Helfer nutzen die große Karte unten) */}
+            {matchId && !isHelper && (
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0">
                 <MatchEventQuickBar
                   matchId={matchId}
@@ -1389,16 +1774,24 @@ export default function CameraTrackingPage() {
 
         {phase === "halftime_pause" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 gap-4">
-            <CheckCircle2 className="h-12 w-12 text-primary" />
+            <CheckCircle2 className="h-12 w-12 text-win" aria-hidden />
             <p className="text-lg font-semibold text-white">Halbzeit-Pause</p>
-            <p className="text-sm text-white/60 text-center px-8">
-              1. Halbzeit wurde bestätigt hochgeladen.<br />
-              Der Analyseauftrag wurde erstellt.
-            </p>
-            <Link to={`/matches/${matchId}/report`} className="flex items-center gap-2 bg-white/90 rounded-full px-4 py-2">
-              <Eye className="h-4 w-4 text-primary" />
-              <span className="text-sm text-primary font-medium">Ergebnisse ansehen</span>
-            </Link>
+            {isHelper ? (
+              <p className="text-sm text-white/85 text-center px-8 max-w-md">
+                Deine Bilder der 1. Halbzeit sind gesichert. Lass die Seite offen: Zur 2. Halbzeit vibriert dein Handy und zeigt einen großen Knopf.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-white/85 text-center px-8">
+                  1. Halbzeit wurde bestätigt hochgeladen.<br />
+                  Der Analyseauftrag wurde erstellt.
+                </p>
+                <Link to={`/matches/${matchId}/report`} className="flex min-h-11 items-center gap-2 bg-white/90 rounded-full px-4">
+                  <Eye className="h-4 w-4 text-ink" aria-hidden />
+                  <span className="text-sm text-ink font-medium">Ergebnisse ansehen</span>
+                </Link>
+              </>
+            )}
           </div>
         )}
 
@@ -1419,7 +1812,7 @@ export default function CameraTrackingPage() {
                 confirmed={syncedFrames}
                 pending={pendingBackupFrames}
                 error={backupError}
-                onRetry={() => { void finalizeStop(); }}
+                onRetry={() => setShowLeaveDialog(true)}
               />
             )}
             {isHelper && deltaFailures > 1 && (
@@ -1429,16 +1822,102 @@ export default function CameraTrackingPage() {
         )}
 
         {phase === "done" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/90 gap-4">
-            <CheckCircle2 className="h-16 w-16 text-primary" />
-            <p className="text-lg font-semibold">Upload bestätigt</p>
-            <p className="text-sm text-muted-foreground">Der Analyseauftrag wurde erfolgreich erstellt.</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/90 gap-4 px-6 text-center">
+            <CheckCircle2 className="h-16 w-16 text-primary" aria-hidden />
+            <p className="text-lg font-semibold">{isHelper ? "Danke fürs Filmen!" : "Upload bestätigt"}</p>
+            <p className="text-sm text-muted-foreground">
+              {isHelper ? "Deine Bilder sind gesichert und fließen in die Spielanalyse ein." : "Der Analyseauftrag wurde erfolgreich erstellt."}
+            </p>
           </div>
+        )}
+
+        {/* Ereignis-Helfer: keine Kamera, nur Tippen mit Spieluhr vom Trainer */}
+        {phase === "events_only" && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+            <Hand className="h-10 w-10 text-primary" aria-hidden />
+            <p className="font-display text-2xl font-semibold">Ereignis-Helfer</p>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {!matchState?.h1_started_at
+                ? "Wartet auf Anpfiff. Die Spieluhr startet mit der Aufnahme des Trainers."
+                : matchState.recording_ended_at || matchState.h2_ended_at
+                  ? "Spiel beendet. Danke!"
+                  : matchState.h1_ended_at && !matchState.h2_started_at
+                    ? "Halbzeit-Pause"
+                    : `Spielminute ${getHelperMinute().minute}'`}
+            </p>
+            {!transferAuthorized && (
+              <p className="flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Warte auf Freigabe vom Trainer …
+              </p>
+            )}
+            {eventLeadOnly && (
+              <p className="max-w-sm text-sm text-muted-foreground">Der Trainer tippt heute selbst. Du kannst die Seite schließen oder als Kamera helfen.</p>
+            )}
+          </div>
+        )}
+
+        {/* Helfer ist gegangen („Ich muss los“) */}
+        {phase === "left" && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+            <CheckCircle2 className="h-14 w-14 text-primary" aria-hidden />
+            <p className="font-display text-2xl font-semibold">Danke fürs Helfen!</p>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {leftSummary && leftSummary.frames > 0
+                ? `${leftSummary.frames} ${leftSummary.frames === 1 ? "Bild von dir fließt" : "Bilder von dir fließen"} in die Analyse ein. Der Trainer sieht, dass du gegangen bist.`
+                : "Der Trainer sieht, dass du gegangen bist."}
+            </p>
+            {leftSummary && leftSummary.pending > 0 && (
+              <p className="max-w-sm rounded-lg border border-warning/50 p-3 text-sm">
+                {leftSummary.pending} Bilder warten noch auf Internet. Sie sind auf diesem Handy gesichert und werden beim nächsten Öffnen dieser Seite automatisch nachgeladen.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => { setLeftSummary(null); setPhase("setup"); }}
+              className="inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold"
+            >
+              Doch weiter helfen
+            </button>
+          </div>
+        )}
+
+        {/* „Ich muss los“ läuft: Bilder werden gesichert */}
+        {leaving && (
+          <div className="absolute inset-0 z-[55] flex flex-col items-center justify-center gap-3 bg-ink/90 px-6 text-center text-chalk" role="status">
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden />
+            <p className="text-sm">Deine Bilder werden gesichert …</p>
+          </div>
+        )}
+
+        {/* Aufforderung zur 2. Halbzeit für Helfer-Handys */}
+        <SecondHalfPrompt
+          open={isHelper && phase === "halftime_pause" && secondHalfPending && !leaving}
+          onContinue={continueSecondHalf}
+          onLeave={() => setShowLeaveDialog(true)}
+        />
+
+        {/* Aufnahme-Wächter: Kamera neu gestartet, verdeckt, eingefroren; Trainer-Übersicht */}
+        {(phase === "ready" || phase === "recording" || phase === "halftime_pause" || phase === "stopped") && (
+          <RecordingAlerts
+            recording={phase === "recording"}
+            issue={watchdog.issue}
+            recovered={watchdog.recovered}
+            frozenWarning={watchdog.frozenWarning}
+            needsTap={watchdog.needsTap}
+            onRestart={() => { void watchdog.manualRestart(); }}
+            onDismissRecovered={watchdog.dismissRecovered}
+            pingAt={isHelper ? pingAt : null}
+            onDismissPing={() => setPingAt(null)}
+            extraBanners={!isHelper && matchId ? (
+              <FleetAlarmBanner state={fleetState} onOpen={() => setShowFleet(true)} />
+            ) : null}
+          />
         )}
       </div>
 
       {/* Helper-only big quick-event card — always visible during recording / halftime */}
-      {isHelper && matchId && (phase === "recording" || phase === "halftime_pause") && !eventLeadOnly && (
+      {/* Ereignis-Helfer: große Karte direkt sichtbar (kein Kamerabild) */}
+      {isHelper && matchId && !eventLeadOnly && phase === "events_only" && transferAuthorized && !!matchState?.h1_started_at && (
         <HelperQuickEvents
           matchId={matchId}
           sessionToken={sessionToken}
@@ -1447,30 +1926,67 @@ export default function CameraTrackingPage() {
           homeTeamName={homeTeamName}
           awayTeamName={awayTeamName}
           isTraining={isTraining}
+          getMinute={getHelperMinute}
         />
+      )}
+
+      {/* Filmende Helfer: Ereignisse in einem Blatt, damit das Kamerabild groß bleibt (Querformat) */}
+      {isHelper && matchId && !eventLeadOnly && phase === "recording" && (
+        <Sheet open={showHelperEvents} onOpenChange={setShowHelperEvents}>
+          <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-0 pt-8">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Ereignis tippen</SheetTitle>
+              <SheetDescription>Tor, Chance, Ecke oder Foul mit der aktuellen Spielminute speichern.</SheetDescription>
+            </SheetHeader>
+            <HelperQuickEvents
+              matchId={matchId}
+              sessionToken={sessionToken}
+              recordingStartTime={recordingStartTime}
+              halfNumber={halfNumber}
+              homeTeamName={homeTeamName}
+              awayTeamName={awayTeamName}
+              isTraining={isTraining}
+              getMinute={getHelperMinute}
+            />
+          </SheetContent>
+        </Sheet>
       )}
 
       <div className="safe-area-pad border-t border-border bg-background p-3 space-y-1.5">
         {phase === "ready" && (
-          <Button
-            onClick={() => { if (navigator.vibrate) navigator.vibrate(50); handleReadyStart(); }}
-            size="lg"
-            className="w-full gap-2 h-12 text-base active:scale-[0.97] transition-transform"
-            disabled={isHelper && !transferAuthorized}
-          >
-            <Video className="h-5 w-5" />
-            {isHelper && !transferAuthorized ? "Warte auf Freigabe…" : "Aufnahme starten"}
-          </Button>
+          <div className="flex gap-1.5">
+            {!isHelper && <FleetChip state={fleetState} trainerRecording={false} onOpen={() => setShowFleet(true)} />}
+            <Button
+              onClick={() => { if (navigator.vibrate) navigator.vibrate(50); handleReadyStart(); }}
+              size="lg"
+              className="flex-1 gap-2 h-12 text-base active:scale-[0.97] transition-transform"
+              disabled={isHelper && !transferAuthorized}
+            >
+              <Video className="h-5 w-5" />
+              {isHelper && !transferAuthorized ? "Warte auf Freigabe…" : "Aufnahme starten"}
+            </Button>
+          </div>
         )}
         {phase === "recording" && (
           <div className="flex gap-1.5">
+            {!isHelper && <FleetChip state={fleetState} trainerRecording onOpen={() => setShowFleet(true)} />}
+            {isHelper && !eventLeadOnly && (
+              <Button
+                onClick={() => setShowHelperEvents(true)}
+                variant="secondary"
+                className="flex-1 gap-1.5 h-12 text-sm"
+              >
+                <Hand className="h-4 w-4" aria-hidden />
+                Ereignis
+              </Button>
+            )}
             {/* Halftime button — hidden for training sessions */}
             {!isTraining && (
               <Button
                 onClick={triggerHalftime}
                 disabled={uploading || frameCount < 1}
                 variant="secondary"
-                className="flex-1 gap-1.5 h-10 text-sm border border-primary/30 bg-primary/10 hover:bg-primary/20"
+                className="flex-1 gap-1.5 h-12 text-sm border border-primary/30 bg-primary/10 hover:bg-primary/20"
               >
                 {uploading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1481,18 +1997,29 @@ export default function CameraTrackingPage() {
               </Button>
             )}
 
-            {/* Stop button */}
-            <Button
-              onClick={requestStop}
-              variant="destructive"
-              className={`gap-1.5 h-10 text-sm ${isTraining ? "flex-1" : "flex-1"}`}
-              disabled={!canStopRecording(frameCount)}
-            >
-              <Square className="h-4 w-4" />
-              {frameCount < RECOMMENDED_FRAMES
-                ? `Stopp (${frameCount})`
-                : "Stopp & Analyse"}
-            </Button>
+            {isHelper ? (
+              /* Helfer beenden über „Ich muss los“: Bilder sichern, kein eigener Analyseauftrag */
+              <Button
+                onClick={() => setShowLeaveDialog(true)}
+                variant="outline"
+                className="flex-1 gap-1.5 h-12 text-sm"
+              >
+                <LogOut className="h-4 w-4" aria-hidden />
+                Ich muss los
+              </Button>
+            ) : (
+              <Button
+                onClick={requestStop}
+                variant="destructive"
+                className="flex-1 gap-1.5 h-12 text-sm"
+                disabled={!canStopRecording(frameCount)}
+              >
+                <Square className="h-4 w-4" aria-hidden />
+                {frameCount < RECOMMENDED_FRAMES
+                  ? `Stopp (${frameCount})`
+                  : "Stopp & Analyse"}
+              </Button>
+            )}
           </div>
         )}
 
@@ -1505,36 +2032,58 @@ export default function CameraTrackingPage() {
             >
               <Play className="h-5 w-5" /> Aufnahme fortsetzen
             </Button>
-            <Button
-              onClick={finalizeStop}
-              size="lg"
-              variant="destructive"
-              className="w-full gap-2 h-12 text-base"
-            >
-              <Square className="h-4 w-4" />
-              {stoppedCaptureRef.current?.phaseStr === "h1"
-                ? "Halbzeit-Upload erneut versuchen"
-                : backupError
-                  ? "Sicherung & Analyse erneut versuchen"
-                  : "Endgültig stoppen & Analyse starten"}
-            </Button>
+            {isHelper ? (
+              /* Helfer starten keine eigene Analyse (deren Aufräumen würde die Bilder aller Kameras löschen). */
+              <Button onClick={() => setShowLeaveDialog(true)} size="lg" variant="outline" className="w-full gap-2 h-12 text-sm">
+                <LogOut className="h-4 w-4" aria-hidden /> Ich muss los
+              </Button>
+            ) : (
+              <Button
+                onClick={finalizeStop}
+                size="lg"
+                variant="destructive"
+                className="w-full gap-2 h-12 text-base"
+              >
+                <Square className="h-4 w-4" />
+                {stoppedCaptureRef.current?.phaseStr === "h1"
+                  ? "Halbzeit-Upload erneut versuchen"
+                  : backupError
+                    ? "Sicherung & Analyse erneut versuchen"
+                    : "Endgültig stoppen & Analyse starten"}
+              </Button>
+            )}
           </div>
         )}
         {phase === "halftime_pause" && (
           <div className="space-y-2">
-            <Button
-              onClick={requestStartSecondHalf}
-              size="lg"
-              className="w-full gap-2 h-14 text-base"
-            >
-              <Play className="h-5 w-5" /> 2. Halbzeit starten
-            </Button>
-            <Link to={`/matches/${matchId}/processing`}>
-              <Button size="lg" variant="outline" className="w-full gap-2 h-12 text-sm">
-                <FileText className="h-4 w-4" /> Zur Analyse (1. HZ)
+            <div className="flex gap-1.5">
+              {!isHelper && <FleetChip state={fleetState} trainerRecording={false} onOpen={() => setShowFleet(true)} />}
+              <Button
+                onClick={isHelper ? continueSecondHalf : requestStartSecondHalf}
+                size="lg"
+                className="flex-1 gap-2 h-14 text-base"
+              >
+                <Play className="h-5 w-5" /> {isHelper ? "Weiterfilmen (2. Halbzeit)" : "2. Halbzeit starten"}
               </Button>
-            </Link>
+            </div>
+            {isHelper ? (
+              <Button onClick={() => setShowLeaveDialog(true)} size="lg" variant="outline" className="w-full gap-2 h-12 text-sm">
+                <LogOut className="h-4 w-4" aria-hidden /> Ich muss los
+              </Button>
+            ) : (
+              <Link to={`/matches/${matchId}/processing`}>
+                <Button size="lg" variant="outline" className="w-full gap-2 h-12 text-sm">
+                  <FileText className="h-4 w-4" /> Zur Analyse (1. HZ)
+                </Button>
+              </Link>
+            )}
           </div>
+        )}
+
+        {phase === "events_only" && (
+          <Button onClick={() => setShowLeaveDialog(true)} size="lg" variant="outline" className="w-full gap-2 h-12 text-sm">
+            <LogOut className="h-4 w-4" aria-hidden /> Ich muss los
+          </Button>
         )}
 
         {phase === "analyzing" && (

@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { Camera, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { getDeviceId } from "@/lib/device-id";
 
 const CAMERA_ACCESS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-access`;
 
@@ -39,7 +40,7 @@ export default function CameraCodeEntry({ onSuccess }: CameraCodeEntryProps) {
       const resp = await fetch(CAMERA_ACCESS_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "lookup", code }),
+        body: JSON.stringify({ action: "lookup", code, device_id: getDeviceId() }),
       });
       const data = await resp.json().catch(() => ({ error: "Verbindung fehlgeschlagen" }));
       if (!resp.ok) throw new Error(data.error || "Code ungültig");

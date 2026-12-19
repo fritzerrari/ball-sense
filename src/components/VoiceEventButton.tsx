@@ -122,7 +122,7 @@ export default function VoiceEventButton({
           : recording ? <><Square className="h-5 w-5" /> Loslassen zum Senden</>
           : <><Mic className="h-5 w-5" /> Halten & Sprechen</>}
       </button>
-      <p className="text-[10px] text-center text-muted-foreground">
+      <p className="text-xs text-center text-muted-foreground">
         z.B. „Tor für uns Minute 23 von Müller" — KI füllt Event automatisch aus
       </p>
 
@@ -132,13 +132,13 @@ export default function VoiceEventButton({
             ? "border-amber-500/50 bg-amber-500/5"
             : "border-primary/40 bg-primary/5"
         }`}>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
             KI-Vorschlag · Konfidenz {Math.round(proposal.confidence * 100)}%
             {proposal.confidence < 0.6 && <span className="ml-1 text-amber-600 font-semibold">· Bitte prüfen</span>}
           </p>
           <p className="text-xs italic text-muted-foreground">"{proposal.transcript}"</p>
           {proposal.confidence < 0.6 && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-amber-700 dark:text-amber-400">
               Erkennung unsicher — bitte Werte prüfen oder Event manuell tippen.
             </p>
           )}

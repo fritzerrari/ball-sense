@@ -119,9 +119,12 @@ export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | 
     }
   }, []);
 
-  /** Initialize camera stream. */
+  /**
+   * Initialize camera stream. `wide` setzt nach einem Neustart den Weitwinkel
+   * wieder, den der Nutzer vorher eingeschaltet hatte.
+   */
   const initStream = useCallback(
-    async (cameraIdx?: number): Promise<MediaStream | null> => {
+    async (cameraIdx?: number, opts?: { wide?: boolean }): Promise<MediaStream | null> => {
       const detectedCameras = await detectCameras();
 
       if (streamRef.current) {
@@ -155,9 +158,24 @@ export function useUltraWideCamera(videoRef: React.RefObject<HTMLVideoElement | 
         inspectZoom(stream);
         setWideAngleActive(false);
 
+        if (opts?.wide) {
+          const track = stream.getVideoTracks()[0];
+          const caps = (typeof track?.getCapabilities === "function" ? track.getCapabilities() : {}) as MediaTrackCapabilities & { zoom?: ZoomCapability };
+          if (caps.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number" && caps.zoom.max > caps.zoom.min) {
+            try {
+              await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min } as unknown as MediaTrackConstraintSet] });
+              setCurrentZoom(caps.zoom.min);
+              setWideAngleActive(true);
+            } catch { /* Weitwinkel nicht wiederherstellbar — Bild läuft trotzdem */ }
+          } else if (targetIdx !== 0 && targetDevice) {
+            // Geräte-Wechsel-Pfad: dieselbe (Weitwinkel-)Linse ist wieder aktiv.
+            setWideAngleActive(true);
+          }
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.play();
+          await videoRef.current.play().catch(() => { /* stumm & inline: startet sonst beim nächsten Bild */ });
         }
 
         return stream;

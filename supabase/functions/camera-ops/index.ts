@@ -6,6 +6,16 @@ import {
   phaseSnapshotPath,
   updateCanonicalFrameFile,
 } from "./frame-storage.ts";
+import {
+  buildStatusData,
+  enqueueCommand,
+  helperMatchState,
+  helperTimingUpdate,
+  isHelperCommand,
+  legacyCommand,
+  parseCommandQueue,
+  serializeCommandQueue,
+} from "./session-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,7 +36,7 @@ function getAdminClient() {
   );
 }
 
-async function validateSession(supabaseAdmin: any, sessionToken: string, matchId: string) {
+async function validateSession(supabaseAdmin: any, sessionToken: string, matchId: string, touch = true) {
   const tokenHash = await hashToken(sessionToken);
   const { data: session, error } = await supabaseAdmin
     .from("camera_access_sessions")
@@ -38,12 +48,56 @@ async function validateSession(supabaseAdmin: any, sessionToken: string, matchId
   if (error || !session) return null;
   if (new Date(session.expires_at) < new Date()) return null;
 
-  await supabaseAdmin
-    .from("camera_access_sessions")
-    .update({ last_used_at: new Date().toISOString() })
-    .eq("id", session.id);
+  // Der Heartbeat schreibt last_used_at selbst mit dem Status (eine Schreibrunde weniger).
+  if (touch) {
+    await supabaseAdmin
+      .from("camera_access_sessions")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", session.id);
+  }
 
   return session;
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/** Prüft den eingeloggten Trainer und liefert seinen Verein. */
+async function authTrainer(req: Request, supabaseAdmin: any): Promise<{ userId: string; clubId: string | null } | Response> {
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader) return json({ error: "Authorization required" }, 401);
+  const userClient = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    { global: { headers: { Authorization: authHeader } } },
+  );
+  const { data: { user } } = await userClient.auth.getUser();
+  if (!user) return json({ error: "Unauthorized" }, 401);
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("club_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return { userId: user.id, clubId: profile?.club_id ?? null };
+}
+
+/** Hängt einen Befehl an die Warteschlange einer Sitzung (liest den aktuellen Stand frisch). */
+async function queueCommandForSession(supabaseAdmin: any, sessionId: string, command: string): Promise<void> {
+  if (!isHelperCommand(command)) return;
+  const { data: row } = await supabaseAdmin
+    .from("camera_access_sessions")
+    .select("command")
+    .eq("id", sessionId)
+    .maybeSingle();
+  const queue = enqueueCommand(parseCommandQueue(row?.command ?? null, Date.now()), command, Date.now());
+  await supabaseAdmin
+    .from("camera_access_sessions")
+    .update({ command: serializeCommandQueue(queue) })
+    .eq("id", sessionId);
 }
 
 Deno.serve(async (req) => {
@@ -59,40 +113,12 @@ Deno.serve(async (req) => {
 
     // ── ACTION: send-command (trainer → helper, requires auth) ──
     if (action === "send-command") {
-      const authHeader = req.headers.get("authorization");
-      if (!authHeader) {
-        return new Response(JSON.stringify({ error: "Authorization required" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      const userClient = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_ANON_KEY")!,
-        { global: { headers: { Authorization: authHeader } } },
-      );
-      const { data: { user } } = await userClient.auth.getUser();
-      if (!user) {
-        return new Response(JSON.stringify({ error: "Unauthorized" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+      const trainer = await authTrainer(req, supabaseAdmin);
+      if (trainer instanceof Response) return trainer;
 
       const { session_id, command } = payload;
-      if (!session_id || !command) {
-        return new Response(JSON.stringify({ error: "session_id and command required" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("club_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      if (!session_id || !command) return json({ error: "session_id and command required" }, 400);
+      if (!isHelperCommand(command)) return json({ error: "Unbekannter Befehl" }, 400);
 
       const { data: session } = await supabaseAdmin
         .from("camera_access_sessions")
@@ -100,22 +126,49 @@ Deno.serve(async (req) => {
         .eq("id", session_id)
         .maybeSingle();
 
-      if (!session || !profile || session.club_id !== profile.club_id) {
-        return new Response(JSON.stringify({ error: "Access denied" }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+      if (!session || !trainer.clubId || session.club_id !== trainer.clubId) {
+        return json({ error: "Access denied" }, 403);
       }
 
-      await supabaseAdmin
-        .from("camera_access_sessions")
-        .update({ command })
-        .eq("id", session_id);
+      await queueCommandForSession(supabaseAdmin, session.id, command);
+      return json({ success: true });
+    }
 
-      return new Response(
-        JSON.stringify({ success: true }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+    // ── ACTION: broadcast-command (Trainer → alle Helfer eines Spiels) ──
+    // Halbzeit, 2. Halbzeit und Stopp erreichen so jedes Helfer-Handy, ohne dass
+    // der Trainer die Aufnahme verlassen muss.
+    if (action === "broadcast-command") {
+      const trainer = await authTrainer(req, supabaseAdmin);
+      if (trainer instanceof Response) return trainer;
+      const { command, phases } = payload;
+      if (!match_id) return json({ error: "match_id required" }, 400);
+      if (!isHelperCommand(command)) return json({ error: "Unbekannter Befehl" }, 400);
+
+      const { data: match } = await supabaseAdmin
+        .from("matches")
+        .select("home_club_id")
+        .eq("id", match_id)
+        .maybeSingle();
+      if (!match || !trainer.clubId || match.home_club_id !== trainer.clubId) {
+        return json({ error: "Access denied" }, 403);
+      }
+
+      const { data: sessions } = await supabaseAdmin
+        .from("camera_access_sessions")
+        .select("id, status_data")
+        .eq("match_id", match_id)
+        .gt("expires_at", new Date().toISOString());
+
+      const phaseFilter = Array.isArray(phases) ? phases.filter((p: unknown) => typeof p === "string") : null;
+      let sent = 0;
+      for (const row of sessions ?? []) {
+        const phase = (row.status_data as any)?.phase;
+        if (phase === "left") continue;
+        if (phaseFilter && phaseFilter.length > 0 && !phaseFilter.includes(phase)) continue;
+        await queueCommandForSession(supabaseAdmin, row.id, command);
+        sent++;
+      }
+      return json({ success: true, sent });
     }
 
     // ── ACTION: authorize-transfer ──
@@ -285,7 +338,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const session = await validateSession(supabaseAdmin, session_token, match_id);
+    const session = await validateSession(supabaseAdmin, session_token, match_id, action !== "heartbeat");
     if (!session) {
       return new Response(JSON.stringify({ error: "Invalid or expired session" }), {
         status: 401,
@@ -296,88 +349,80 @@ Deno.serve(async (req) => {
     // ── ACTION: update-timing ──
     if (action === "update-timing") {
       const { timing } = payload;
-      if (!timing || typeof timing !== "object") {
-        return new Response(JSON.stringify({ error: "timing object required" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+      if (!timing || typeof timing !== "object") return json({ error: "timing object required" }, 400);
 
-      // Only allow known timing fields (timestamps + the side-swap boolean for halftime)
-      const allowed = ["h1_started_at", "h1_ended_at", "h2_started_at", "h2_ended_at", "recording_started_at", "recording_ended_at"];
-      const safe: Record<string, unknown> = {};
-      for (const key of allowed) {
-        if (timing[key]) safe[key] = timing[key];
-      }
-      // Boolean: h2_sides_swapped — accept explicit booleans only
-      if (typeof timing.h2_sides_swapped === "boolean") {
-        safe.h2_sides_swapped = timing.h2_sides_swapped;
-      }
+      // Helfer füllen nur leere Zeitfelder. Vorher setzte ein Helfer, der in der
+      // 20. Minute beitrat, den Anpfiff des ganzen Spiels auf seine Startzeit.
+      const { data: current } = await supabaseAdmin
+        .from("matches")
+        .select("recording_started_at, h1_started_at, h1_ended_at, h2_started_at, h2_ended_at, recording_ended_at, h2_sides_swapped")
+        .eq("id", match_id)
+        .maybeSingle();
+      const safe = helperTimingUpdate(current ?? {}, timing as Record<string, unknown>);
 
       if (Object.keys(safe).length > 0) {
         await supabaseAdmin.from("matches").update(safe).eq("id", match_id);
       }
 
-      return new Response(
-        JSON.stringify({ success: true }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return json({ success: true, applied: Object.keys(safe) });
     }
 
     // ── ACTION: heartbeat ──
+    // Bilder und Ereignisse erst nach Freigabe durch den Trainer annehmen.
+    // Vorher war die Freigabe nur ein Knopf in der Helfer-App.
+    const NEEDS_AUTHORIZATION = new Set(["upload-frames", "append-frames", "log-event", "delete-event"]);
+    if (NEEDS_AUTHORIZATION.has(action) && !session.transfer_authorized) {
+      return json({ error: "Der Trainer hat dieses Handy noch nicht freigegeben." }, 403);
+    }
+
     if (action === "heartbeat") {
-      const { phase, frame_count, thumbnail, device_label } = payload;
-      const statusUpdate: any = {
-        phase: phase ?? "unknown",
-        frame_count: frame_count ?? 0,
-        updated_at: new Date().toISOString(),
-      };
-      if (thumbnail) statusUpdate.thumbnail = thumbnail;
-      if (typeof device_label === "string" && device_label.trim().length > 0) {
-        statusUpdate.device_label = device_label.trim().slice(0, 60);
-      }
-
-      const { data: currentSession } = await supabaseAdmin
-        .from("camera_access_sessions")
-        .select("status_data")
-        .eq("id", session.id)
-        .maybeSingle();
-      
-      const existingStatusData = (currentSession?.status_data as any) ?? {};
-      statusUpdate.synced_frames = existingStatusData.synced_frames ?? 0;
-      // Preserve device_label across heartbeats that don't send one
-      if (!statusUpdate.device_label && existingStatusData.device_label) {
-        statusUpdate.device_label = existingStatusData.device_label;
-      }
-
-      await supabaseAdmin
-        .from("camera_access_sessions")
-        .update({
-          last_used_at: new Date().toISOString(),
-          status_data: statusUpdate,
-        })
-        .eq("id", session.id);
-
+      const now = new Date();
+      const nowIso = now.toISOString();
       const { data: current } = await supabaseAdmin
         .from("camera_access_sessions")
-        .select("command, transfer_authorized")
+        .select("status_data, command, transfer_authorized")
         .eq("id", session.id)
         .maybeSingle();
 
-      const pendingCommand = current?.command ?? null;
-      const transferAuthorized = current?.transfer_authorized ?? false;
+      const statusData = buildStatusData((current?.status_data as Record<string, unknown>) ?? {}, payload, nowIso);
+      await supabaseAdmin
+        .from("camera_access_sessions")
+        .update({ last_used_at: nowIso, status_data: statusData })
+        .eq("id", session.id);
 
-      if (pendingCommand) {
+      // Warteschlange abholen und nur leeren, wenn sie sich seit dem Lesen nicht
+      // verändert hat (sonst ginge ein gerade gesendeter Befehl verloren).
+      const rawCommand = current?.command ?? null;
+      const commands = parseCommandQueue(rawCommand, now.getTime());
+      if (rawCommand) {
         await supabaseAdmin
           .from("camera_access_sessions")
           .update({ command: null })
-          .eq("id", session.id);
+          .eq("id", session.id)
+          .eq("command", rawCommand);
       }
 
-      return new Response(
-        JSON.stringify({ success: true, command: pendingCommand, transfer_authorized: transferAuthorized }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      const { data: match } = await supabaseAdmin
+        .from("matches")
+        .select("processing_progress, h1_started_at, h1_ended_at, h2_started_at, h2_ended_at, recording_ended_at, away_club_name, home_club_id")
+        .eq("id", match_id)
+        .maybeSingle();
+      let homeName: string | null | undefined = undefined;
+      if (payload.want_names === true && match?.home_club_id) {
+        const { data: club } = await supabaseAdmin.from("clubs").select("name").eq("id", match.home_club_id).maybeSingle();
+        homeName = club?.name ?? null;
+      }
+
+      return json({
+        success: true,
+        // Ältere Helfer-Apps verstehen nur ein einzelnes Wort.
+        command: legacyCommand(commands),
+        commands,
+        transfer_authorized: current?.transfer_authorized ?? false,
+        camera_index: session.camera_index ?? null,
+        match_state: helperMatchState(match, homeName),
+        server_time: now.getTime(),
+      });
     }
 
     // ── ACTION: upload-frames ──
@@ -446,13 +491,23 @@ Deno.serve(async (req) => {
         normalizedDuration,
       );
 
+      // Solange der Trainer das Spiel nicht beendet hat, löst ein Helfer-Upload
+      // keine Abschluss-Analyse aus: Deren Aufräumen löscht alle Bilder und
+      // Sitzungen des Spiels (auch die der anderen Kameras).
+      const { data: matchRow } = await supabaseAdmin
+        .from("matches")
+        .select("recording_ended_at")
+        .eq("id", match_id)
+        .maybeSingle();
+      const jobKind = matchRow?.recording_ended_at ? analysisJobKindForPhase(normalizedPhase) : "h1_intermediate";
+
       const { data: job, error: jobError } = await supabaseAdmin
         .from("analysis_jobs")
         .insert({
           match_id,
           status: "queued",
           progress: 0,
-          job_kind: analysisJobKindForPhase(normalizedPhase),
+          job_kind: jobKind,
         })
         .select()
         .single();

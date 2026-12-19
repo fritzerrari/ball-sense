@@ -358,8 +358,8 @@ export default function MatchEventQuickBar({
   // Event-Lead mode: hide bar from helpers entirely
   if (eventLeadOnly && isHelper) {
     return (
-      <div className="w-full max-w-sm rounded-lg border border-border/40 bg-muted/40 backdrop-blur px-3 py-2 text-[10px] text-muted-foreground flex items-center gap-2">
-        <Users className="h-3 w-3" />
+      <div className="w-full max-w-sm rounded-lg border border-border/40 bg-muted/40 backdrop-blur px-3 py-2 text-xs text-muted-foreground flex items-center gap-2">
+        <Users className="h-3.5 w-3.5" aria-hidden />
         <span>
           {trainerLabel
             ? `Trainer (${trainerLabel}) protokolliert Events — du filmst nur.`
@@ -386,7 +386,7 @@ export default function MatchEventQuickBar({
       {!isTraining && (
         <button
           onClick={toggleTeam}
-          className={`w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-3 text-[11px] font-bold font-display transition-all active:scale-[0.97] border ${
+          className={`w-full min-h-11 flex items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold font-display transition-all active:scale-[0.97] border ${
             isHome
               ? "bg-primary/15 border-primary/40 text-primary"
               : "bg-destructive/15 border-destructive/40 text-destructive"
@@ -394,7 +394,7 @@ export default function MatchEventQuickBar({
         >
           <span className={`inline-block w-2 h-2 rounded-full ${isHome ? "bg-primary" : "bg-destructive"}`} />
           {isHome ? `🏠 ${homeTeamName}` : `📣 ${awayTeamName}`}
-          <span className="text-[9px] font-normal opacity-60 ml-1">Wechseln</span>
+          <span className="text-xs font-normal opacity-80 ml-1">wechseln</span>
         </button>
       )}
 
@@ -410,7 +410,7 @@ export default function MatchEventQuickBar({
               key={btn.type}
               size="sm"
               variant="secondary"
-              className={`flex-shrink-0 gap-0.5 text-[10px] h-8 min-w-0 backdrop-blur border active:scale-95 transition-all flex-col p-1 px-2 ${
+              className={`flex-shrink-0 gap-0.5 text-xs h-12 min-w-[3.25rem] backdrop-blur border active:scale-95 transition-all flex-col p-1 px-2 ${
                 isSuccess
                   ? "bg-primary/20 border-primary/50 text-primary"
                   : isCooldown
@@ -429,7 +429,7 @@ export default function MatchEventQuickBar({
               ) : (
                 <span className="text-sm leading-none">{btn.icon}</span>
               )}
-              <span className="leading-none text-[9px]">{btn.label}</span>
+              <span className="leading-none text-xs">{btn.label}</span>
             </Button>
           );
         })}
@@ -442,7 +442,7 @@ export default function MatchEventQuickBar({
             <Badge
               key={ev.id}
               variant="secondary"
-              className={`gap-1 text-[10px] py-0.5 px-2 cursor-pointer transition-colors ${
+              className={`min-h-11 gap-1 text-xs px-3 cursor-pointer transition-colors ${
                 ev.external
                   ? "bg-accent/40 border-accent/60 hover:bg-destructive/10 hover:border-destructive/30"
                   : "hover:bg-destructive/10 hover:border-destructive/30"
@@ -450,9 +450,9 @@ export default function MatchEventQuickBar({
               onClick={() => setDeleteTarget(ev)}
               title={ev.external ? "Von anderem Gerät — antippen zum Löschen" : "Antippen zum Löschen"}
             >
-              {ev.external && <Users className="h-2.5 w-2.5 opacity-70" />}
+              {ev.external && <Users className="h-3.5 w-3.5 opacity-70" aria-hidden />}
               {ev.minute}' {ev.label}
-              <X className="h-2.5 w-2.5 text-muted-foreground hover:text-destructive" />
+              <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" aria-hidden />
             </Badge>
           ))}
         </div>

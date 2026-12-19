@@ -193,7 +193,7 @@ function SessionList({ sessions, busyMatchId, onUpload, onDiscard, compact }: Se
               <p className="font-mono font-semibold truncate">
                 Match …{s.matchId.slice(-6)} · cam{s.cameraIndex} · HZ{s.halfNumber}
               </p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {s.frames.length} Frames · {formatAge(ageMs)}
               </p>
             </div>

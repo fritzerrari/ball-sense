@@ -9,21 +9,33 @@ interface Props {
   pending: number;
   error: string | null;
   onDimChange: (dimmed: boolean) => void;
+  /** Ändert sich der Wert, wird der Dunkelmodus beendet (wichtiger Hinweis, z. B. Kamera-Alarm). */
+  wakeKey?: string;
+  /**
+   * Nach einer Minute automatisch abdunkeln (Stativ/Zaun). Aus für Eltern, die
+   * ihr Kind filmen: Sie brauchen die Vorschau zum Zielen.
+   */
+  autoDim?: boolean;
 }
 
-export default function RecordingPowerSaver({ active, confirmed, pending, error, onDimChange }: Props) {
+export default function RecordingPowerSaver({ active, confirmed, pending, error, onDimChange, wakeKey, autoDim = true }: Props) {
   const [dimmed, setDimmed] = useState(false);
   const [restart, setRestart] = useState(0);
   useEffect(() => {
+    if (!wakeKey) return;
+    setDimmed(false);
+    setRestart((n) => n + 1);
+  }, [wakeKey]);
+  useEffect(() => {
     if (!active) { setDimmed(false); return; }
-    if (dimmed) return;
+    if (dimmed || !autoDim) return;
     const timer = window.setTimeout(() => setDimmed(true), RECORDING_DIM_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [active, dimmed, restart]);
+  }, [active, dimmed, restart, autoDim]);
   useEffect(() => { onDimChange(active && dimmed); }, [active, dimmed, onDimChange]);
   if (!active) return null;
   if (!dimmed) return (
-    <Button variant="secondary" size="sm" className="fixed bottom-40 left-4 z-40" onClick={() => setDimmed(true)}>
+    <Button variant="secondary" size="sm" className="fixed bottom-40 left-4 z-40 h-11 md:h-9" onClick={() => setDimmed(true)}>
       <Moon className="mr-2 h-4 w-4" /> Dunkelmodus
     </Button>
   );
