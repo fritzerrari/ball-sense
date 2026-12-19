@@ -170,6 +170,8 @@ export interface CoverageResult {
     patchy_min: number;
     none_min: number;
     tactics: "belastbar" | "vorläufig" | "unsicher";
+    /** false, wenn nur die 1. Halbzeit aufgezeichnet wurde (Minutenwerte gelten dann für sie). */
+    h2_recorded?: false;
     positions_basis?: "overview" | "partial" | "none";
     text: string;
   };
@@ -182,6 +184,8 @@ export interface CoverageInput {
   /** KI-Einordnung der ausgewählten Bilder (Zeitstempel + Kamera). */
   views?: Array<{ cam: number; ts: number; view: FrameView }>;
   positionsBasis?: "overview" | "partial" | "none";
+  /** Abschlussanalyse ohne Aufnahme der 2. Halbzeit: als Lücke zeigen, nie hochrechnen. */
+  secondHalfMissing?: boolean;
 }
 
 const BUCKET_MS = 2 * 60_000;
@@ -394,9 +398,30 @@ export function computeCoverage(input: CoverageInput): CoverageResult | null {
   const overviewMin = sumBy("overview");
   const share = total > 0 ? overviewMin / total : 0;
   const tactics: CoverageResult["summary"]["tactics"] = share >= 0.8 ? "belastbar" : share >= 0.5 ? "vorläufig" : "unsicher";
+  const partialMin = sumBy("partial");
+  const patchyMin = sumBy("patchy");
+  const noneMin = sumBy("none");
+
+  // Nur die 1. Halbzeit aufgenommen (eine Hälfte bis ~55 Min): die 2. Halbzeit als Lücke anhängen.
+  // Die Taktik-Einstufung gilt dann für die aufgezeichneten Minuten.
+  const h2Missing = !!input.secondHalfMissing && windows.length > 0 && windows.every((w) => w.half === 1);
+  if (h2Missing) {
+    windows.push({
+      half: 2,
+      from_min: 45,
+      to_min: 90,
+      nominal_end: null,
+      status: "none",
+      cameras: [],
+      ai: { overview: 0, partial: 0, unusable: 0 },
+      note: "Nicht aufgezeichnet.",
+    });
+  }
   const text = total === 0
     ? "Keine Aufnahmezeit erkannt."
-    : `Ganzes Feld in ${overviewMin} von ${total} Minuten. Taktikwerte ${tactics}.`;
+    : h2Missing
+      ? `2. Halbzeit nicht aufgezeichnet. In der 1. Halbzeit ganzes Feld in ${overviewMin} von ${total} Minuten, Taktikwerte ${tactics}.`
+      : `Ganzes Feld in ${overviewMin} von ${total} Minuten. Taktikwerte ${tactics}.`;
 
   const cameras: CoverageCamera[] = camIds.filter((cam) => cam >= 0).map((cam) => ({
     cam,
@@ -413,10 +438,11 @@ export function computeCoverage(input: CoverageInput): CoverageResult | null {
     summary: {
       total_min: total,
       overview_min: overviewMin,
-      partial_min: sumBy("partial"),
-      patchy_min: sumBy("patchy"),
-      none_min: sumBy("none"),
+      partial_min: partialMin,
+      patchy_min: patchyMin,
+      none_min: noneMin,
       tactics,
+      ...(h2Missing ? { h2_recorded: false } : {}),
       ...(input.positionsBasis ? { positions_basis: input.positionsBasis } : {}),
       text,
     },

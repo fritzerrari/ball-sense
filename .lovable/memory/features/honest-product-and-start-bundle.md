@@ -8,7 +8,8 @@ type: feature
 - Die Kamera macht Fotos in Abständen von 15–60 s, kein Video. Deshalb nirgends versprechen: Laufkilometer, Topspeed, Sprints, Videoclips, Highlight-Clips, „Tracking wie die Profis“.
 - Keine erfundenen Stimmen/Testimonials, keine Preise oder Probezeiten ohne echte Kasse (es gibt keine Zahlung in der App), kein pauschales „DSGVO-konform“.
 - Belegbar und erlaubt: Fotos werden nach der finalen Auswertung gelöscht (`generate-insights` Cleanup), Auswertung per Google Gemini über den Hosting-Anbieter, keine Gesichtserkennung, Einwilligung je Spieler im Kader, Abdeckung je Viertelstunde, Sicherheit je Aussage.
-- Die Analyse schließt Spieler ohne Einwilligung bisher NICHT aus (`tracking_consent_status` und `match_lineups.excluded_from_tracking` werden von den Edge Functions nicht gelesen). Kein Text darf das Gegenteil behaupten.
+- Einzelwerte aus Fotos (Positionen, Heatmap, geschätzte Laufwerte) nur für Spieler mit `tracking_consent_status = granted` und ohne `match_lineups.excluded_from_tracking` (`analyze-match/consent.ts`). Offen/abgelehnt: für diese Rückennummer wird nichts gespeichert. Team-Werte bleiben.
+- Fehlt die 2. Halbzeit, steht sie als „nicht aufgezeichnet“ im Bericht (`h2_missing`, Abdeckungs-Fenster 46.–90. „Nicht aufgezeichnet.“). Nie simulieren oder hochrechnen; alte `h2_simulated`-Werte gehen nicht an die KI.
 
 ## Spielerwerte
 - Saisonzahlen (Spiele im Kader, Startelf, Tore, Vorlagen, Karten) kommen aus `match_lineups` und `match_events` (`src/lib/player-season.ts`, Hook `use-player-season`). Ereignisse ohne `player_id` zählen nur bei exakt gleichem Namen im eigenen Team (`team = home`).

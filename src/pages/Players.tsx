@@ -148,7 +148,7 @@ export default function Players() {
                     {counts.consent === 1 ? "1 Spieler ohne geklärte Einwilligung" : `${counts.consent} Spieler ohne geklärte Einwilligung`}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Vor dem nächsten Spiel klären oder nicht aufstellen.
+                    Bis zur Einwilligung bekommen sie keine Einzelwerte aus den Spielfotos.
                     {!canManageConsent && " Eintragen kann das ein Vereins-Admin."}
                   </p>
                 </div>

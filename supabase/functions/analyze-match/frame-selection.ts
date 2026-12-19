@@ -81,7 +81,11 @@ export function selectAnalysisFrames(frames: string[], meta: FrameMeta[] | undef
   return output(ordered.filter((index) => selected.has(index)));
 }
 
-export function shouldSimulateSecondHalf(phase: unknown, jobKind: unknown, hasH2Recording: boolean): boolean {
+/**
+ * Fehlt einer Abschlussanalyse die 2. Halbzeit? (Früher wurde sie dann simuliert; jetzt steht sie
+ * als „nicht aufgezeichnet“ im Bericht.) Halbzeit-Zwischenstände und Live-Vorschauen zählen nie.
+ */
+export function isSecondHalfMissing(phase: unknown, jobKind: unknown, hasH2Recording: boolean): boolean {
   return phase !== "h1" && phase !== "live_partial"
     && jobKind !== "h1_intermediate" && jobKind !== "live_partial"
     && !hasH2Recording;

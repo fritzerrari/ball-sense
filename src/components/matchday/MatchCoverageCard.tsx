@@ -61,7 +61,7 @@ export function MatchCoverageCard({ data }: { data: unknown }) {
         </div>
         <p className="text-sm text-muted-foreground">
           {summary.text}
-          {summary.positions_basis === "partial" ? " Laufwege und Heatmaps stammen aus Ausschnitten und sind nur grob." : ""}
+          {summary.positions_basis === "partial" ? " Positionen und Heatmaps stammen aus Ausschnitten und sind nur grob." : ""}
         </p>
       </header>
 

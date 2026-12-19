@@ -143,3 +143,36 @@ Deno.test("Kamera-Rollen: Trainer ist Hauptkamera, spätere Sitzung ohne Rolle l
   assertEquals(cameras.get(1), { role: "overview", label: "Zaun" });
   assertEquals(cameras.get(2)?.role, "unknown");
 });
+
+Deno.test("Nur 1. Halbzeit aufgenommen: 2. Halbzeit erscheint als Lücke, Minuten gelten für die 1. Halbzeit", () => {
+  const start = Date.UTC(2026, 11, 14, 13, 0, 0);
+  const meta = Array.from({ length: 46 }, (_, i) => ({ cam: 0, ts: start + i * 60_000 }));
+  const result = computeCoverage({
+    meta,
+    timing: { h1_started_at: new Date(start).toISOString(), h1_ended_at: new Date(start + 46 * 60_000).toISOString() },
+    cameras: buildCameraInfo([{ camera_index: 0, status_data: { role: "overview" } }], null),
+    secondHalfMissing: true,
+  });
+  assert(result !== null);
+  const last = result.windows[result.windows.length - 1];
+  assertEquals([last.half, last.from_min, last.to_min, last.status], [2, 45, 90, "none"]);
+  assertEquals(last.note, "Nicht aufgezeichnet.");
+  assertEquals(result.summary.h2_recorded, false);
+  assertEquals(result.summary.none_min, 0);
+  assertEquals(result.summary.total_min, 46);
+  assert(result.summary.text.startsWith("2. Halbzeit nicht aufgezeichnet."));
+});
+
+Deno.test("Durchgehende Aufnahme ohne Halbzeit-Pause: keine Lücke behaupten", () => {
+  const start = Date.UTC(2026, 11, 14, 13, 0, 0);
+  const meta = Array.from({ length: 95 }, (_, i) => ({ cam: 0, ts: start + i * 60_000 }));
+  const result = computeCoverage({
+    meta,
+    timing: { h1_started_at: new Date(start).toISOString(), recording_ended_at: new Date(start + 95 * 60_000).toISOString() },
+    cameras: buildCameraInfo([{ camera_index: 0, status_data: { role: "overview" } }], null),
+    secondHalfMissing: true,
+  });
+  assert(result !== null);
+  assertEquals(result.summary.h2_recorded, undefined);
+  assertEquals(result.windows.some((w) => w.note === "Nicht aufgezeichnet."), false);
+});

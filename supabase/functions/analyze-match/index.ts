@@ -4,7 +4,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { shouldPersistAnalysisResult } from "./result-scope.ts";
 import { loadFramesFromStorage, detectSyncBursts, emptyTelemetry, type FrameTelemetry } from "./frame-loader.ts";
-import { selectAnalysisFrames, shouldSimulateSecondHalf, type FrameMeta } from "./frame-selection.ts";
+import { selectAnalysisFrames, isSecondHalfMissing, type FrameMeta } from "./frame-selection.ts";
+import { buildLineupSlots, type LineupConsentRow } from "./consent.ts";
 import { mirrorSecondHalfFrames } from "./side-swap.ts";
 import {
   buildCameraInfo,
@@ -174,36 +175,32 @@ async function persistPlayerMatchStats(
   matchId: string,
   buckets: AggBucket[],
   matchDurationMin: number,
-): Promise<{ inserted: number; matched: number }> {
-  if (buckets.length === 0) return { inserted: 0, matched: 0 };
+): Promise<{ inserted: number; matched: number; withoutConsent: number }> {
+  if (buckets.length === 0) return { inserted: 0, matched: 0, withoutConsent: 0 };
 
-  // Load lineup once for jersey-number → player_id mapping
+  // Aufstellung einmal laden: Rückennummer → Spieler, samt Einwilligung (consent.ts).
   const { data: lineups } = await supabase
     .from("match_lineups")
-    .select("player_id, team, shirt_number, player_name")
+    .select("player_id, team, shirt_number, player_name, excluded_from_tracking, players(tracking_consent_status)")
     .eq("match_id", matchId);
 
-  const lineupMap = new Map<string, { player_id: string | null; player_name: string | null }>();
-  if (Array.isArray(lineups)) {
-    for (const l of lineups) {
-      if (l.shirt_number != null && l.team) {
-        lineupMap.set(`${l.team}:${l.shirt_number}`, {
-          player_id: l.player_id ?? null,
-          player_name: l.player_name ?? null,
-        });
-      }
-    }
-  }
+  const lineupMap = buildLineupSlots(Array.isArray(lineups) ? (lineups as LineupConsentRow[]) : []);
 
   // Wipe any previous stats for this match (re-run case)
   await supabase.from("player_match_stats").delete().eq("match_id", matchId);
 
   const rows: any[] = [];
   let matched = 0;
+  let withoutConsent = 0;
   for (const b of buckets) {
     const isAnon = b.number != null && b.number < 0;
     const lookupKey = isAnon ? null : `${b.team}:${b.number}`;
     const lineup = lookupKey ? lineupMap.get(lookupKey) : undefined;
+    // Spieler aus der Aufstellung ohne Einwilligung: keine Einzelwerte, auch nicht anonym unter seiner Nummer.
+    if (lineup && !lineup.tracking_allowed) {
+      withoutConsent++;
+      continue;
+    }
     if (lineup?.player_id) matched++;
 
     const avgSpeed = b.speedSamples.length
@@ -235,7 +232,7 @@ async function persistPlayerMatchStats(
     });
   }
 
-  if (rows.length === 0) return { inserted: 0, matched: 0 };
+  if (rows.length === 0) return { inserted: 0, matched: 0, withoutConsent };
 
   // Insert in chunks to avoid payload limits
   const CHUNK = 25;
@@ -249,7 +246,7 @@ async function persistPlayerMatchStats(
       inserted += slice.length;
     }
   }
-  return { inserted, matched };
+  return { inserted, matched, withoutConsent };
 }
 
 /** Numeric clamp helper. */
@@ -257,77 +254,6 @@ function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-/**
- * Synthesize a plausible H2 dataset from H1 analysis.
- *
- * Strategy:
- *   - Both teams ~15-20% schwächer (Kondition lässt nach, Pressing-Linie sinkt).
- *   - Pressing-Linie 5-8 Punkte tiefer, Kompaktheit ~10% breiter (lockerer).
- *   - Chancen leicht reduziert, Ballverluste leicht häufiger.
- *   - Frame-Positionen werden NICHT erfunden (vermeidet falsche Heatmaps).
- *   - Resultat klar als simulated=true markiert mit Begründung.
- */
-function synthesizeSecondHalf(h1: any): any {
-  const dampen = (v: number, factor = 0.18): number => clamp(v * (1 - factor), 0, 100);
-  const slightlyMore = (v: number, factor = 0.10): number => clamp(v * (1 + factor), 0, 100);
-
-  const pressing = Array.isArray(h1.pressing_data)
-    ? h1.pressing_data.slice(0, 8).map((p: any, i: number) => ({
-        frame_index: 1000 + i,
-        pressing_line_home: clamp((p.pressing_line_home ?? 50) - 6, 0, 100),
-        pressing_line_away: clamp((p.pressing_line_away ?? 50) - 5, 0, 100),
-        compactness_home: clamp((p.compactness_home ?? 30) * 1.12, 0, 100),
-        compactness_away: clamp((p.compactness_away ?? 30) * 1.10, 0, 100),
-      }))
-    : [];
-
-  const transitions = Array.isArray(h1.transitions)
-    ? h1.transitions.slice(0, 4).map((t: any, i: number) => ({
-        frame_index: 1000 + i * 2,
-        type: t.type ?? "ball_loss_gegenpressing",
-        speed: t.speed === "fast" ? "medium" : t.speed ?? "slow",
-        players_in_new_phase: Math.max(2, Math.round((t.players_in_new_phase ?? 4) * 0.8)),
-        description: `${t.description ?? "Umschaltmoment"} (Schlussphase, geringere Intensität)`,
-      }))
-    : [];
-
-  const passDirHome = h1.pass_directions?.home ?? {};
-  const passDirAway = h1.pass_directions?.away ?? {};
-  const passDirections = {
-    home: {
-      long_pct: slightlyMore(passDirHome.long_pct ?? 35, 0.15), // mehr lange Bälle bei Müdigkeit
-      short_pct: dampen(passDirHome.short_pct ?? 65, 0.10),
-      build_up_left_pct: passDirHome.build_up_left_pct ?? 33,
-      build_up_center_pct: passDirHome.build_up_center_pct ?? 34,
-      build_up_right_pct: passDirHome.build_up_right_pct ?? 33,
-    },
-    away: {
-      long_pct: slightlyMore(passDirAway.long_pct ?? 40, 0.20),
-      short_pct: dampen(passDirAway.short_pct ?? 60, 0.15),
-      build_up_left_pct: passDirAway.build_up_left_pct ?? 33,
-      build_up_center_pct: passDirAway.build_up_center_pct ?? 34,
-      build_up_right_pct: passDirAway.build_up_right_pct ?? 33,
-    },
-  };
-
-  const chances = {
-    home_chances: Math.max(0, Math.round((h1.chances?.home_chances ?? 3) * 0.85)),
-    away_chances: Math.max(0, Math.round((h1.chances?.away_chances ?? 2) * 0.75)),
-    home_shots: Math.max(0, Math.round((h1.chances?.home_shots ?? 5) * 0.80)),
-    away_shots: Math.max(0, Math.round((h1.chances?.away_shots ?? 3) * 0.70)),
-    pattern_notes: "Beide Teams agieren mit nachlassender Intensität — typische Schlussphasen-Dynamik.",
-  };
-
-  return {
-    simulated: true,
-    reason: "Keine Frames der 2. Halbzeit verfügbar (H2-Aufnahme nicht persistiert). Werte wurden auf Basis der H1-Muster mit ~15-20% Leistungsdämpfung beider Teams plausibel synthetisiert.",
-    pressing_data: pressing,
-    transitions,
-    pass_directions: passDirections,
-    chances,
-    intensity_drop_pct: 18,
-  };
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A — Persistent Field Calibration / Coverage Correction
@@ -1064,6 +990,9 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
 
     // Ehrliche Abdeckung je Viertelstunde aus ALLEN Bildern (nicht nur der KI-Auswahl).
     const positional = positionalFrames(analysis.frame_positions);
+    // Abschlussanalyse ohne 2. Halbzeit: als Lücke zeigen (nie hochrechnen, früher „h2_simulated“).
+    const hasH2Recording = !!match?.h2_started_at && !!match?.h2_ended_at;
+    const h2PossiblyMissing = isSecondHalfMissing(phase, analysisJob?.job_kind, hasH2Recording);
     const timeCoverage = frameMeta && frameMeta.length > 0
       ? computeCoverage({
         meta: frameMeta,
@@ -1071,8 +1000,11 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
         cameras: cameraInfo,
         views: viewsFromFrames(analysis.frame_positions, selectedMeta),
         positionsBasis: positional.basis,
+        secondHalfMissing: h2PossiblyMissing,
       })
       : null;
+    // Nur behaupten, was die Zeiten belegen: fehlt laut Abdeckung wirklich die 2. Halbzeit?
+    const h2Missing = h2PossiblyMissing && timeCoverage?.summary.h2_recorded === false;
 
     // For live_partial: don't delete old results, just add new ones
     if (!isLivePartial) {
@@ -1097,17 +1029,9 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
       ...(timeCoverage ? [{ type: "coverage", data: timeCoverage }] : []),
     ];
 
-    // ── H2 SIMULATION (only for final jobs without H2 frames) ──
-    // If the match recording has no H2 data (no h2_started_at OR no H2-tagged frames),
-    // synthesize a plausible second half by dampening H1 metrics ~15-25% and
-    // mirroring patterns. The result is clearly flagged so the UI can warn the trainer.
-    const hasH2Recording = !!match?.h2_started_at && !!match?.h2_ended_at;
-    const shouldSimulateH2 = shouldSimulateSecondHalf(phase, analysisJob?.job_kind, hasH2Recording);
-
-    if (shouldSimulateH2) {
-      console.log("[H2-SIM] No H2 recording detected — synthesizing dampened second half");
-      const simulated = synthesizeSecondHalf(analysis);
-      resultTypes.push({ type: "h2_simulated", data: simulated });
+    if (h2Missing) {
+      console.log("[H2] Keine Aufnahme der 2. Halbzeit — im Bericht als nicht aufgezeichnet geführt");
+      resultTypes.push({ type: "h2_missing", data: { recorded: false, reason: "Keine Bilder der 2. Halbzeit." } });
     }
 
     for (const result of resultTypes) {
@@ -1140,13 +1064,13 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     }
 
     // ── Aggregate & persist player_match_stats from frame_positions ──
-    let aggResult = { inserted: 0, matched: 0 };
+    let aggResult = { inserted: 0, matched: 0, withoutConsent: 0 };
     try {
       const matchDurationMin = duration_sec ? duration_sec / 60 : 90;
       // Nur Übersichtsbilder: Ausschnitte einer Eltern-Kamera würden Laufwege und Heatmaps verfälschen.
       const buckets = aggregatePlayerStats(positional.frames, duration_sec ?? 5400);
       aggResult = await persistPlayerMatchStats(supabase, match_id, buckets, matchDurationMin);
-      console.log(`[player_stats] persisted ${aggResult.inserted} buckets, ${aggResult.matched} matched to roster`);
+      console.log(`[player_stats] persisted ${aggResult.inserted} buckets, ${aggResult.matched} matched to roster, ${aggResult.withoutConsent} ohne Einwilligung übersprungen`);
     } catch (err) {
       console.error("[player_stats] aggregation failed:", err);
     }
@@ -1179,12 +1103,14 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
         ai_tokens_prompt: usage.prompt_tokens ?? null,
         ai_tokens_completion: usage.completion_tokens ?? null,
         analysis_confidence: analysis.confidence ?? null,
-        h2_simulated: shouldSimulateH2,
+        h2_simulated: false,
+        h2_missing: h2Missing,
         sync_bursts_detected: burstResult.burstCount,
         cameras_active: Array.from(new Set(selectedMeta.map((m) => m.cam).filter((c) => c >= 0))).length,
         frame_views: viewCounts,
         positions_basis: positional.basis,
         player_buckets_persisted: aggResult.inserted,
+        player_buckets_without_consent: aggResult.withoutConsent,
         player_buckets_matched_to_roster: aggResult.matched,
         updated_at: new Date().toISOString(),
       };

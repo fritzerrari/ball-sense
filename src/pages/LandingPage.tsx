@@ -285,7 +285,7 @@ export default function LandingPage() {
               <li className="border-t-2 border-foreground pt-4">
                 <h3 className="font-display text-2xl font-bold">Einwilligungen im Blick</h3>
                 <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">
-                  Im Kader hältst du je Spieler fest, ob die Einwilligung vorliegt. Offene Fälle zeigt die App vor dem Spiel an.
+                  Im Kader hältst du je Spieler fest, ob die Einwilligung vorliegt. Ohne Einwilligung gibt es für ihn keine Einzelwerte aus den Fotos.
                 </p>
               </li>
             </ul>
