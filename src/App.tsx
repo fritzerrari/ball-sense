@@ -1,6 +1,6 @@
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./components/ThemeProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { lazy, Suspense, type ReactNode } from "react";
@@ -35,7 +35,6 @@ const FullGuide = lazy(() => import("./pages/FullGuide"));
 const TrendDashboard = lazy(() => import("./pages/TrendDashboard"));
 const PlayerCompare = lazy(() => import("./pages/PlayerCompare"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
-const ComparePage = lazy(() => import("./pages/ComparePage"));
 const MatchPrep = lazy(() => import("./pages/MatchPrep"));
 const TutorialPage = lazy(() => import("./pages/TutorialPage"));
 const SeasonHub = lazy(() => import("./pages/SeasonHub"));
@@ -88,7 +87,8 @@ const App = () => (
             <Route path="/install" element={<InstallGuide />} />
             <Route path="/guide" element={<FullGuide />} />
             <Route path="/legal/:slug" element={<LegalPage />} />
-            <Route path="/compare" element={<ComparePage />} />
+            {/* Alte Vergleichsseite mit nicht belegbaren Aussagen: auf die Startseite umleiten. */}
+            <Route path="/compare" element={<Navigate to="/" replace />} />
             <Route path="/tutorial" element={<TutorialPage />} />
             <Route path="/parent/manage" element={<ParentManage />} />
 

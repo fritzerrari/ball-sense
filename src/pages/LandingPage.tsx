@@ -1,346 +1,337 @@
-import { Suspense, lazy, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { ChevronRight, Play, ArrowDown, Smartphone, Zap, Shield, Trophy, Menu, X, BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { LanguageToggle } from "@/components/LanguageToggle";
-import { useTranslation } from "@/lib/i18n";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Footer } from "@/components/landing/Footer";
+import { CardMarker, ConfidenceTag, PitchLines, ResultMark } from "@/components/matchday/primitives";
+import { ROLE_COPY, ROLE_ORDER } from "@/lib/camera-roles";
+import { cn } from "@/lib/utils";
 
-const HeroSlider = lazy(() => import("@/components/landing/HeroSlider").then((module) => ({ default: module.HeroSlider })));
-const DemoSection = lazy(() => import("@/components/landing/DemoSection").then((module) => ({ default: module.DemoSection })));
-const HowItWorks = lazy(() => import("@/components/landing/HowItWorks").then((module) => ({ default: module.HowItWorks })));
-const AnalyticsShowcase = lazy(() => import("@/components/landing/AnalyticsShowcase").then((module) => ({ default: module.AnalyticsShowcase })));
-const FeatureCards = lazy(() => import("@/components/landing/FeatureCards").then((module) => ({ default: module.FeatureCards })));
-const KeyNumbers = lazy(() => import("@/components/landing/KeyNumbers").then((module) => ({ default: module.KeyNumbers })));
-const TrustSection = lazy(() => import("@/components/landing/TrustSection").then((module) => ({ default: module.TrustSection })));
-const PricingSection = lazy(() => import("@/components/landing/PricingSection").then((module) => ({ default: module.PricingSection })));
-const FAQSection = lazy(() => import("@/components/landing/FAQSection").then((module) => ({ default: module.FAQSection })));
-const WhyFieldIQ = lazy(() => import("@/components/landing/WhyFieldIQ").then((module) => ({ default: module.WhyFieldIQ })));
-const TransparencySection = lazy(() => import("@/components/landing/TransparencySection").then((module) => ({ default: module.TransparencySection })));
-const CompareInline = lazy(() => import("@/components/landing/CompareInline").then((module) => ({ default: module.CompareInline })));
-const Footer = lazy(() => import("@/components/landing/Footer").then((module) => ({ default: module.Footer })));
+/*
+ * Landingpage: verspricht nur, was die App heute kann.
+ * Keine Laufkilometer, keine Videoclips, keine erfundenen Stimmen, keine Preise ohne Kasse.
+ * Bewusst ohne Animationsbibliothek und ohne Supabase: lädt als erstes und muss schnell sein.
+ */
 
-function LandingSectionSkeleton({ className = "" }: { className?: string }) {
+const REGISTER = "/login?mode=register";
+
+const STEPS = [
+  {
+    time: "Vor dem Anpfiff",
+    text: "Spiel anlegen, Handy quer an Zaun, Stativ oder Tribüne, beide Tore im Bild. Bis zu drei Eltern-Handys kommen mit einem sechsstelligen Code dazu.",
+  },
+  {
+    time: "Während des Spiels",
+    text: "Die App macht laufend Fotos vom Feld, kein Video. Das schont Akku und Datenvolumen. Tore, Karten, Ecken und Chancen tippt ihr mit, Eltern können das auch.",
+  },
+  {
+    time: "Nach dem Abpfiff",
+    text: "Die KI wertet Fotos und Einträge aus. Im Bericht stehen Ergebnis und Spielverlauf, Stärken und Baustellen und Vorschläge fürs Training. Danach löschen wir die Fotos.",
+  },
+];
+
+const CAN = [
+  "Ergebnis, Spielverlauf und das Spiel in Zahlen, aus euren Einträgen",
+  "Grundordnung, Pressinghöhe, Kompaktheit und gefährliche Zonen, aus den Fotos",
+  "Stärken und Baustellen mit Begründung, jede Aussage mit Angabe, wie sicher sie ist",
+  "Welche Minuten die Kamera gesehen hat, damit du weißt, worauf der Bericht beruht",
+  "Muster über mehrere Spiele, zum Beispiel Gegentore nach Standards",
+  "Vorschläge fürs nächste Training zu den Baustellen",
+];
+
+const CANNOT = [
+  { title: "Laufkilometer und Sprints messen", text: "Dafür bräuchte es Video oder GPS-Westen. Fotos in Abständen geben das nicht her." },
+  { title: "Videoclips schneiden", text: "Die App macht Fotos, kein Video." },
+  { title: "Ohne Bild etwas behaupten", text: "Hat die Kamera eine Viertelstunde nichts gesehen, steht das im Bericht statt einer Vermutung." },
+];
+
+const FAQ = [
+  {
+    q: "Was brauche ich dafür?",
+    a: "Ein Handy mit Kamera und Browser, am besten eine Halterung für Zaun oder Stativ und eine Powerbank. Eine App aus dem Store ist nicht nötig, installieren geht auf Wunsch direkt aus dem Browser.",
+  },
+  {
+    q: "Warum Fotos und kein Video?",
+    a: "Fotos in kurzen Abständen reichen für Grundordnung, Pressinghöhe und Positionen und schonen Akku und Datenvolumen. Für Videoclips oder Laufkilometer reichen sie nicht. Deshalb verspricht FieldIQ beides auch nicht.",
+  },
+  {
+    q: "Wie genau ist die Auswertung?",
+    a: "So gut wie das Bild. Ist das ganze Feld drauf, sind Aussagen zur Taktik belastbar. Kommen Bilder nur von Ausschnitten, zum Beispiel von Eltern-Handys, markiert der Bericht sie als vorläufig. Jede Aussage zeigt, wie sicher sie ist.",
+  },
+  {
+    q: "Was passiert mit den Fotos?",
+    a: "Zur Auswertung gehen sie über unseren Hosting-Anbieter an ein KI-Modell von Google (Gemini). Nach der Auswertung löschen wir sie. Im Bericht bleiben Zahlen und Texte.",
+  },
+  {
+    q: "Geht das auch ohne Kader?",
+    a: "Ja. Dann gibt es die Auswertung für das ganze Team. Mit Kader kommen Torschützen, Vorlagen und Einsätze je Spieler dazu.",
+  },
+  {
+    q: "Was kostet FieldIQ?",
+    a: "Im Early Access testest du kostenlos und ohne Zahlungsdaten.",
+  },
+];
+
+const SECTION = "scroll-mt-16 border-t border-border";
+const INNER = "mx-auto max-w-6xl px-4 py-16 md:py-24";
+const H2 = "font-display text-4xl font-bold leading-[0.95] md:text-6xl";
+
+/** Beispiel eines Spielberichts in der echten Gestaltung der App (fiktive Vereine). */
+function ReportSample() {
+  const windows: { label: string; status: "overview" | "partial" | "patchy" }[] = [
+    { label: "1.–15.", status: "overview" },
+    { label: "16.–30.", status: "overview" },
+    { label: "31.–45.", status: "patchy" },
+    { label: "46.–60.", status: "overview" },
+    { label: "61.–75.", status: "partial" },
+    { label: "76.–90.", status: "overview" },
+  ];
   return (
-    <div className={`container mx-auto px-4 py-12 md:py-20 ${className}`}>
-      <div className="rounded-3xl border border-border/40 bg-card/30 p-6 md:p-10 animate-pulse">
-        <div className="h-5 w-32 rounded bg-muted mb-4" />
-        <div className="h-10 w-3/4 rounded bg-muted mb-3" />
-        <div className="h-4 w-full rounded bg-muted/80 mb-2" />
-        <div className="h-4 w-5/6 rounded bg-muted/80 mb-8" />
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="h-48 rounded-2xl bg-muted/70" />
-          <div className="h-48 rounded-2xl bg-muted/70" />
+    <figure className="overflow-hidden rounded-md border border-border bg-card shadow-[0_24px_60px_-30px_rgba(0,0,0,0.45)]">
+      <figcaption className="flex items-center justify-between border-b border-border px-4 py-2.5 text-sm">
+        <span className="font-semibold">Spielbericht</span>
+        <span className="text-muted-foreground">Beispiel mit erfundenen Vereinen</span>
+      </figcaption>
+
+      <div className="relative px-4 py-5 sm:px-5">
+        <PitchLines className="text-foreground/[0.07]" />
+        <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <p className="text-right font-display text-lg font-semibold leading-tight sm:text-xl">SV Musterdorf</p>
+          <p className="flex items-center gap-1" aria-label="Ergebnis 2 zu 1">
+            <span className="flex h-12 w-10 items-center justify-center rounded-[4px] bg-ink font-display text-4xl font-bold tabular-nums text-chalk ring-1 ring-inset ring-chalk/15">2</span>
+            <span className="flex h-12 w-10 items-center justify-center rounded-[4px] bg-ink font-display text-4xl font-bold tabular-nums text-chalk ring-1 ring-inset ring-chalk/15">1</span>
+          </p>
+          <p className="font-display text-lg font-semibold leading-tight sm:text-xl">TSV Beispielstadt</p>
+        </div>
+        <p className="relative mt-3 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <ResultMark result="S" /> U15, Sonntag, 11 Uhr, Hauptplatz
+        </p>
+      </div>
+
+      <div className="border-t border-border px-4 py-4 sm:px-5">
+        <p className="text-sm font-medium">Was die Kamera gesehen hat</p>
+        <ol className="mt-2 grid grid-cols-6 gap-1" aria-label="Abdeckung je Viertelstunde">
+          {windows.map((w) => (
+            <li key={w.label} className="space-y-1">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "block h-3 rounded-[2px]",
+                  w.status === "overview" && "bg-foreground",
+                  w.status === "partial" && "bg-foreground/45",
+                  w.status === "patchy" && "bg-[repeating-linear-gradient(135deg,hsl(var(--foreground))_0_3px,transparent_3px_6px)] ring-1 ring-inset ring-foreground/40",
+                )}
+              />
+              <span className="block text-center text-xs tabular-nums text-muted-foreground">{w.label}</span>
+              <span className="sr-only">
+                {w.status === "overview" ? "ganzes Feld" : w.status === "partial" ? "nur Ausschnitt" : "lückenhaft"}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 text-sm text-muted-foreground">Ganzes Feld in 62 von 94 Minuten. Taktikwerte für die 61. bis 75. Minute vorläufig.</p>
+      </div>
+
+      <div className="space-y-1.5 border-t border-border px-4 py-4 sm:px-5">
+        <p className="font-display text-xl font-semibold leading-tight">Gegentor wieder nach einer Ecke</p>
+        <p className="text-[15px] text-muted-foreground">Zum dritten Mal in den letzten vier Spielen, laut euren Einträgen.</p>
+        <ConfidenceTag confidence="high" />
+      </div>
+
+      <div className="flex items-start gap-3 border-t border-border px-4 py-4 sm:px-5">
+        <CardMarker level="yellow" className="mt-1" />
+        <div>
+          <p className="text-sm text-muted-foreground">Fürs nächste Training</p>
+          <p className="font-medium">Ecken verteidigen, Zuordnung am zweiten Pfosten</p>
         </div>
       </div>
-    </div>
+    </figure>
   );
 }
 
 export default function LandingPage() {
-  const { t, language } = useTranslation();
-  const de = language === "de";
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [deferredSectionsReady, setDeferredSectionsReady] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    if ("requestIdleCallback" in window) {
-      const idleId = window.requestIdleCallback(() => setDeferredSectionsReady(true), { timeout: 1200 });
-
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timeoutId = setTimeout(() => setDeferredSectionsReady(true), 300);
-    return () => clearTimeout(timeoutId);
-  }, []);
-
-  const navLinks = [
-    { href: "#how-it-works", label: t("landing.howItWorks") },
-    { href: "#features", label: t("landing.features") },
-    { href: "#demo", label: "Demo" },
-    { href: "#pricing", label: t("landing.pricing") },
-  ];
-
-  const tutorialLabel = de ? "Tutorial" : "Tutorial";
-
-  const scrollTo = (href: string) => {
-    setMobileNavOpen(false);
-    const el = document.querySelector(href);
-    el?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden scroll-smooth">
-      {/* Nav */}
-      <nav className="fixed top-0 inset-x-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
-        <div className="container mx-auto flex h-14 items-center justify-between px-4">
-          <Link to="/" className="font-display text-lg font-bold tracking-tight flex items-center gap-1.5">
-            <span className="w-6 h-6 rounded bg-primary flex items-center justify-center text-primary-foreground text-xs font-black">F</span>
-            <span>Field</span>
-            <span className="gradient-text">IQ</span>
-          </Link>
-          <div className="hidden md:flex items-center gap-6">
-            {navLinks.map((link) => (
-              <button
-                key={link.href}
-                onClick={() => scrollTo(link.href)}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {link.label}
-              </button>
-            ))}
-            <Link
-              to="/tutorial"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              {tutorialLabel}
-            </Link>
-          </div>
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
+    <div className="min-h-screen bg-background text-foreground">
+      <a href="#inhalt" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2">
+        Zum Inhalt
+      </a>
+
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4">
+          <Link to="/" className="inline-flex h-11 items-center font-display text-2xl font-bold leading-none">FieldIQ</Link>
+          <nav aria-label="Hauptnavigation" className="flex items-center gap-1">
+            <a href="#spieltag" className="hidden h-11 items-center px-3 text-sm text-muted-foreground hover:text-foreground lg:inline-flex">So läuft es</a>
+            <a href="#bericht" className="hidden h-11 items-center px-3 text-sm text-muted-foreground hover:text-foreground lg:inline-flex">Was der Bericht kann</a>
+            <a href="#datenschutz" className="hidden h-11 items-center px-3 text-sm text-muted-foreground hover:text-foreground lg:inline-flex">Datenschutz</a>
             <ThemeToggle />
-            <Button variant="ghost" size="sm" asChild className="text-xs hidden sm:inline-flex">
-              <Link to="/login">{t("landing.signIn")}</Link>
+            <Link to="/login" className="inline-flex h-11 items-center px-3 text-sm font-medium">Anmelden</Link>
+            <Button asChild className="hidden h-11 sm:inline-flex">
+              <Link to={REGISTER}>Kostenlos testen</Link>
             </Button>
-            <Button size="sm" asChild className="hidden sm:inline-flex text-xs h-8 px-4">
-              <Link to="/login">{t("landing.tryFree")}</Link>
-            </Button>
-            {/* Mobile hamburger */}
-            <button
-              className="md:hidden p-2 -mr-2 text-foreground"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-          </div>
+          </nav>
         </div>
-      </nav>
+      </header>
 
-      {/* Mobile Nav Sheet */}
-      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="right" className="w-72 bg-background border-border p-6">
-          <div className="flex flex-col gap-6 mt-8">
-            {navLinks.map((link) => (
-              <button
-                key={link.href}
-                onClick={() => scrollTo(link.href)}
-                className="text-left text-base font-medium text-foreground hover:text-primary transition-colors"
-              >
-                {link.label}
-              </button>
-            ))}
-            <Link
-              to="/tutorial"
-              onClick={() => setMobileNavOpen(false)}
-              className="text-left text-base font-medium text-foreground hover:text-primary transition-colors flex items-center gap-2"
-            >
-              <BookOpen className="h-4 w-4" />
-              {tutorialLabel}
-            </Link>
-            <hr className="border-border" />
-            <Button variant="ghost" asChild className="justify-start">
-              <Link to="/login" onClick={() => setMobileNavOpen(false)}>{t("landing.signIn")}</Link>
-            </Button>
-            <Button asChild>
-              <Link to="/login" onClick={() => setMobileNavOpen(false)}>{t("landing.tryFree")}</Link>
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      {/* Hero */}
-      <section className="relative pt-20 pb-8 md:pt-28 md:pb-16 overflow-hidden min-h-[85vh] md:min-h-[92vh] flex items-center">
-        <div className="absolute inset-0 field-grid opacity-[0.04]" />
-        <div className="absolute top-0 right-0 w-2/3 h-full bg-gradient-to-l from-primary/[0.04] to-transparent" />
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-primary/[0.06] rounded-full blur-[120px]" />
-        <div className="absolute top-1/4 right-1/4 w-[300px] h-[300px] bg-primary/[0.03] rounded-full blur-[80px]" />
-
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-8 items-center">
-            <div className="max-w-xl">
-              {/* Beta badge */}
-              <motion.div
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/30 bg-primary/10 text-primary text-xs font-semibold mb-4 md:mb-6 font-display"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.5 }}
-              >
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                {de ? "Early Access — Jetzt kostenlos testen" : "Early Access — Try free now"}
-              </motion.div>
-
-              {/* Headline */}
-              <motion.h1
-                className="text-3xl md:text-5xl lg:text-[3.75rem] font-bold tracking-tight mb-4 md:mb-6 font-display leading-[1.06]"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.1 }}
-              >
-                {de ? (
-                  <>
-                    Dein Spiel.<br />
-                    <span className="gradient-text">Deine Daten.</span><br />
-                    Dein Vorteil.
-                  </>
-                ) : (
-                  <>
-                    Your match.<br />
-                    <span className="gradient-text">Your data.</span><br />
-                    Your edge.
-                  </>
-                )}
-              </motion.h1>
-
-              {/* Subhead */}
-              <motion.p
-                className="text-base md:text-lg text-muted-foreground mb-6 md:mb-8 leading-relaxed max-w-md"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.25 }}
-              >
-                {de
-                  ? "Smartphone aufstellen. KI analysiert Taktik, Pressing und Schwachstellen. Coaching-Report in Minuten — nicht Stunden."
-                  : "Set up your smartphone. AI analyzes tactics, pressing and weaknesses. Coaching report in minutes — not hours."}
-              </motion.p>
-
-              {/* CTAs */}
-              <motion.div
-                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.35 }}
-              >
-                <Button variant="hero" size="lg" asChild className="h-12">
-                  <Link to="/login">
-                    {t("landing.startFreeTrial")}
-                    <ChevronRight className="ml-1 h-4 w-4" />
-                  </Link>
-                </Button>
-                <Button variant="heroOutline" size="lg" asChild className="h-12">
-                  <a href="#demo" onClick={(e) => { e.preventDefault(); scrollTo("#demo"); }}>
-                    <Play className="mr-1 h-3.5 w-3.5" />
-                    {de ? "Live-Demo testen" : "Try live demo"}
-                  </a>
-                </Button>
-              </motion.div>
-
-              {/* Proof points */}
-              <motion.div
-                className="mt-8 md:mt-10 flex flex-wrap gap-4 md:grid md:grid-cols-3 md:gap-4"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.6, duration: 0.5 }}
-              >
-                {[
-                  { icon: Smartphone, text: de ? "1 Smartphone reicht" : "1 smartphone is enough" },
-                  { icon: Zap, text: de ? "Report in ~2 Min" : "Report in ~2 min" },
-                  { icon: Shield, text: de ? "DSGVO-konform" : "GDPR compliant" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <item.icon className="h-4 w-4 text-primary shrink-0" />
-                    <span className="font-medium">{item.text}</span>
-                  </div>
-                ))}
-              </motion.div>
-            </div>
-
-            {/* Right — Product Mockup */}
-            <div className="lg:pl-4 hidden md:block">
-              <Suspense fallback={<div className="h-[520px] rounded-[2rem] border border-border/40 bg-card/30 animate-pulse" />}>
-                <HeroSlider />
-              </Suspense>
-            </div>
-          </div>
-
-          {/* Scroll indicator */}
-          <motion.div
-            className="hidden md:flex justify-center mt-12"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2, duration: 0.5 }}
-          >
-            <motion.div
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <ArrowDown className="h-4 w-4 text-muted-foreground/40" />
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Optimized section order for conversion */}
-      {deferredSectionsReady ? (
-        <Suspense fallback={<LandingSectionSkeleton className="pt-0" />}>
-          <KeyNumbers />
-          <WhyFieldIQ />
-          <HowItWorks />
-          <FeatureCards />
-          <TransparencySection />
-          <CompareInline />
-          <AnalyticsShowcase />
-          <DemoSection />
-          <TrustSection />
-          <PricingSection />
-          <FAQSection />
-        </Suspense>
-      ) : (
-        <LandingSectionSkeleton className="pt-0" />
-      )}
-
-      {/* Final CTA */}
-      <section className="py-16 md:py-36 relative overflow-hidden">
-        <div className="absolute inset-0 field-grid opacity-[0.04]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/[0.06] rounded-full blur-[120px]" />
-        <div className="container mx-auto px-4 text-center relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            <motion.div
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold mb-6"
-              initial={{ scale: 0.9 }}
-              whileInView={{ scale: 1 }}
-              viewport={{ once: true }}
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              {de ? "30 Tage kostenlos — keine Kreditkarte" : "30 days free — no credit card"}
-            </motion.div>
-            <h2 className="text-2xl md:text-5xl lg:text-6xl font-bold font-display mb-5 leading-tight">
-              {de ? (
-                <>Bereit, dein Team<br /><span className="gradient-text">besser zu machen?</span></>
-              ) : (
-                <>Ready to make<br /><span className="gradient-text">your team better?</span></>
-              )}
-            </h2>
-            <p className="text-muted-foreground mb-8 max-w-lg mx-auto text-sm md:text-base">
-              {de
-                ? "Nächstes Spiel, nächste Chance. Starte jetzt und sieh, was deine KI über dein Team herausfindet."
-                : "Next match, next chance. Start now and see what AI discovers about your team."}
+      <main id="inhalt">
+        <section className="mx-auto grid max-w-6xl gap-12 px-4 pb-16 pt-10 md:pt-16 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-16 lg:pb-24">
+          <div>
+            <h1 className="font-display text-[3.4rem] font-bold leading-[0.9] tracking-[-0.01em] sm:text-7xl lg:text-[5.75rem]">
+              Ein Handy am Zaun. Nach dem Abpfiff der Spielbericht.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground md:text-xl">
+              Die App fotografiert dein Spiel vom Spielfeldrand, ihr tippt Tore und Karten mit. Nach dem Abpfiff schreibt die KI daraus
+              einen Bericht: was gut lief, wo es hakt und was ins nächste Training gehört.
             </p>
-            <Button variant="hero" size="xl" asChild>
-              <Link to="/login">
-                {de ? "Jetzt kostenlos starten" : "Start free now"}
-                <ChevronRight className="ml-1 h-5 w-5" />
-              </Link>
-            </Button>
-          </motion.div>
-        </div>
-      </section>
+            <p className="mt-3 max-w-xl text-lg text-foreground md:text-xl">Für Trainerinnen und Trainer im Amateur- und Jugendfußball.</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Button asChild size="lg" className="h-12 px-6 text-base">
+                <Link to={REGISTER}>Kostenlos testen</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+                <a href="#spieltag">So läuft ein Spieltag</a>
+              </Button>
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">Early Access: kostenlos und ohne Zahlungsdaten. Läuft im Browser auf dem Handy.</p>
+          </div>
+          <ReportSample />
+        </section>
 
-      {deferredSectionsReady ? (
-        <Suspense fallback={<div className="h-32" />}>
-          <Footer />
-        </Suspense>
-      ) : (
-        <div className="h-32" />
-      )}
+        <section id="spieltag" aria-labelledby="spieltag-titel" className={SECTION}>
+          <div className={INNER}>
+            <h2 id="spieltag-titel" className={H2}>So läuft ein Spieltag</h2>
+            <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+              {STEPS.map((step) => (
+                <li key={step.time} className="border-t-2 border-foreground pt-4">
+                  <h3 className="font-display text-2xl font-bold leading-tight">{step.time}</h3>
+                  <p className="mt-3 max-w-prose text-[17px] leading-relaxed text-muted-foreground">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="bericht" aria-labelledby="bericht-titel" className={SECTION}>
+          <div className={INNER}>
+            <h2 id="bericht-titel" className={H2}>Was der Bericht kann. Und was nicht.</h2>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+              Lieber eine Aussage weniger als eine erfundene. Darum steht bei jeder Aussage, wie sicher sie ist, und worauf sie beruht.
+            </p>
+            <div className="mt-10 grid gap-12 md:grid-cols-[1.3fr_1fr]">
+              <div>
+                <h3 className="font-display text-2xl font-bold">Das steht im Bericht</h3>
+                <ul className="mt-4 divide-y divide-border border-y border-border">
+                  {CAN.map((item) => (
+                    <li key={item} className="flex gap-3 py-3 text-[17px] leading-snug">
+                      <Check className="mt-0.5 h-5 w-5 shrink-0 text-win" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-bold">Das kann FieldIQ nicht</h3>
+                <ul className="mt-4 divide-y divide-border border-y border-border">
+                  {CANNOT.map((item) => (
+                    <li key={item.title} className="flex gap-3 py-3">
+                      <Minus className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span>
+                        <span className="block text-[17px] font-medium leading-snug">{item.title}</span>
+                        <span className="mt-0.5 block text-[15px] leading-snug text-muted-foreground">{item.text}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="eltern" aria-labelledby="eltern-titel" className={SECTION}>
+          <div className={cn(INNER, "grid gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-16")}>
+            <div>
+              <h2 id="eltern-titel" className={H2}>Eltern helfen mit</h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
+                Bis zu drei weitere Handys kommen mit dem Kamera-Code dazu. Jedes wählt eine Aufgabe, und die Auswertung weiß, wie sie die
+                Bilder einordnen muss.
+              </p>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+                Handy kurz in der Tasche? Die Aufnahme pausiert von selbst. Zur zweiten Halbzeit vibriert es, und du siehst als Trainer, welches
+                Handy noch Bilder schickt.
+              </p>
+            </div>
+            <dl className="divide-y divide-border border-y border-border">
+              {ROLE_ORDER.map((role) => (
+                <div key={role} className="py-5">
+                  <dt className="font-display text-2xl font-bold leading-tight">{ROLE_COPY[role].title}</dt>
+                  <dd className="mt-1.5 text-[17px] leading-relaxed text-muted-foreground">{ROLE_COPY[role].description}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section id="datenschutz" aria-labelledby="datenschutz-titel" className={SECTION}>
+          <div className={INNER}>
+            <h2 id="datenschutz-titel" className={H2}>Datenschutz, auch bei Kindern</h2>
+            <ul className="mt-10 grid gap-8 md:grid-cols-3">
+              <li className="border-t-2 border-foreground pt-4">
+                <h3 className="font-display text-2xl font-bold">Fotos werden gelöscht</h3>
+                <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">Nach der Auswertung löschen wir die Spielfotos. Im Bericht bleiben Zahlen und Texte.</p>
+              </li>
+              <li className="border-t-2 border-foreground pt-4">
+                <h3 className="font-display text-2xl font-bold">Keine Gesichtserkennung</h3>
+                <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">Die KI sucht Positionen und Rückennummern, keine Gesichter.</p>
+              </li>
+              <li className="border-t-2 border-foreground pt-4">
+                <h3 className="font-display text-2xl font-bold">Einwilligungen im Blick</h3>
+                <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">
+                  Im Kader hältst du je Spieler fest, ob die Einwilligung vorliegt. Offene Fälle zeigt die App vor dem Spiel an.
+                </p>
+              </li>
+            </ul>
+            <p className="mt-8 text-[15px] text-muted-foreground">
+              Alles Weitere steht in der{" "}
+              <Link to="/legal/datenschutz" className="font-medium text-foreground underline underline-offset-4">Datenschutzerklärung</Link>.
+            </p>
+          </div>
+        </section>
+
+        <section id="fragen" aria-labelledby="fragen-titel" className={SECTION}>
+          <div className={cn(INNER, "grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16")}>
+            <h2 id="fragen-titel" className={H2}>Häufige Fragen</h2>
+            <div className="divide-y divide-border border-y border-border">
+              {FAQ.map((item) => (
+                <details key={item.q} className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium [&::-webkit-details-marker]:hidden">
+                    {item.q}
+                    <span aria-hidden="true" className="text-2xl leading-none text-muted-foreground transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="max-w-prose pb-5 text-[17px] leading-relaxed text-muted-foreground">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="start-titel" className={SECTION}>
+          <div className={cn(INNER, "flex flex-col gap-8 md:flex-row md:items-end md:justify-between")}>
+            <div>
+              <h2 id="start-titel" className={H2}>Nimm dein nächstes Spiel einfach mal mit.</h2>
+              <p className="mt-4 max-w-xl text-lg text-muted-foreground">Konto anlegen, Spiel eintragen, Handy an den Zaun. Den Rest erklärt die App beim ersten Mal.</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
+              <Button asChild size="lg" className="h-12 px-6 text-base">
+                <Link to={REGISTER}>Kostenlos testen</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+                <Link to="/tutorial">Anleitung ansehen</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <Footer />
     </div>
   );
 }

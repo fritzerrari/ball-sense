@@ -11,3 +11,5 @@
 - Helper phones never start an analysis job of their own during a match: halftime, remote stop and "Ich muss los" flush through append-frames, and helper upload-frames before the trainer's recording_ended_at create only h1_intermediate jobs, because final cleanup deletes every camera's frames and sessions.
 - Helpers may only fill empty start times; end times are written by the trainer. Helper camera indexes are 1–3, camera 0 is the trainer.
 - Camera restarts reuse the same video element and live capture; helper commands are a timestamped queue so later commands never overwrite pending ones.
+- Marketing and UI copy only promise what still photos (15–60 s apart) support: no running distance, top speed, sprints or video clips; no invented testimonials or prices without checkout. Photo-based running values appear only as collapsed, labelled estimates.
+- Keep Supabase and framer-motion out of the start bundle: ProtectedRoute lives in the AuthAppShell module, LandingPage stays dependency-light, and manualChunks only groups react (with tslib) and supabase.

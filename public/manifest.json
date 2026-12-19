@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "FieldIQ – KI-Tracking für Amateurfußball",
+  "name": "FieldIQ – Spielbericht für Amateurfußball",
   "short_name": "FieldIQ",
-  "description": "Heatmaps, Laufdistanzen & Sprints – nur mit Smartphones am Spielfeldrand.",
+  "description": "Handy an den Spielfeldrand, Tore und Karten mittippen, nach dem Abpfiff den Spielbericht bekommen.",
   "lang": "de-DE",
   "dir": "ltr",
   "start_url": "/",

@@ -89,7 +89,7 @@ export default function Players() {
           </div>
           {!isEmpty && (
             <div className="flex shrink-0 gap-2">
-              <Button variant="outline" className="h-11 px-3" onClick={() => setImportOpen(true)}>
+              <Button variant="outline" className="h-11 min-w-11 px-3" onClick={() => setImportOpen(true)}>
                 <Camera className="h-5 w-5 sm:mr-1.5" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Liste fotografieren</span>
               </Button>
@@ -161,7 +161,7 @@ export default function Players() {
                 {shown === 1 ? "1 Spieler" : `${shown} Spieler`}
                 {search.trim() ? ` für „${search.trim()}“` : ""}
               </p>
-              <div role="group" aria-label="Sortierung" className="flex rounded-md border border-border bg-card p-0.5">
+              <div role="group" aria-label="Sortierung" className="flex overflow-hidden rounded-md border border-border bg-card">
                 {(["number", "name"] as const).map((key) => (
                   <button
                     key={key}
@@ -169,7 +169,7 @@ export default function Players() {
                     aria-pressed={sortBy === key}
                     onClick={() => setSortBy(key)}
                     className={cn(
-                      "h-10 rounded-[4px] px-3 text-sm font-medium transition-colors",
+                      "h-11 px-3.5 text-sm font-medium transition-colors",
                       sortBy === key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
