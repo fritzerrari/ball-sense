@@ -705,6 +705,10 @@ export default function CameraTrackingPage() {
   // ── Kamera neu starten (gleiches Video-Element → die laufende Bildaufnahme macht weiter) ──
   const restartCamera = useCallback(async (): Promise<boolean> => {
     const wasWide = ultraWide.wideAngleActive;
+    // Einen Stream, den der Weitwinkel-Hook nicht kennt (Rückfall-Kamera), vorher
+    // freigeben: Viele Handys erlauben nur einen Kamera-Stream gleichzeitig.
+    const previous = streamRef.current;
+    if (previous && previous !== ultraWide.getStream()) previous.getTracks().forEach((track) => track.stop());
     let stream: MediaStream | null = null;
     try {
       stream = await ultraWide.initStream(undefined, { wide: wasWide });
@@ -1381,7 +1385,7 @@ export default function CameraTrackingPage() {
         else if (current === "halftime_pause") setSecondHalfPending(true);
       } else if (command.c === "stop") {
         if (current === "recording" || current === "stopped") await remoteStop();
-        else if (current === "halftime_pause" || current === "ready") finishWithoutUpload();
+        else if (current === "halftime_pause" || current === "ready" || current === "events_only") finishWithoutUpload();
       }
     }
   }, [triggerHalftime, startRecording, transferAuthorized, remoteStop, finishWithoutUpload]);
