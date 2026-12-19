@@ -64,3 +64,29 @@ export function ConsentStatusBadge({
     </span>
   );
 }
+
+/**
+ * Ruhige Markierung für Listen: nur offene oder abgelehnte Einwilligungen fallen auf
+ * (gelbe bzw. rote Karte wie überall in der App: bald bzw. sofort klären).
+ */
+export function ConsentMark({ status, showGranted = false, className }: { status: TrackingConsentStatus; showGranted?: boolean; className?: string }) {
+  const key = getConsentKey(status);
+  if (key === "granted") {
+    if (!showGranted) return null;
+    return (
+      <span className={cn("inline-flex items-center gap-1.5 text-sm text-muted-foreground", className)}>
+        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+        Einwilligung liegt vor
+      </span>
+    );
+  }
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-sm font-medium text-foreground", className)}>
+      <span
+        aria-hidden="true"
+        className={cn("inline-block h-4 w-3 shrink-0 -rotate-6 rounded-[2px]", key === "denied" ? "bg-red-card" : "bg-yellow-card")}
+      />
+      {key === "denied" ? "Keine Einwilligung" : "Einwilligung offen"}
+    </span>
+  );
+}

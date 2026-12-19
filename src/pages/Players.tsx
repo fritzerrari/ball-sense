@@ -1,241 +1,372 @@
 import AppLayout from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { Plus, Users, Search, Pencil, Trash2, UserCheck, UserX, Camera, ShieldCheck } from "lucide-react";
-import { useState } from "react";
-import { usePlayers, useCreatePlayer, useUpdatePlayer, useDeletePlayer, useUpdatePlayerConsent } from "@/hooks/use-players";
-import { POSITIONS, POSITION_LABELS } from "@/lib/constants";
-import { EmptyState } from "@/components/EmptyState";
+import { Camera, MoreVertical, Pencil, Plus, Search, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { usePlayers, useUpdatePlayer, useDeletePlayer, useBulkCreatePlayers } from "@/hooks/use-players";
+import { POSITION_LABELS } from "@/lib/constants";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SkeletonTable } from "@/components/SkeletonCard";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RosterImportDialog } from "@/components/RosterImportDialog";
-import { useTranslation } from "@/lib/i18n";
-import { toast } from "sonner";
-import { ConsentStatusBadge, getConsentHint } from "@/components/ConsentStatusBadge";
-import { PlayerConsentFields } from "@/components/PlayerConsentFields";
+import { ConsentMark } from "@/components/ConsentStatusBadge";
+import { PlayerConsentDialog, PlayerFormDialog } from "@/components/PlayerDialogs";
+import { ShirtNumber } from "@/components/matchday/primitives";
 import { useAuth } from "@/components/AuthProvider";
-import type { TrackingConsentStatus } from "@/lib/types";
+import { buildSquadGroups, LINE_LABEL, squadCounts, type SquadFilter, type SquadSort } from "@/lib/squad";
+import { cn } from "@/lib/utils";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Zeilen aus usePlayers (Supabase-Typen)
+type PlayerRow = any;
+
+const FILTERS: { key: SquadFilter; label: string; hideWhenEmpty?: boolean }[] = [
+  { key: "all", label: "Alle" },
+  { key: "tor", label: LINE_LABEL.tor },
+  { key: "abwehr", label: LINE_LABEL.abwehr },
+  { key: "mittelfeld", label: LINE_LABEL.mittelfeld },
+  { key: "sturm", label: LINE_LABEL.sturm },
+  { key: "consent", label: "Einwilligung offen", hideWhenEmpty: true },
+  { key: "inactive", label: "Nicht aktiv", hideWhenEmpty: true },
+];
+
+function positionText(position: string | null | undefined) {
+  if (!position) return "Ohne Position";
+  return POSITION_LABELS[position] ?? position;
+}
 
 export default function Players() {
   const { data: players, isLoading } = usePlayers();
-  const createPlayer = useCreatePlayer();
+  const bulkCreate = useBulkCreatePlayers();
   const updatePlayer = useUpdatePlayer();
-  const updatePlayerConsent = useUpdatePlayerConsent();
   const deletePlayer = useDeletePlayer();
-  const { t } = useTranslation();
   const { isAdmin, isSuperAdmin } = useAuth();
-
-  const [search, setSearch] = useState("");
-  const [filterActive, setFilterActive] = useState<"all" | "active" | "inactive">("all");
-  const [filterPosition, setFilterPosition] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<"name" | "number">("name");
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingPlayer, setEditingPlayer] = useState<any>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
-  const [consentOpen, setConsentOpen] = useState(false);
-  const [consentPlayer, setConsentPlayer] = useState<any>(null);
-
-  const [formName, setFormName] = useState("");
-  const [formNumber, setFormNumber] = useState("");
-  const [formPosition, setFormPosition] = useState("");
-  const [consentStatus, setConsentStatus] = useState<TrackingConsentStatus>("unknown");
-  const [consentNotes, setConsentNotes] = useState("");
-
   const canManageConsent = isAdmin || isSuperAdmin;
 
-  const filtered = (players ?? [])
-    .filter((p) => {
-      if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
-      if (filterActive === "active" && !p.active) return false;
-      if (filterActive === "inactive" && p.active) return false;
-      if (filterPosition !== "all" && p.position !== filterPosition) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortBy === "number") return (a.number ?? 999) - (b.number ?? 999);
-      return a.name.localeCompare(b.name);
-    });
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<SquadFilter>("all");
+  const [sortBy, setSortBy] = useState<SquadSort>("number");
 
-  const openCreate = () => { setEditingPlayer(null); setFormName(""); setFormNumber(""); setFormPosition(""); setDialogOpen(true); };
-  const openEdit = (player: any) => { setEditingPlayer(player); setFormName(player.name); setFormNumber(player.number?.toString() ?? ""); setFormPosition(player.position ?? ""); setDialogOpen(true); };
-  const openConsentDialog = (player: any) => {
-    setConsentPlayer(player);
-    setConsentStatus(player.tracking_consent_status ?? "unknown");
-    setConsentNotes(player.tracking_consent_notes ?? "");
-    setConsentOpen(true);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<PlayerRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PlayerRow | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [consentPlayer, setConsentPlayer] = useState<PlayerRow | null>(null);
+
+  const list: PlayerRow[] = useMemo(() => players ?? [], [players]);
+  const counts = useMemo(() => squadCounts(list), [list]);
+  const groups = useMemo(() => buildSquadGroups(list, { filter, search, sortBy }), [list, filter, search, sortBy]);
+  const shown = groups.reduce((n, g) => n + g.players.length, 0);
+
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
   };
 
-  const handleSubmit = async () => {
-    const data = { name: formName.trim(), number: formNumber ? parseInt(formNumber) : null, position: formPosition || null };
-    if (!data.name) return;
-    if (editingPlayer) { await updatePlayer.mutateAsync({ id: editingPlayer.id, ...data }); } else { await createPlayer.mutateAsync(data); }
-    setDialogOpen(false);
+  const openEdit = (player: PlayerRow) => {
+    setEditing(player);
+    setFormOpen(true);
   };
-
-  const handleConsentSubmit = async () => {
-    if (!consentPlayer) return;
-    await updatePlayerConsent.mutateAsync({
-      playerId: consentPlayer.id,
-      tracking_consent_status: consentStatus,
-      tracking_consent_notes: consentNotes.trim() || null,
-    });
-    setConsentOpen(false);
-  };
-
-  const handleDelete = async () => { if (deleteId) { await deletePlayer.mutateAsync(deleteId); setDeleteId(null); } };
-  const toggleActive = (player: any) => { updatePlayer.mutate({ id: player.id, active: !player.active }); };
 
   const handleBulkImport = async (importPlayers: { name: string; number: number | null; position: string | null }[]) => {
-    let success = 0;
-    let failed = 0;
-    for (const p of importPlayers) {
-      try {
-        await createPlayer.mutateAsync(p);
-        success++;
-      } catch {
-        failed++;
-      }
-    }
-    if (failed > 0) {
-      toast.warning(`${success} von ${success + failed} Spielern importiert — ${failed} fehlgeschlagen`);
-    } else {
-      toast.success(`${success} Spieler importiert`);
-    }
+    await bulkCreate.mutateAsync(importPlayers);
   };
 
-  const existingNumbers = (players ?? []).map((p) => p.number).filter((n): n is number => n !== null);
+  const existingNumbers = list.map((p) => p.number).filter((n): n is number => typeof n === "number");
+  const isEmpty = !isLoading && list.length === 0;
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-2xl font-bold font-display">{t("players.title")}</h1>
-            <p className="text-sm text-muted-foreground mt-1">{t("players.subtitle")}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="heroOutline" size="sm" onClick={() => setImportOpen(true)}><Camera className="h-4 w-4 mr-1" /> Foto-Import</Button>
-            <Button variant="hero" size="sm" onClick={openCreate}><Plus className="h-4 w-4 mr-1" /> {t("players.add")}</Button>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input type="text" placeholder={t("players.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full min-h-11 pl-10 pr-4 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <select aria-label="Nach Status filtern" value={filterActive} onChange={(e) => setFilterActive(e.target.value as any)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allStatus")}</option><option value="active">{t("common.active")}</option><option value="inactive">{t("common.inactive")}</option></select>
-            <select aria-label="Nach Position filtern" value={filterPosition} onChange={(e) => setFilterPosition(e.target.value)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="all">{t("players.allPositions")}</option>{POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-            <select aria-label="Sortierung" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="min-h-11 px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm truncate"><option value="name">{t("players.byName")}</option><option value="number">{t("players.byNumber")}</option></select>
-          </div>
-        </div>
-
-        {isLoading ? <SkeletonTable rows={5} cols={6} /> : filtered.length === 0 && !search ? (
-          <div className="glass-card p-8 space-y-6">
-            <div className="text-center space-y-2">
-              <Users className="h-12 w-12 mx-auto text-muted-foreground" />
-              <h2 className="text-xl font-bold font-display">Wie möchtest du starten?</h2>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                Du kannst deinen Kader jetzt anlegen — oder die KI erkennt Spieler automatisch beim Tracking.
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl font-bold leading-none">Kader</h1>
+            {!isLoading && list.length > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {counts.all === 1 ? "1 aktiver Spieler" : `${counts.all} aktive Spieler`}
+                {counts.inactive > 0 ? `, ${counts.inactive} nicht aktiv` : ""}
               </p>
-            </div>
-
-            <div className="grid sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
-              {/* Option 1: Manual */}
-              <button
-                onClick={openCreate}
-                className="group relative flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-border bg-card hover:border-primary hover:shadow-lg transition-all text-center"
-              >
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <Plus className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="font-semibold text-sm">Manuell anlegen</p>
-                  <p className="text-xs text-muted-foreground mt-1">Spieler einzeln mit Name, Nummer & Position hinzufügen</p>
-                </div>
-              </button>
-
-              {/* Option 2: Photo Import */}
-              <button
-                onClick={() => setImportOpen(true)}
-                className="group relative flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-border bg-card hover:border-primary hover:shadow-lg transition-all text-center"
-              >
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <Camera className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="font-semibold text-sm">Foto-Import</p>
-                  <p className="text-xs text-muted-foreground mt-1">Spielerliste fotografieren — KI liest Namen & Nummern aus</p>
-                </div>
-              </button>
-
-              {/* Option 3: AI Auto-Detect */}
-              <Link
-                to="/matches/new"
-                className="group relative flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 hover:border-primary hover:shadow-lg transition-all text-center"
-              >
-                <span className="absolute -top-2.5 right-3 text-xs font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full">EMPFOHLEN</span>
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <Users className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="font-semibold text-sm">Überspringen</p>
-                  <p className="text-xs text-muted-foreground mt-1">Direkt Spiel anlegen — KI erkennt Spieler & Teams automatisch</p>
-                </div>
-              </Link>
-            </div>
-
-            <p className="text-xs text-muted-foreground text-center">
-              💡 Du kannst Spieler jederzeit nachträglich anlegen oder KI-erkannte Spieler deinem Kader zuordnen.
-            </p>
+            )}
           </div>
-        ) : filtered.length === 0 ? (
-          <EmptyState icon={<Users className="h-10 w-10" />} title={t("players.noPlayers")} description={t("players.noResults")} />
+          {!isEmpty && (
+            <div className="flex shrink-0 gap-2">
+              <Button variant="outline" className="h-11 px-3" onClick={() => setImportOpen(true)}>
+                <Camera className="h-5 w-5 sm:mr-1.5" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">Liste fotografieren</span>
+              </Button>
+              <Button className="h-11" onClick={openCreate}>
+                <Plus className="mr-1.5 h-5 w-5" aria-hidden="true" /> Spieler
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {isLoading ? (
+          <SkeletonTable rows={6} cols={3} />
+        ) : isEmpty ? (
+          <EmptySquad onCreate={openCreate} onImport={() => setImportOpen(true)} />
         ) : (
-          <div className="glass-card overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium text-xs">{t("common.name")}</th>
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium text-xs">#</th>
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium text-xs hidden sm:table-cell">{t("players.position")}</th>
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium text-xs">Einwilligung</th>
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium text-xs hidden lg:table-cell">Hinweis</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium text-xs">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((player) => (
-                  <tr key={player.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                    <td className="py-3 px-4"><Link to={`/players/${player.id}`} className="inline-flex min-h-11 items-center font-medium hover:text-primary transition-colors md:min-h-0">{player.name}</Link></td>
-                    <td className="py-3 px-4 text-muted-foreground">{player.number ?? "—"}</td>
-                    <td className="py-3 px-4 text-muted-foreground hidden sm:table-cell">{player.position ? POSITION_LABELS[player.position] || player.position : "—"}</td>
-                    <td className="py-3 px-4">
-                      <div className="space-y-1">
-                        <ConsentStatusBadge status={player.tracking_consent_status} compact />
-                        <p className="text-xs text-muted-foreground">{getConsentHint(player.tracking_consent_status)}</p>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-muted-foreground hidden lg:table-cell max-w-[260px]">{player.tracking_consent_notes?.trim() || "—"}</td>
-                    <td className="py-3 px-4 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => toggleActive(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" title={player.active ? t("players.deactivate") : t("players.activate")} aria-label={`${player.active ? t("players.deactivate") : t("players.activate")}: ${player.name}`}>{player.active ? <UserX className="h-4 w-4 text-muted-foreground" /> : <UserCheck className="h-4 w-4 text-primary" />}</button>{canManageConsent && <button onClick={() => openConsentDialog(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" title="Einwilligung verwalten" aria-label={`Einwilligung verwalten: ${player.name}`}><ShieldCheck className="h-4 w-4 text-primary" /></button>}<button onClick={() => openEdit(player)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted transition-colors md:h-8 md:w-8" aria-label={`Bearbeiten: ${player.name}`}><Pencil className="h-4 w-4 text-muted-foreground" /></button><button onClick={() => setDeleteId(player.id)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-destructive/10 transition-colors md:h-8 md:w-8" aria-label={`Löschen: ${player.name}`}><Trash2 className="h-4 w-4 text-destructive" /></button></div></td>
-                  </tr>
+          <>
+            <div className="space-y-3">
+              <label className="relative block">
+                <span className="sr-only">Kader durchsuchen</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name oder Rückennummer"
+                  className="h-12 w-full rounded-md border border-input bg-card pl-10 pr-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </label>
+              <div role="group" aria-label="Kader filtern" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
+                {FILTERS.filter((f) => !f.hideWhenEmpty || counts[f.key] > 0 || filter === f.key).map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    aria-pressed={filter === f.key}
+                    onClick={() => setFilter(f.key)}
+                    className={cn(
+                      "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+                      filter === f.key
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {f.key === "consent" && <span aria-hidden="true" className="inline-block h-3.5 w-2.5 -rotate-6 rounded-[2px] bg-yellow-card" />}
+                    {f.label}
+                    <span className={cn("tabular-nums", filter === f.key ? "text-background/70" : "text-muted-foreground")}>{counts[f.key]}</span>
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+
+            {counts.consent > 0 && filter !== "consent" && (
+              <aside className="flex items-start gap-3 rounded-md border border-border bg-raised p-4">
+                <span aria-hidden="true" className="mt-0.5 inline-block h-5 w-3.5 shrink-0 -rotate-6 rounded-[2px] bg-yellow-card" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">
+                    {counts.consent === 1 ? "1 Spieler ohne geklärte Einwilligung" : `${counts.consent} Spieler ohne geklärte Einwilligung`}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Vor dem nächsten Spiel klären oder nicht aufstellen.
+                    {!canManageConsent && " Eintragen kann das ein Vereins-Admin."}
+                  </p>
+                </div>
+                <Button variant="outline" className="h-11 shrink-0" onClick={() => setFilter("consent")}>Zeigen</Button>
+              </aside>
+            )}
+
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                {shown === 1 ? "1 Spieler" : `${shown} Spieler`}
+                {search.trim() ? ` für „${search.trim()}“` : ""}
+              </p>
+              <div role="group" aria-label="Sortierung" className="flex rounded-md border border-border bg-card p-0.5">
+                {(["number", "name"] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={sortBy === key}
+                    onClick={() => setSortBy(key)}
+                    className={cn(
+                      "h-10 rounded-[4px] px-3 text-sm font-medium transition-colors",
+                      sortBy === key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {key === "number" ? "Nummer" : "Name"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {groups.length === 0 ? (
+              <div className="rounded-md border border-dashed border-border p-8 text-center">
+                <p className="font-display text-2xl font-semibold">Niemand gefunden</p>
+                <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">Ändere die Suche oder den Filter.</p>
+                <Button variant="outline" className="mt-5 h-11" onClick={() => { setSearch(""); setFilter("all"); }}>
+                  Alle Spieler zeigen
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {groups.map((group) => {
+                  const rows = (
+                    <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                      {group.players.map((player: PlayerRow) => (
+                        <PlayerListRow
+                          key={player.id}
+                          player={player}
+                          canManageConsent={canManageConsent}
+                          onEdit={() => openEdit(player)}
+                          onConsent={() => setConsentPlayer(player)}
+                          onToggleActive={() => updatePlayer.mutate({ id: player.id, active: player.active === false })}
+                          onDelete={() => setDeleteTarget(player)}
+                        />
+                      ))}
+                    </ul>
+                  );
+                  // Nicht aktive Spieler in der Gesamtansicht eingeklappt (bei Suche offen).
+                  if (group.key === "inactive" && filter === "all") {
+                    return (
+                      <details key={`${group.key}-${search ? "open" : "closed"}`} open={!!search.trim()} className="group">
+                        <summary className="mb-2 flex min-h-11 cursor-pointer list-none items-center gap-2 font-display text-lg font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
+                          <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">›</span>
+                          {group.label}
+                          <span className="tabular-nums">{group.players.length}</span>
+                        </summary>
+                        {rows}
+                      </details>
+                    );
+                  }
+                  return (
+                    <section key={group.key} aria-labelledby={`squad-${group.key}`}>
+                      <h2 id={`squad-${group.key}`} className="mb-2 flex items-baseline gap-2 font-display text-lg font-semibold text-muted-foreground">
+                        {group.label}
+                        <span className="tabular-nums">{group.players.length}</span>
+                      </h2>
+                      {rows}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+          </>
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent className="bg-card border-border"><DialogHeader><DialogTitle className="font-display">{editingPlayer ? t("players.editPlayer") : t("players.addPlayer")}</DialogTitle></DialogHeader><div className="space-y-4 mt-2"><div><label className="text-sm text-muted-foreground block mb-1">{t("common.name")} *</label><input type="text" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="Max Müller" className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground" /></div><div className="grid grid-cols-2 gap-4"><div><label className="text-sm text-muted-foreground block mb-1">{t("players.number")}</label><input type="number" value={formNumber} onChange={(e) => setFormNumber(e.target.value)} placeholder="10" className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground" /></div><div><label className="text-sm text-muted-foreground block mb-1">{t("players.position")}</label><select value={formPosition} onChange={(e) => setFormPosition(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm"><option value="">{t("common.none")}</option>{POSITIONS.map((p) => <option key={p} value={p}>{p} — {POSITION_LABELS[p]}</option>)}</select></div></div><Button variant="hero" className="w-full" onClick={handleSubmit} disabled={!formName.trim() || createPlayer.isPending || updatePlayer.isPending}>{editingPlayer ? t("common.save") : t("common.add")}</Button></div></DialogContent></Dialog>
+      <PlayerFormDialog open={formOpen} onOpenChange={setFormOpen} player={editing} squad={list} />
+      <PlayerConsentDialog player={consentPlayer} onClose={() => setConsentPlayer(null)} />
 
-      <Dialog open={consentOpen} onOpenChange={setConsentOpen}><DialogContent className="bg-card border-border"><DialogHeader><DialogTitle className="font-display">Einwilligung verwalten</DialogTitle></DialogHeader><div className="space-y-4">{consentPlayer && <div><p className="text-sm font-medium">{consentPlayer.name}</p><p className="text-xs text-muted-foreground">{consentPlayer.number ? `#${consentPlayer.number}` : "Ohne Nummer"}</p></div>}<PlayerConsentFields status={consentStatus} notes={consentNotes} updatedAt={consentPlayer?.tracking_consent_updated_at} onStatusChange={setConsentStatus} onNotesChange={setConsentNotes} disabled={updatePlayerConsent.isPending} /><Button variant="hero" className="w-full" onClick={handleConsentSubmit} disabled={updatePlayerConsent.isPending}>Einwilligung speichern</Button></div></DialogContent></Dialog>
-
-      <ConfirmDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)} title={t("players.deleteTitle")} description={t("players.deleteDesc")} confirmLabel={t("common.delete")} onConfirm={handleDelete} destructive />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={`${deleteTarget?.name ?? "Spieler"} löschen?`}
+        description="Vergangene Spiele behalten ihre Einträge, aber ohne Namen. Wer nur nicht mehr spielt, setzt du besser auf „nicht aktiv“: dann bleibt alles erhalten."
+        confirmLabel="Endgültig löschen"
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const id = deleteTarget.id;
+          setDeleteTarget(null);
+          try {
+            await deletePlayer.mutateAsync(id);
+          } catch {
+            // Meldung kommt aus dem Hook.
+          }
+        }}
+        destructive
+      />
       <RosterImportDialog open={importOpen} onOpenChange={setImportOpen} existingNumbers={existingNumbers} onImport={handleBulkImport} />
     </AppLayout>
+  );
+}
+
+function PlayerListRow({
+  player,
+  canManageConsent,
+  onEdit,
+  onConsent,
+  onToggleActive,
+  onDelete,
+}: {
+  player: PlayerRow;
+  canManageConsent: boolean;
+  onEdit: () => void;
+  onConsent: () => void;
+  onToggleActive: () => void;
+  onDelete: () => void;
+}) {
+  const inactive = player.active === false;
+  return (
+    <li className="flex items-stretch">
+      <Link to={`/players/${player.id}`} className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 hover:bg-raised">
+        <ShirtNumber number={player.number} muted={inactive} />
+        <span className="min-w-0 flex-1">
+          {typeof player.number === "number" && <span className="sr-only">Nummer {player.number}, </span>}
+          <span className={cn("block truncate font-display text-xl font-semibold leading-tight", inactive && "text-muted-foreground")}>{player.name}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="text-sm text-muted-foreground">{positionText(player.position)}</span>
+            {!inactive && <ConsentMark status={player.tracking_consent_status} />}
+          </span>
+        </span>
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Aktionen für ${player.name}`}
+            className="flex w-12 shrink-0 items-center justify-center text-muted-foreground hover:bg-raised hover:text-foreground"
+          >
+            <MoreVertical className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
+            <Pencil className="mr-2 h-4 w-4" aria-hidden="true" /> Bearbeiten
+          </DropdownMenuItem>
+          {canManageConsent && (
+            <DropdownMenuItem className="min-h-11" onSelect={onConsent}>
+              <ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" /> Einwilligung pflegen
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="min-h-11" onSelect={onToggleActive}>
+            {inactive ? <UserCheck className="mr-2 h-4 w-4" aria-hidden="true" /> : <UserX className="mr-2 h-4 w-4" aria-hidden="true" />}
+            {inactive ? "Wieder aktiv setzen" : "Auf nicht aktiv setzen"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={onDelete}>
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Löschen
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
+function EmptySquad({ onCreate, onImport }: { onCreate: () => void; onImport: () => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="relative overflow-hidden rounded-md border border-border bg-card p-6">
+        <div className="flex items-center gap-2" aria-hidden="true">
+          {[1, 4, 6, 8, 9, 10, 11].map((n) => (
+            <ShirtNumber key={n} number={n} muted className="h-10 w-9 text-xl" />
+          ))}
+        </div>
+        <p className="mt-5 font-display text-3xl font-bold leading-tight">Noch kein Kader</p>
+        <p className="mt-2 max-w-md text-[15px] text-muted-foreground">
+          Mit Kader siehst du nach dem Spiel, wer in der Startelf stand, wer getroffen und wer vorbereitet hat.
+          Ohne Kader gibt es die Auswertung für das ganze Team.
+        </p>
+      </div>
+      <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+        <li>
+          <button type="button" onClick={onImport} className="flex min-h-[4.5rem] w-full items-center gap-4 px-4 py-3 text-left hover:bg-raised">
+            <Camera className="h-6 w-6 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl font-semibold leading-tight">Spielerliste fotografieren</span>
+              <span className="block text-sm text-muted-foreground">Die KI liest Namen und Nummern aus, du prüfst vor dem Speichern.</span>
+            </span>
+          </button>
+        </li>
+        <li>
+          <button type="button" onClick={onCreate} className="flex min-h-[4.5rem] w-full items-center gap-4 px-4 py-3 text-left hover:bg-raised">
+            <Plus className="h-6 w-6 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl font-semibold leading-tight">Spieler einzeln anlegen</span>
+              <span className="block text-sm text-muted-foreground">Name, Nummer und Position.</span>
+            </span>
+          </button>
+        </li>
+        <li>
+          <Link to="/matches/new" className="flex min-h-[4.5rem] items-center gap-4 px-4 py-3 hover:bg-raised">
+            <Users className="h-6 w-6 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl font-semibold leading-tight">Erst einmal ohne Kader</span>
+              <span className="block text-sm text-muted-foreground">Spiel anlegen, Spieler später nachtragen.</span>
+            </span>
+          </Link>
+        </li>
+      </ul>
+    </div>
   );
 }
