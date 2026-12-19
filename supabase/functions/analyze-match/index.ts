@@ -5,6 +5,16 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { shouldPersistAnalysisResult } from "./result-scope.ts";
 import { loadFramesFromStorage, detectSyncBursts, emptyTelemetry, type FrameTelemetry } from "./frame-loader.ts";
 import { selectAnalysisFrames, shouldSimulateSecondHalf, type FrameMeta } from "./frame-selection.ts";
+import { mirrorSecondHalfFrames } from "./side-swap.ts";
+import {
+  buildCameraInfo,
+  computeCoverage,
+  positionalFrames,
+  reconcileFrameViews,
+  roleOf,
+  viewsFromFrames,
+  type CameraRole,
+} from "./coverage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -428,6 +438,8 @@ function smoothTrajectories(analysis: any): void {
 
     for (let i = 0; i < frames.length; i++) {
       const fr = frames[i];
+      // Ausschnitte (Eltern-Kamera) nicht mit Übersichtsbildern zu einer Bahn verschmieren.
+      if (fr?.view === "partial" || fr?.view === "unusable") continue;
       if (Array.isArray(fr?.players)) {
         for (const p of fr.players) {
           if (p?.estimated === true) continue;
@@ -575,6 +587,13 @@ export async function handleAnalyzeMatch(req: Request): Promise<Response> {
       .eq("id", match_id)
       .single();
 
+    // Kamera-Rollen (Hauptkamera / Eltern-Kamera / Ereignis-Helfer) aus den Helfer-Sitzungen.
+    const { data: cameraSessions } = await supabase
+      .from("camera_access_sessions")
+      .select("camera_index, status_data, last_used_at")
+      .eq("match_id", match_id);
+    const cameraInfo = buildCameraInfo(cameraSessions ?? [], match?.processing_progress);
+
     // Extract calibration context for better analysis
     const fieldCalibration = match?.fields?.calibration as any;
     const coverage = fieldCalibration?.coverage ?? "full";
@@ -611,6 +630,18 @@ export async function handleAnalyzeMatch(req: Request): Promise<Response> {
       ? `\n\nMULTI-KAMERA SYNC-BURSTS: ${burstResult.burstCount} Burst(s) erkannt. Mehrere Frames zeigen denselben Spielmoment aus unterschiedlichen Winkeln. Frame-Index-Zuordnung:\n${selectedMeta.map((m, i) => `  Frame ${i}: cam=${m.cam}${burstResult.bursts[i] >= 0 ? ` burst=${burstResult.bursts[i]}` : ""}`).join("\n")}\n\nWICHTIG: Frames aus demselben Burst NICHT als separate Spielmomente werten — fasse Spieler-Positionen zu EINEM Frame zusammen, nutze beide Winkel zur Plausibilitätsprüfung.`
       : "";
 
+    // Rollen der Kameras als Hinweis für die KI (Eltern-Kameras liefern meist Ausschnitte).
+    const ROLE_TEXT: Record<CameraRole, string> = {
+      overview: "Hauptkamera, soll das ganze Feld zeigen",
+      scenes: "Eltern-Kamera, Ausschnitte und Szenen, wird geschwenkt",
+      events: "Ereignis-Helfer, filmt eigentlich nicht",
+      unknown: "Helfer-Kamera, Ausrichtung unbekannt",
+    };
+    const selectedCams = Array.from(new Set(selectedMeta.map((m) => m.cam).filter((c) => c >= 0))).sort((a, b) => a - b);
+    const cameraNote = selectedCams.length >= 2 || selectedCams.some((c) => roleOf(cameraInfo, c) !== "overview")
+      ? `\n\nKAMERAS UND ROLLEN:\n${selectedCams.map((c) => `- Kamera ${c}: ${ROLE_TEXT[roleOf(cameraInfo, c)]}`).join("\n")}${burstNote ? "" : `\nZuordnung: ${selectedMeta.map((m, i) => `Frame ${i}=Kamera ${m.cam}`).join(", ")}.`}\nDie Rolle ist nur ein Hinweis. Entscheidend ist, was das Bild tatsächlich zeigt.`
+      : "";
+
     await supabase.from("analysis_jobs").update({ progress: 25 }).eq("id", job_id);
 
     // Build multi-image message
@@ -624,24 +655,27 @@ Kontext:
 - Datum: ${match?.date ?? "unbekannt"}
 - Platzgröße: ${match?.fields?.width_m ?? 105}x${match?.fields?.height_m ?? 68}m
 - Feldtyp: ${fieldType !== "unknown" ? fieldType : "Standard-Großfeld"}
-- Gesamtdauer: ca. ${duration_sec ? Math.round(duration_sec / 60) : "?"} Minuten${calibrationNote}${jerseyNote}${buildQualityHint(frameTelemetry)}${burstNote}
+- Gesamtdauer: ca. ${duration_sec ? Math.round(duration_sec / 60) : "?"} Minuten${calibrationNote}${jerseyNote}${buildQualityHint(frameTelemetry)}${burstNote}${cameraNote}
 
 Analysiere was du auf den Bildern TATSÄCHLICH siehst:
 - Spielerverteilung und Formationen
 - Angriffsrichtungen und Raumbesetzung
 - Erkennbare Muster und Spielphasen
 - Ballpositionen und Druckzonen
-- Für JEDEN Frame: Schätze die Positionen (x,y in 0-100% des Spielfelds) ALLER Spieler beider Teams und des Balls. x=0 ist die linke Torlinie, x=100 die rechte. y=0 oben, y=100 unten. WICHTIG: Du MUSST für JEDES Team die volle Spieleranzahl liefern (z.B. 11 pro Team bei 11v11, 7 bei 7v7). Wenn Spieler nicht direkt sichtbar sind, schätze ihre Position basierend auf der erkannten Formation und Spielsituation und markiere sie mit "estimated": true. Gib auch Trikotnummern an, wenn erkennbar.
+- Für JEDEN Übersichts-Frame (frame_type "tactical"): Schätze die Positionen (x,y in 0-100% des Spielfelds) ALLER Spieler beider Teams und des Balls. x=0 ist die linke Torlinie, x=100 die rechte. y=0 oben, y=100 unten. WICHTIG: Du MUSST für JEDES Team die volle Spieleranzahl liefern (z.B. 11 pro Team bei 11v11, 7 bei 7v7). Wenn Spieler nicht direkt sichtbar sind, schätze ihre Position basierend auf der erkannten Formation und Spielsituation und markiere sie mit "estimated": true. Gib auch Trikotnummern an, wenn erkennbar.
+- Für Ausschnitt-Frames (frame_type "detail"): nur die tatsächlich sichtbaren Spieler, KEINE geschätzten Positionen. Für unbrauchbare Frames: keine Spieler.
 - Für JEDEN Frame: Schätze den sichtbaren Feldausschnitt (visible_area). Wenn die Kamera geschwenkt oder gezoomt wurde, zeigen verschiedene Frames unterschiedliche Bereiche.
 - Für JEDEN Frame: Schätze die Pressing-Linie beider Teams (y-Koordinate des höchsten Verteidigungsspielers, 0=oben, 100=unten) und die Kompaktheit (Abstand zwischen höchstem und tiefstem Feldspieler).
 - Erkenne Umschaltmomente: Wann gewinnt ein Team den Ball und kontert? Wann verliert ein Team den Ball und presst sofort nach?
 - Schätze die Passrichtungs-Tendenzen: Bevorzugt das Team lange oder kurze Bälle? Spielaufbau über links, zentral oder rechts?
 - Erkenne Formationswechsel im Spielverlauf: Wann ändert sich die Grundordnung? Was war der Auslöser?
 
-WICHTIG: 
+WICHTIG – EINORDNUNG JEDES FRAMES (frame_type):
+- "tactical" = Übersicht: mindestens etwa die Hälfte des Spielfelds ist zu sehen.
+- "detail" = Ausschnitt: Nahaufnahme, einzelne Spieler, geschwenktes oder gezoomtes Bild.
+- "unusable" = unbrauchbar: verwackelt, schwarz, Boden oder Himmel, kein Spielfeld.
+- Formation, Pressing-Linien, Kompaktheit, Passrichtungen und Raumbesetzung NUR aus "tactical"-Frames ableiten. "detail"-Frames nur für Szenen, Chancen und Torjubel nutzen.
 - Beschreibe NUR was du siehst. Wenn ein Bild unklar ist, sage das ehrlich.
-- Wenn ein Frame eine Nahaufnahme zeigt (< 30% Feldabdeckung), markiere ihn als "detail" Frame.
-- Frames mit schlechter Qualität oder ohne erkennbares Spielfeld als "unusable" markieren.
 
 ZUSÄTZLICH (optional, NUR wenn klar erkennbar):
 - scenes: Klassifiziere Frames mit erkennbarer Spielsituation (Eckball/Freistoß/Einwurf/Anstoß/Strafstoß/Spielfluss/Unterbrechung/Torjubel). Frame_index = Index im übergebenen Bilderstrom.
@@ -686,7 +720,7 @@ KAMERA-PERSPEKTIVE ERKENNEN:
 UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
 - Wenn du eine Spielerposition NICHT klar erkennen kannst (verdeckt, Nahaufnahme, Bildunschärfe): markiere "estimated": true.
 - Wenn du dir bei einer ZUORDNUNG (Team, Trikotnummer) unsicher bist: gib NULL zurück statt zu raten. Falsche Zuordnungen verschlechtern die Heatmaps stärker als fehlende Werte.
-- Wenn ein ganzer Frame unbrauchbar ist (Kamera bewegt, schwarz, totale Nahaufnahme ohne Kontext): markiere "unusable": true und liefere KEINE Spielerpositionen für diesen Frame.
+- Wenn ein ganzer Frame unbrauchbar ist (Kamera bewegt, schwarz, totale Nahaufnahme ohne Kontext): setze frame_type = "unusable" und liefere KEINE Spielerpositionen für diesen Frame.
 - Beispiel Schiri-Ausschluss: Eine Person in schwarzem Trikot, die zwischen den Teams alleine läuft → Schiedsrichter, NICHT in players[]. Eine Person in dunklem Trikot, die mit anderen Spielern interagiert und sich zur Spielform passend bewegt → Spieler.`,
           },
           { role: "user", content: userContent },
@@ -761,7 +795,7 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
                       properties: {
                       frame_index: { type: "integer", description: "0-based index of the frame" },
                         label: { type: "string", description: "Short description of what happens in this frame, e.g. 'Angriff über links'" },
-                        frame_type: { type: "string", enum: ["tactical", "detail", "unusable"], description: "tactical = full field view, detail = close-up/zoom, unusable = blurry or no field visible" },
+                        frame_type: { type: "string", enum: ["tactical", "detail", "unusable"], description: "tactical = overview (about half of the pitch or more visible), detail = close-up/zoom/panned section, unusable = blurry, black, ground/sky or no field visible" },
                         visible_area: {
                           type: "object",
                           description: "Estimated visible portion of the pitch in this frame",
@@ -781,7 +815,7 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
                         },
                         players: {
                           type: "array",
-                          description: "ALL players of BOTH teams. You MUST include estimated positions for players not directly visible. For a detected 11v11 match, provide exactly 11 home + 11 away players. Mark non-visible players with estimated=true.",
+                          description: "Tactical (overview) frames: ALL players of BOTH teams, include estimated positions for players not directly visible (estimated=true); for a detected 11v11 match provide 11 home + 11 away. Detail frames: only visible players, no estimates. Unusable frames: empty array.",
                           items: {
                             type: "object",
                             properties: {
@@ -998,6 +1032,10 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
       }
     }
 
+    // Jedes Bild einordnen: Übersicht, Ausschnitt oder unbrauchbar (Kamera-Rolle als Vorwissen).
+    // Taktik und Spielerwerte stützen sich danach nur noch auf Übersichtsbilder.
+    const viewCounts = reconcileFrameViews(analysis.frame_positions, selectedMeta, cameraInfo);
+
     await supabase.from("analysis_jobs").update({ progress: 70 }).eq("id", job_id);
 
     // ── H2 side-swap normalization ──
@@ -1006,15 +1044,10 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     const isH2 = phase === "h2";
     const sidesSwapped = isH2 && match?.h2_sides_swapped === true;
     if (sidesSwapped && Array.isArray(analysis.frame_positions)) {
-      console.log(`[H2-SWAP] Mirroring x-coordinates for ${analysis.frame_positions.length} frames`);
-      for (const fr of analysis.frame_positions) {
-        if (Array.isArray(fr.players)) {
-          for (const p of fr.players) {
-            if (typeof p.x === "number") p.x = 100 - p.x;
-          }
-        }
-        if (fr.ball && typeof fr.ball.x === "number") fr.ball.x = 100 - fr.ball.x;
-      }
+      // Der Abschluss-Auftrag lädt beide Halbzeiten: nur Bilder ab Anpfiff der 2. Halbzeit spiegeln.
+      const h2StartMs = match?.h2_started_at ? Date.parse(match.h2_started_at) : NaN;
+      const mirrored = mirrorSecondHalfFrames(analysis.frame_positions, h2StartMs);
+      console.log(`[H2-SWAP] Mirrored x-coordinates for ${mirrored} of ${analysis.frame_positions.length} frames`);
       // Mirror danger_zones x if present
       if (Array.isArray(analysis.danger_zones)) {
         for (const z of analysis.danger_zones) {
@@ -1028,6 +1061,18 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
 
     // ── B: Trajectory-Smoothing (Kalman 1D) für Spieler & Ball ──
     smoothTrajectories(analysis);
+
+    // Ehrliche Abdeckung je Viertelstunde aus ALLEN Bildern (nicht nur der KI-Auswahl).
+    const positional = positionalFrames(analysis.frame_positions);
+    const timeCoverage = frameMeta && frameMeta.length > 0
+      ? computeCoverage({
+        meta: frameMeta,
+        timing: match ?? {},
+        cameras: cameraInfo,
+        views: viewsFromFrames(analysis.frame_positions, selectedMeta),
+        positionsBasis: positional.basis,
+      })
+      : null;
 
     // For live_partial: don't delete old results, just add new ones
     if (!isLivePartial) {
@@ -1049,6 +1094,7 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
       ...(analysis.team_size_detected ? [{ type: "team_size_detected", data: analysis.team_size_detected }] : []),
       ...(Array.isArray(analysis.scenes) && analysis.scenes.length ? [{ type: "scenes", data: analysis.scenes }] : []),
       ...(Array.isArray(analysis.goal_candidates) && analysis.goal_candidates.length ? [{ type: "goal_candidates", data: analysis.goal_candidates }] : []),
+      ...(timeCoverage ? [{ type: "coverage", data: timeCoverage }] : []),
     ];
 
     // ── H2 SIMULATION (only for final jobs without H2 frames) ──
@@ -1097,7 +1143,8 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
     let aggResult = { inserted: 0, matched: 0 };
     try {
       const matchDurationMin = duration_sec ? duration_sec / 60 : 90;
-      const buckets = aggregatePlayerStats(analysis.frame_positions ?? [], duration_sec ?? 5400);
+      // Nur Übersichtsbilder: Ausschnitte einer Eltern-Kamera würden Laufwege und Heatmaps verfälschen.
+      const buckets = aggregatePlayerStats(positional.frames, duration_sec ?? 5400);
       aggResult = await persistPlayerMatchStats(supabase, match_id, buckets, matchDurationMin);
       console.log(`[player_stats] persisted ${aggResult.inserted} buckets, ${aggResult.matched} matched to roster`);
     } catch (err) {
@@ -1135,6 +1182,8 @@ UMGANG MIT UNSICHERHEIT (kritisch für Datenqualität):
         h2_simulated: shouldSimulateH2,
         sync_bursts_detected: burstResult.burstCount,
         cameras_active: Array.from(new Set(selectedMeta.map((m) => m.cam).filter((c) => c >= 0))).length,
+        frame_views: viewCounts,
+        positions_basis: positional.basis,
         player_buckets_persisted: aggResult.inserted,
         player_buckets_matched_to_roster: aggResult.matched,
         updated_at: new Date().toISOString(),
