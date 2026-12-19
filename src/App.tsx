@@ -1,10 +1,7 @@
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./components/ThemeProvider";
-import ProtectedRoute from "./components/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { lazy, Suspense, type ReactNode } from "react";
 
@@ -14,6 +11,8 @@ import NotFound from "./pages/NotFound";
 
 // Lazy loaded pages
 const AuthAppShell = lazy(() => import("./components/AuthAppShell"));
+// Gleiches Modul wie AuthAppShell: kein zusätzlicher Download, Supabase bleibt aus dem Start-Paket.
+const ProtectedOutlet = lazy(() => import("./components/AuthAppShell").then((m) => ({ default: m.ProtectedOutlet })));
 // Fester App-Rahmen: wird einmal geladen und bleibt beim Seitenwechsel stehen.
 const PersistentAppShell = lazy(() => import("./components/AppLayout").then((m) => ({ default: m.PersistentAppShell })));
 const Login = lazy(() => import("./pages/Login"));
@@ -77,29 +76,29 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
 const App = () => (
   <ThemeProvider>
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        {/* Am Handy über der Daumen-Navigation, damit Hinweise keine Knöpfe verdecken. */}
-        <Sonner mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }} />
-        <BrowserRouter>
-          <RouteErrorBoundary>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/camera/:id/track" element={<CameraTrackingPage />} />
-              <Route path="/camera" element={<CameraTrackingPage />} />
-              <Route path="/install" element={<InstallGuide />} />
-              <Route path="/guide" element={<FullGuide />} />
-              <Route path="/legal/:slug" element={<LegalPage />} />
-              <Route path="/compare" element={<ComparePage />} />
-              <Route path="/tutorial" element={<TutorialPage />} />
-              <Route path="/player-portal" element={<ProtectedRoute><PlayerPortal /></ProtectedRoute>} />
-              <Route path="/parent/manage" element={<ParentManage />} />
+      {/* Am Handy über der Daumen-Navigation, damit Hinweise keine Knöpfe verdecken. */}
+      <Sonner mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }} />
+      <BrowserRouter>
+        <RouteErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/camera/:id/track" element={<CameraTrackingPage />} />
+            <Route path="/camera" element={<CameraTrackingPage />} />
+            <Route path="/install" element={<InstallGuide />} />
+            <Route path="/guide" element={<FullGuide />} />
+            <Route path="/legal/:slug" element={<LegalPage />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/tutorial" element={<TutorialPage />} />
+            <Route path="/parent/manage" element={<ParentManage />} />
 
-              <Route element={<AuthAppShell />}>
-                <Route path="/login" element={<Login />} />
-                <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
-                <Route element={<ProtectedRoute><PersistentAppShell /></ProtectedRoute>}>
+            <Route element={<AuthAppShell />}>
+              <Route path="/login" element={<Login />} />
+              {/* Spieler haben keinen Verein als Trainer: eigene Anmeldeprüfung in der Seite, kein Onboarding. */}
+              <Route path="/player-portal" element={<PlayerPortal />} />
+              <Route element={<ProtectedOutlet />}>
+                <Route path="/onboarding" element={<Onboarding />} />
+                <Route element={<PersistentAppShell />}>
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/matches" element={<Matches />} />
                   <Route path="/matches/new" element={<NewMatch />} />
@@ -120,13 +119,13 @@ const App = () => (
                   <Route path="/inbox" element={<CoachInbox />} />
                 </Route>
               </Route>
+            </Route>
 
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-          </RouteErrorBoundary>
-        </BrowserRouter>
-      </TooltipProvider>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+        </RouteErrorBoundary>
+      </BrowserRouter>
     </QueryClientProvider>
   </ThemeProvider>
 );

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from "react";
 
 export type Language = "de" | "en";
 
@@ -665,668 +665,33 @@ const de: TranslationDict = {
   "compare.limited": "Eingeschränkt",
 };
 
-const en: TranslationDict = {
-  // Nav
-  "nav.dashboard": "Dashboard",
-  "nav.matches": "Matches",
-  "nav.squad": "Squad",
-  "nav.fields": "Fields",
-  "nav.assistant": "AI Assistant",
-  "nav.matchPrep": "Match Prep",
-  "nav.settings": "Settings",
-  "nav.admin": "Admin",
-  "nav.signout": "Sign out",
-  "nav.trends": "Trends",
-  "nav.more": "More",
-  "nav.core": "Core",
-  "nav.manage": "Management",
-  "nav.install": "Installation",
-  "nav.tracking": "Recording",
 
-  // Dashboard extra
-  "dashboard.analyzed": "Analyzed",
-  "dashboard.inAnalysis": "In Analysis",
-  "dashboard.players": "Players",
-  "dashboard.newMatch": "New Match",
-  "dashboard.recentMatches": "Recent Matches",
-  "dashboard.showAll": "Show all",
-  "dashboard.trainingRecs": "Training Recommendations",
+// Englisch kommt als eigenes Paket nach; bis dahin (und für fehlende Schlüssel) gilt Deutsch.
+let enDict: TranslationDict | null = null;
+let enLoading: Promise<TranslationDict> | null = null;
 
-  // Common
-  "common.save": "Save",
-  "common.cancel": "Cancel",
-  "common.confirm": "Confirm",
-  "common.delete": "Delete",
-  "common.edit": "Edit",
-  "common.add": "Add",
-  "common.back": "Back",
-  "common.next": "Next",
-  "common.search": "Search",
-  "common.filter": "Filter",
-  "common.all": "All",
-  "common.none": "None",
-  "common.loading": "Loading...",
-  "common.error": "Error",
-  "common.success": "Success",
-  "common.name": "Name",
-  "common.status": "Status",
-  "common.date": "Date",
-  "common.actions": "Actions",
-  "common.details": "Details",
-  "common.close": "Close",
-  "common.active": "Active",
-  "common.inactive": "Inactive",
-  "common.install": "Install",
-  "common.upgrade": "Upgrade",
-  "common.copy": "Copy",
-  "common.download": "Download",
-  "common.share": "Share",
-  "common.home": "Home",
-  "common.away": "Away",
+function loadEnglish(): Promise<TranslationDict> {
+  if (!enLoading) {
+    enLoading = import("./i18n-en")
+      .then((module) => {
+        enDict = module.en;
+        return module.en;
+      })
+      .catch((error) => {
+        enLoading = null; // nächster Sprachwechsel versucht es erneut
+        throw error;
+      });
+  }
+  return enLoading;
+}
 
-  // Dashboard
-  "dashboard.title": "Dashboard",
-  "dashboard.welcome": "Welcome, {name}",
-  "dashboard.welcomeDefault": "Welcome to FieldIQ",
-  "dashboard.readyFirst": "Ready for your first tracking?",
-  "dashboard.startIn3Steps": "Get started in 3 simple steps.",
-  "dashboard.calibrateField": "Calibrate field",
-  "dashboard.addSquad": "Add squad",
-  "dashboard.startMatch": "Start match",
-  "dashboard.done": "Done",
-  "dashboard.setup": "Set up",
-  "dashboard.matchesTracked": "Matches tracked",
-  "dashboard.totalKm": "Total km",
-  "dashboard.topSpeed": "Top Speed",
-  "dashboard.activePlayers": "Active players",
-  "dashboard.lastMatch": "Last match",
-  "dashboard.nextMatch": "Next match",
-  "dashboard.noMatches": "No matches tracked yet",
-  "dashboard.createFirst": "Create first match",
-  "dashboard.topRunner": "Top runner",
-  "dashboard.unknown": "Unknown",
-  "dashboard.tbd": "TBD",
-  "dashboard.report": "Report",
-  "dashboard.seasonTrend": "Season trend",
-  "dashboard.distance": "Running distance (km)",
-  "dashboard.topSpeedChart": "Top Speed (km/h)",
-  "dashboard.possession": "Possession (%)",
-  "dashboard.setupTitle": "Setup",
-  "dashboard.setupDone": "{count}/{total} completed",
-  "dashboard.clubCreated": "Club created",
-  "dashboard.addPlayers": "Add players",
-  "dashboard.addField": "Create field",
-
-  // PWA
-  "pwa.install": "Install FieldIQ",
-  "pwa.desc": "Add to homescreen for the fastest access.",
-
-  // Matches
-  "matches.title": "Matches",
-  "matches.new": "New Match",
-  "matches.noMatches": "No matches created yet",
-  "matches.noMatchesFilter": "No matches with this status.",
-  "matches.createFirst": "Create your first match.",
-  "matches.firstMatch": "Create first match",
-  "matches.matchup": "Matchup",
-  "matches.field": "Field",
-  "matches.action": "Action",
-  "matches.allStatus": "All statuses",
-  "matches.setup": "Setup",
-  "matches.live": "Live",
-  "matches.processing": "Processing",
-  "matches.completed": "Completed",
-  "matches.dateSort": "Date",
-
-  // New Match
-  "newMatch.title": "New Match",
-  "newMatch.details": "Details",
-  "newMatch.homeLineup": "Home Lineup",
-  "newMatch.awayLineup": "Away Lineup",
-  "newMatch.cameras": "Cameras",
-  "newMatch.matchDetails": "Match Details",
-  "newMatch.kickoff": "Kickoff",
-  "newMatch.fieldRequired": "Field *",
-  "newMatch.noField": "No field available",
-  "newMatch.createField": "Please create a field first.",
-  "newMatch.homeTeam": "Home",
-  "newMatch.opponent": "Opponent",
-  "newMatch.enterClub": "Enter club name...",
-  "newMatch.formationHome": "Home Formation",
-  "newMatch.formationAway": "Away Formation",
-  "newMatch.lineupHome": "Home Lineup",
-  "newMatch.starters": "Starting XI",
-  "newMatch.bench": "Bench",
-  "newMatch.max11": "Maximum 11 starters",
-  "newMatch.max7": "Maximum 7 substitutes",
-  "newMatch.addSquadFirst": "Add players to the squad first.",
-  "newMatch.start": "Start",
-  "newMatch.lineupAway": "Away Lineup",
-  "newMatch.min11": "Enter at least 11 players.",
-  "newMatch.addPlayer": "+ Add player",
-  "newMatch.cameraSetup": "Camera Setup",
-  "newMatch.cameraCount": "Number of cameras",
-  "newMatch.cameraRec": "Recommended: 3 cameras for full pitch coverage.",
-  "newMatch.trackingLinks": "Tracking links (active after creation):",
-  "newMatch.selectField": "Please select a field",
-  "newMatch.create": "Create match",
-  "newMatch.player": "Player",
-
-  // Players
-  "players.title": "Squad",
-  "players.subtitle": "Manage your players and squad.",
-  "players.add": "Add player",
-  "players.search": "Search players...",
-  "players.allStatus": "All statuses",
-  "players.allPositions": "All positions",
-  "players.byName": "By name",
-  "players.byNumber": "By number",
-  "players.noPlayers": "No players in squad yet",
-  "players.noResults": "No player found.",
-  "players.addFirst": "Add your first player.",
-  "players.editPlayer": "Edit player",
-  "players.addPlayer": "Add player",
-  "players.position": "Position",
-  "players.number": "Number",
-  "players.deactivate": "Deactivate",
-  "players.activate": "Activate",
-  "players.deleteTitle": "Delete player",
-  "players.deleteDesc": "Are you sure you want to delete this player? This action cannot be undone.",
-
-  // Player Profile
-  "playerProfile.backToSquad": "Back to squad",
-  "playerProfile.noPosition": "No position",
-  "playerProfile.seasonOverview": "Season overview",
-  "playerProfile.games": "Games",
-  "playerProfile.avgKm": "Avg km/game",
-  "playerProfile.totalSprints": "Total sprints",
-  "playerProfile.recentGames": "Recent games",
-  "playerProfile.avgHeatmap": "Average heatmap",
-  "playerProfile.statsAfterTracking": "Stats will be available after the first tracking.",
-  "playerProfile.heatmapAfterTracking": "Heatmap will be available after the first tracking.",
-  "playerProfile.notFound": "Player not found",
-
-  // Fields
-  "fields.title": "Fields",
-  "fields.subtitle": "Manage your playing fields and calibrations.",
-  "fields.add": "Add field",
-  "fields.noFields": "No fields created yet",
-  "fields.addFirst": "Add your first field and calibrate it.",
-  "fields.calibrated": "Calibrated",
-  "fields.notCalibrated": "Not calibrated",
-  "fields.calibrate": "Calibrate",
-  "fields.editField": "Edit field",
-  "fields.addField": "Add field",
-  "fields.width": "Width (m)",
-  "fields.length": "Length (m)",
-  "fields.deleteTitle": "Delete field",
-  "fields.deleteDesc": "Are you sure you want to delete this field? Calibration data will be lost.",
-
-  // Settings
-  "settings.title": "Settings",
-  "settings.clubData": "Club data",
-  "settings.clubName": "Club name *",
-  "settings.city": "City",
-  "settings.league": "League",
-  "settings.logo": "Club logo",
-  "settings.saveError": "Error saving",
-  "settings.saved": "Club data saved",
-  "settings.planBilling": "Plan & Billing",
-  "settings.freeTrialPhase": "Free trial",
-  "settings.perMonth": "/month",
-  "settings.current": "Current",
-  "settings.matchesThisMonth": "Matches this month",
-  "settings.currentPlan": "Current plan",
-  "settings.unlimited": "Unlimited",
-  "settings.matchesPerMonth": "matches/mo",
-
-  // Match Report
-  "matchReport.backToMatches": "Back to matches",
-  "matchReport.notFound": "Match not found",
-  "matchReport.overview": "Overview",
-  "matchReport.comparison": "Comparison",
-  "matchReport.aiReport": "AI Report",
-  "matchReport.trackingLinks": "Tracking links:",
-  "matchReport.linkCopied": "Link copied!",
-  "matchReport.avgPerPlayer": "Avg km/player",
-  "matchReport.total": "Total",
-  "matchReport.topSpeed": "Top speed",
-  "matchReport.ballPossession": "Possession",
-  "matchReport.noStats": "Stats will be available after tracking.",
-  "matchReport.noPlayerStats": "No player stats available yet.",
-  "matchReport.comparisonAfterTracking": "Comparison charts will be available after the first tracking.",
-  "matchReport.avgSpeed": "Avg speed",
-  "matchReport.sprintDistance": "Sprint distance",
-  "matchReport.teamHeatmapHome": "Team heatmap Home",
-  "matchReport.teamHeatmapAway": "Team heatmap Away",
-  "matchReport.distance": "Distance",
-
-  // AI Report Generator
-  "report.title": "Generate AI report",
-  "report.subtitle": "Automatically create a pre-match or match report with AI analysis. Max. 5 reports per day.",
-  "report.type": "Type",
-  "report.prematch": "Pre-match",
-  "report.matchReport": "Match report",
-  "report.length": "Length",
-  "report.short": "Short",
-  "report.medium": "Medium",
-  "report.long": "Detailed",
-  "report.style": "Style",
-  "report.analytical": "Analytical",
-  "report.journalistic": "Journalistic",
-  "report.coaching": "Coaching",
-  "report.generate": "Generate report",
-  "report.cancel": "Cancel",
-  "report.copied": "Report copied!",
-  "report.downloadStarted": "Download started",
-  "report.error": "Error generating report",
-  "report.connectionError": "Connection error",
-
-  // Tracking
-  "tracking.aiLoading": "Loading AI...",
-  "tracking.aiLoadingDesc": "One-time ~20 MB. Available offline afterwards.",
-  "tracking.startCamera": "Start camera",
-  "tracking.allowCamera": "Please allow camera access.",
-  "tracking.activateCamera": "Activate camera",
-  "tracking.fieldCalibrated": "Field is calibrated",
-  "tracking.fieldNotCalibrated": "Field not calibrated",
-  "tracking.calibrateFirst": "Please calibrate the field first for accurate tracking data.",
-  "tracking.calibrateNow": "Calibrate now",
-  "tracking.useAndStart": "Use & Start",
-  "tracking.reCalibrate": "Recalibrate",
-  "tracking.startAnyway": "Start anyway",
-  "tracking.half": "Half",
-  "tracking.running": "Running",
-  "tracking.paused": "Paused",
-  "tracking.detected": "detected",
-  "tracking.good": "Good",
-  "tracking.medium": "Medium",
-  "tracking.poor": "Poor",
-  "tracking.continue": "CONTINUE",
-  "tracking.pause": "PAUSE",
-  "tracking.halftime": "HALFTIME",
-  "tracking.substitution": "SUB",
-  "tracking.end": "END",
-  "tracking.halftimePause": "Halftime break",
-  "tracking.uploadFirstHalf": "Upload first half data now for early analysis.",
-  "tracking.uploadHalf1": "Upload 1st half",
-  "tracking.uploading": "Uploading...",
-  "tracking.start2ndHalf": "Start 2nd half",
-  "tracking.skipUpload": "Skip — upload everything after the match",
-  "tracking.half1Uploaded": "1st half uploaded! Start the 2nd half when ready.",
-  "tracking.matchEnded": "Match ended",
-  "tracking.frames": "Frames",
-  "tracking.playersDetected": "players detected",
-  "tracking.assignPlayers": "Assign players",
-  "tracking.notAssigned": "Not assigned",
-  "tracking.uploadComplete": "Upload complete",
-  "tracking.dataProcessing": "Data is now being processed.",
-  "tracking.uploadSuccess": "Tracking data uploaded successfully!",
-  "tracking.uploadFailed": "Upload failed — data saved locally",
-  "tracking.uploadAndReport": "Upload & create report",
-  "tracking.toMatchReport": "Go to match report",
-  "tracking.substitutionTitle": "Substitution",
-  "tracking.minute": "Minute",
-  "tracking.playerOut": "Player out",
-  "tracking.playerIn": "Player in",
-  "tracking.select": "Select...",
-  "tracking.modelFailed": "Model could not be loaded",
-  "tracking.cameraUnavailable": "Camera not available",
-  "tracking.halftimeToast": "Halftime! You can now upload the first half.",
-
-  // Assistant
-  "assistant.title": "AI Co-Coach",
-  "assistant.addon": "Add-on · €79/mo",
-  "assistant.analyzeLastMatch": "Analyze last match",
-  "assistant.recommendLineup": "Recommend lineup",
-  "assistant.tacticalTip": "Tactical suggestion",
-  "assistant.squadStrengths": "Squad strengths",
-  "assistant.yourCoTrainer": "Your AI Co-Coach",
-  "assistant.coTrainerDesc": "Analyze matches, get lineup suggestions. Select players on the right to see trails and stats.",
-  "assistant.liveDetected": "Live match detected: vs {name}",
-  "assistant.activateLive": "Activate Live Mode above for automatic tactical tips every 60 seconds.",
-  "assistant.askCoTrainer": "Ask your co-coach...",
-  "assistant.pitch": "Pitch",
-  "assistant.trails": "Trails",
-  "assistant.heatmap": "Heatmap",
-  "assistant.activeCount": "active",
-  "assistant.matchPhase": "Match phase",
-  "assistant.total": "Full",
-  "assistant.firstHalf": "1st half",
-  "assistant.secondHalf": "2nd half",
-  "assistant.last15": "Last 15'",
-  "assistant.liveMode": "Live Mode",
-  "assistant.noLiveMatch": "No live match found. Start a match with status \"live\" first.",
-
-  // Onboarding
-  "onboarding.club": "Club",
-  "onboarding.squad": "Squad",
-  "onboarding.field": "Field",
-  "onboarding.installApp": "Install app",
-  "onboarding.done": "Done",
-  "onboarding.step": "Step {current} of {total}",
-  "onboarding.confirmClub": "Confirm club details",
-  "onboarding.confirmClubDesc": "Optionally add city, league and your club logo.",
-  "onboarding.logoOptional": "Club logo / Team photo",
-  "onboarding.optional": "(optional)",
-  "onboarding.uploadLogo": "Upload logo or photo",
-  "onboarding.maxSize": "JPG, PNG – max. 5 MB",
-  "onboarding.clubName": "Club name",
-  "onboarding.cityLabel": "City",
-  "onboarding.leagueLabel": "League / Division",
-  "onboarding.createSquad": "Create squad",
-  "onboarding.addLater": "Add your players. You can always add more later.",
-  "onboarding.addMore": "Add another player",
-  "onboarding.createField": "Create field",
-  "onboarding.fieldDesc": "Create your playing field. Standard dimensions are pre-filled.",
-  "onboarding.fieldName": "Field name",
-  "onboarding.installTitle": "Install app",
-  "onboarding.installDesc": "Install FieldIQ on your homescreen for the fastest access.",
-  "onboarding.installNow": "Install now",
-  "onboarding.iosTip": "Tap the Share icon (□↑) and select \"Add to Home Screen\".",
-  "onboarding.androidTip": "Tap the menu (⋮) and select \"Install app\" or \"Add to Home screen\".",
-  "onboarding.skipStep": "You can do this step later.",
-  "onboarding.allDone": "All set!",
-  "onboarding.readyMsg": "{name} is ready for the first tracking. Create your first match or explore the dashboard.",
-  "onboarding.clubSetup": "Club set up",
-  "onboarding.inclLogo": "incl. logo",
-  "onboarding.playersAdded": "{count} players added",
-  "onboarding.fieldCreated": "Field created",
-  "onboarding.firstMatch": "Create first match",
-  "onboarding.toDashboard": "Go to dashboard",
-  "onboarding.skipSetup": "Skip setup →",
-  "onboarding.saveError": "Error saving. Please try again.",
-  "onboarding.imgError": "Please select an image file.",
-  "onboarding.maxFileSize": "Maximum file size: 5 MB",
-  "onboarding.logoUploadFailed": "Logo upload failed.",
-
-  // Login
-  "login.back": "Back",
-  "login.welcomeBack": "Welcome back",
-  "login.createAccount": "Create account",
-  "login.signInDesc": "Sign in to continue.",
-  "login.signUpDesc": "Get started with FieldIQ.",
-  "login.clubName": "Club name",
-  "login.email": "Email",
-  "login.password": "Password",
-  "login.signIn": "Sign in",
-  "login.signUp": "Create account",
-  "login.noAccount": "No account yet?",
-  "login.hasAccount": "Already have an account?",
-  "login.register": "Register now",
-  "login.loginLink": "Sign in",
-  "login.tosAccept": "I accept the",
-  "login.tos": "Terms of Service",
-  "login.and": "and the",
-  "login.privacy": "Privacy Policy",
-  "login.fillFields": "Please enter email and password.",
-  "login.fillClub": "Please enter a club name.",
-  "login.pwMin6": "Password must be at least 6 characters.",
-  "login.acceptTos": "Please accept the Terms of Service and Privacy Policy.",
-  "login.tooManyAttempts": "Too many attempts. Please wait {secs} seconds.",
-  "login.locked": "Too many failed attempts. 60-second lockout.",
-  "login.invalidCredentials": "Invalid email or password.",
-  "login.confirmEmail": "Please confirm your email address first.",
-  "login.signedIn": "Successfully signed in!",
-  "login.accountCreated": "Account created! Welcome to FieldIQ.",
-  "login.registrationSuccess": "Registration successful! Please confirm your email address.",
-  "login.registrationFailed": "Registration failed.",
-  "login.unexpectedError": "An unexpected error occurred.",
-  "login.pwVeryWeak": "Very weak",
-  "login.pwWeak": "Weak",
-  "login.pwMedium": "Medium",
-  "login.pwStrong": "Strong",
-  "login.pwVeryStrong": "Very strong",
-  "login.tryFree": "Try for free",
-
-  // Landing Page
-  "landing.howItWorks": "How it works",
-  "landing.features": "Features",
-  "landing.pricing": "Pricing",
-  "landing.faq": "FAQ",
-  "landing.installation": "Installation",
-  "landing.signIn": "Sign in",
-  "landing.tryFree": "Try for free",
-  "landing.betaTag": "Now in Beta",
-  "landing.heroTitle": "AI match analysis for",
-  "landing.heroHighlight": "all leagues",
-  "landing.heroTitle2": "AI match analysis —",
-  "landing.heroHighlight2": "with just 1 smartphone",
-  "landing.heroLine1": "AI Match Analysis",
-  "landing.heroLine2": "with just 1 Smartphone",
-  "landing.heroDesc2": "Automatically generate tactical insights, tactical replay and coaching reports after every match. No equipment needed.",
-  "landing.startFreeTrial": "Start free trial",
-  "landing.seeDemo": "See demo",
-  "landing.heroDesc": "1 smartphone films. AI analyzes. Tactical insights in minutes.",
-  "landing.installGuide": "Installation guide",
-  "landing.smartphonesEnough": "smartphone is enough",
-  "landing.toReport": "to finished report",
-  "landing.hardwareCost": "hardware investment",
-  "landing.keyNumberSmartphones": "No tripod, no sensors, no extra equipment",
-  "landing.keyNumberReport": "AI analyzes automatically after the match",
-  "landing.keyNumberHardware": "Use your existing smartphone",
-  "landing.analyticsTitle": "AI analysis at a glance",
-  "landing.analyticsDesc": "Danger zones, match control and tactical patterns — automatically after every match.",
-  "landing.playerHeatmap": "Danger zones",
-  "landing.lowActivity": "Stable",
-  "landing.highActivity": "At risk",
-  "landing.movementData": "AI Insights",
-  "landing.sprints": "Patterns",
-  "landing.distance": "Match control",
-  "landing.sprintDistance": "Attack side",
-  "landing.avgSpeed": "Coaching tip",
-  "landing.positionTracking": "Tactical replay",
-  "landing.firstHalf": "1st Half",
-  "landing.secondHalf": "2nd Half",
-  "landing.accuracy": "confidence",
-  "landing.feat4Title": "GDPR compliant",
-  "landing.feat4Desc": "Consent per player. Videos stay on the device. 100% privacy.",
-  "landing.feat5Title": "For every team",
-  "landing.feat5Desc": "From local leagues to regional divisions. Suitable for all age groups and levels.",
-  "landing.feat6Title": "Instant setup",
-  "landing.feat6Desc": "No setup, no training needed. Ready in 2 minutes.",
-  "landing.feat7Title": "AI reports in 3 styles",
-  "landing.feat7Desc": "Pre-match, halftime, full match — as analytical report, social media post or newspaper article.",
-  "landing.feat8Title": "AI Training Plan",
-  "landing.feat8Desc": "Automatic training recommendations based on AI analysis, strengths and weaknesses.",
-  "landing.feat9Title": "Export & Share",
-  "landing.feat9Desc": "PDF, email, WhatsApp, X — export and share reports and analyses instantly.",
-  "landing.trustDsgvo": "GDPR compliant — no face recognition",
-  "landing.trustClubs": "Runs on any modern smartphone",
-  "landing.trustLeagues": "Report in ~2 minutes after final whistle",
-  "landing.howItWorksTitle": "How it works",
-  "landing.howItWorksDesc": "AI match analysis in 3 simple steps.",
-  "landing.step1Title": "Set up & enter code",
-  "landing.step1Desc": "Set up your smartphone, enter the 6-digit code, start recording. 1–3 cameras for best coverage.",
-  "landing.step2Title": "AI analyzes automatically",
-  "landing.step2Desc": "Gemini Vision detects formations, plays and danger zones — players are identified automatically.",
-  "landing.step3Title": "Coaching report",
-  "landing.step3Desc": "Ready-made insights, training plan and tactical replay directly in the browser. No manual effort.",
-  "landing.ctaTitle": "Try free for 30 days",
-  "landing.ctaDesc": "No credit card needed. Start right away with your team.",
-  "landing.ctaBtn": "Start for free",
-  "landing.featuresTitle": "Easier than ever",
-  "landing.featuresDesc": "AI match analysis without expensive hardware or complex software.",
-  "landing.feat1Title": "1 smartphone is enough",
-  "landing.feat1Desc": "Set up, film, AI analyzes. No app, no hardware costs.",
-  "landing.feat2Title": "AI tactical analysis",
-  "landing.feat2Desc": "Gemini Vision detects formations, match phases and tactical patterns from the video.",
-  "landing.feat3Title": "Coaching report in minutes",
-  "landing.feat3Desc": "Tactical insights, danger zones, tactical replay and training plan — right after the match.",
-  "landing.testimonialsTitle": "What our users say",
-  "landing.pricingTitle": "Transparent pricing",
-  "landing.pricingDesc": "All plans with 30-day free trial",
-  "landing.popular": "Popular",
-  "landing.startNow": "Start now",
-  "landing.comparisonTitle": "FieldIQ vs. Alternatives",
-  "landing.monthlyCost": "Monthly cost",
-  "landing.hardwareNeeded": "Hardware needed",
-  "landing.installNeeded": "Installation",
-  "landing.dataPrivacy": "Data privacy",
-  "landing.suitableAllLeagues": "Suitable for all leagues",
-  "landing.no": "No",
-  "landing.yes": "Yes (camera)",
-  "landing.proMount": "Pro install",
-  "landing.onDevice": "On-device",
-  "landing.cloudUpload": "Cloud upload",
-  "landing.local": "Local",
-  "landing.conditional": "Limited",
-  "landing.faqTitle": "Frequently asked questions",
-  "landing.faqDesc": "Everything you need to know about FieldIQ.",
-  "landing.finalCtaTitle": "Ready for data-driven training?",
-  "landing.finalCtaDesc": "Start today — free and without commitment.",
-  "landing.finalCtaBtn": "Start free now",
-  "landing.product": "Product",
-  "landing.help": "Help",
-  "landing.legal": "Legal",
-  "landing.imprint": "Imprint",
-  "landing.privacyPolicy": "Privacy Policy",
-  "landing.termsOfService": "Terms of Service",
-  "landing.comparison": "Comparison",
-  "landing.copyright": "© 2026 FieldIQ. All rights reserved.",
-  "landing.madeWith": "Made with ❤️ in Germany",
-  "landing.footerDesc": "AI match analysis for amateur clubs. Smartphone only.",
-  "landing.perMonth": "/mo",
-  "landing.from": "from",
-  "landing.gpsVests": "GPS vests",
-
-  // FAQ answers
-  "landing.faq1q": "Which smartphones are supported?",
-  "landing.faq1a": "All modern smartphones with a current browser (Chrome, Safari, Firefox). Android 10+ and iOS 15+.",
-  "landing.faq2q": "How accurate is the AI analysis?",
-  "landing.faq2a": "AI analysis detects tactical patterns, formations and danger zones with ~70-80% accuracy. The better the camera position, the more accurate the insights.",
-  "landing.faq3q": "Are videos uploaded to the cloud?",
-  "landing.faq3a": "Individual frames (1 image per 30 seconds) are extracted from the video and sent to the AI. The original video stays on your device.",
-  "landing.faq4q": "Can I try FieldIQ for free?",
-  "landing.faq4a": "Yes! Every plan includes a 30-day free trial. No credit card required.",
-  "landing.faq5q": "How many cameras do I need?",
-  "landing.faq5a": "1 smartphone is enough. Simply place it at the sideline and film the entire pitch.",
-  "landing.faq6q": "Does it work in rain or twilight?",
-  "landing.faq6a": "Yes, as long as the camera has enough contrast. In darkness, we recommend floodlights.",
-  "landing.faq7q": "Can I use FieldIQ for press work?",
-  "landing.faq7a": "Yes! Generate pre-match, halftime and post-match reports in 3 styles: analytical, social media post or newspaper article. Perfect for your club website, Instagram, WhatsApp groups or local press.",
-  "landing.faq8q": "What do I need to do manually during the match?",
-  "landing.faq8a": "Almost nothing. Before the match, set up your smartphone and select the lineup (2 min). During the match, you can optionally tap events (goal, card). The AI analyzes automatically — after the match, the report is ready in ~2 min.",
-
-  // Testimonials
-  "landing.testimonial1": "With FieldIQ we finally have pro-level data — without a pro budget. Our players love the heatmaps.",
-  "landing.testimonial1Author": "Thomas M.",
-  "landing.testimonial1Role": "Coach, Regional League Bavaria",
-  "landing.testimonial2": "Setup in 5 minutes, results after every match. It completely changed our training planning.",
-  "landing.testimonial2Author": "Sarah K.",
-  "landing.testimonial2Role": "Assistant Coach, State League NRW",
-  "landing.testimonial3": "We finally know which players fade in the 2nd half. Substitutions are now data-driven.",
-  "landing.testimonial3Author": "Michael R.",
-  "landing.testimonial3Role": "Sporting Director, District League Hesse",
-
-  // Plans
-  "landing.plan1f1": "4 matches/month",
-  "landing.plan1f2": "1 team",
-  "landing.plan1f3": "Basic reports",
-  "landing.plan1f4": "Email support",
-  "landing.plan2f1": "12 matches/month",
-  "landing.plan2f2": "2 club teams",
-  "landing.plan2f3": "Advanced reports",
-  "landing.plan2f4": "PDF export",
-  "landing.plan2f5": "Priority support",
-  "landing.plan3f1": "Unlimited matches",
-  "landing.plan3f2": "All club teams",
-  "landing.plan3f3": "All features",
-  "landing.plan3f4": "League benchmark",
-  "landing.plan3f5": "Dedicated support",
-
-  // Install Guide
-  "install.title": "Installation Guide",
-  "install.subtitle": "Step by step to tracking",
-  "install.backToHome": "Back to homepage",
-  "install.deviceGuide": "Device-specific guide",
-  "install.deviceGuideDesc": "Select your device for a customized guide. Without selection, the general guide is shown.",
-  "install.selectBrand": "Select brand",
-  "install.selectModel": "Select model",
-  "install.readyStart": "All set? Start now with your club.",
-  "install.startFree": "Start for free",
-  "install.ch1Title": "Install the app",
-  "install.ch1Text": "FieldIQ is a web app (PWA). Open the browser on your smartphone and navigate to the FieldIQ URL. Tap \"Add to Home Screen\" (iOS: Share button > \"Add to Home Screen\"; Android: Three-dot menu > \"Add to Home Screen\"). The app will now appear like a regular app on your device.",
-  "install.ch2Title": "Allow camera access",
-  "install.ch2Text": "On first launch, FieldIQ will ask for camera access. Tap \"Allow\". If you accidentally tapped \"Deny\": Go to your browser settings > Site settings > Camera > Allow.",
-  "install.ch3Title": "Position smartphones",
-  "install.ch3Text": "Place 2-3 smartphones along the sideline, preferably elevated (approx. 1.5-2m). You can lean them against fences, use tripods, or mounts. Make sure the entire pitch is covered by the cameras. Tip: One smartphone in the center and one at each 16-yard line gives the best coverage.",
-  "install.ch4Title": "Start tracking",
-  "install.ch4Text": "Open FieldIQ on each smartphone and navigate to the current match. Tap \"Start tracking\". The AI automatically starts detecting all players on the pitch and recording their movements. You'll see a green indicator when detection is active.",
-  "install.ch5Title": "After the match",
-  "install.ch5Text": "Tap \"End tracking\". The position data is automatically transferred and analyzed. Within seconds, heatmaps, distances, sprints, and top speed for every player will be available. Tip: Make sure your smartphone has an internet connection (WiFi or cellular).",
-
-  // Upgrade Modal
-  "upgrade.title": "Upgrade plan",
-  "upgrade.desc": "You've reached your current plan's limit. Upgrade for more matches per month.",
-
-  // Confirm Dialog
-  "confirm.cancel": "Cancel",
-
-  // Compare Page
-  "compare.title": "FieldIQ vs. Alternatives",
-  "compare.subtitle": "Objective comparison: What do I get for my money?",
-  "compare.desc": "A factual overview of common analysis solutions in amateur football — without marketing promises.",
-  "compare.fieldiq": "FieldIQ",
-  "compare.gpsVests": "GPS vest systems",
-  "compare.cameraTracking": "Camera tracking solutions",
-  "compare.manualApps": "Manual statistics apps",
-  "compare.monthlyCost": "Monthly cost",
-  "compare.hardwareInvestment": "Hardware investment",
-  "compare.setupEffort": "Setup effort",
-  "compare.tacticalAnalysis": "Tactical analysis",
-  "compare.aiReports": "AI reports",
-  "compare.pressingAnalysis": "Pressing analysis",
-  "compare.opponentScouting": "Opponent scouting",
-  "compare.gdprCompliance": "GDPR compliance",
-  "compare.leagueSuitability": "League suitability",
-  "compare.fiq.cost": "from €49/month",
-  "compare.fiq.hardware": "None — use your existing smartphone",
-  "compare.fiq.setup": "2 minutes, no training needed",
-  "compare.fiq.tactical": "Formations, pressing, zones — automatic",
-  "compare.fiq.reports": "Pre-, halftime-, post-match in 3 styles",
-  "compare.fiq.pressing": "Fully automatic with AI",
-  "compare.fiq.scouting": "Automatic scouting report",
-  "compare.fiq.gdpr": "GDPR compliant, no facial recognition",
-  "compare.fiq.league": "District league to regional league",
-  "compare.gps.cost": "€200–500/month + licenses",
-  "compare.gps.hardware": "€5,000–15,000 (vests + receiver)",
-  "compare.gps.setup": "Professional installation required",
-  "compare.gps.tactical": "Physical data only (distance, speed)",
-  "compare.gps.reports": "Physical performance reports",
-  "compare.gps.pressing": "Not available",
-  "compare.gps.scouting": "Not available",
-  "compare.gps.gdpr": "Personal sensor data",
-  "compare.gps.league": "Regional league / professional",
-  "compare.cam.cost": "€100–300/month",
-  "compare.cam.hardware": "€800–2,000 (special camera)",
-  "compare.cam.setup": "Camera mounting + calibration",
-  "compare.cam.tactical": "Video clips, manual analysis",
-  "compare.cam.reports": "Highlight clips",
-  "compare.cam.pressing": "Manual / limited",
-  "compare.cam.scouting": "Not automated",
-  "compare.cam.gdpr": "Video recording of all persons",
-  "compare.cam.league": "From state league",
-  "compare.manual.cost": "€0–20/month",
-  "compare.manual.hardware": "None",
-  "compare.manual.setup": "Instant",
-  "compare.manual.tactical": "Only manually captured events",
-  "compare.manual.reports": "Simple statistics tables",
-  "compare.manual.pressing": "Not possible",
-  "compare.manual.scouting": "Not possible",
-  "compare.manual.gdpr": "Unproblematic",
-  "compare.manual.league": "All leagues",
-  "compare.whyDifferent": "Why FieldIQ is different",
-  "compare.whyDifferentDesc": "FieldIQ combines the simplicity of an app with the analytical depth of professional systems — without expensive hardware, without training, without contracts.",
-  "compare.disclaimer": "As of March 2026. Information based on publicly available data and may vary by provider and plan.",
-  "compare.backToHome": "Back to home",
-  "compare.startNow": "Get started",
-  "compare.included": "Included",
-  "compare.notAvailable": "Not available",
-  "compare.limited": "Limited",
-};
-
-const translations: Record<Language, TranslationDict> = { de, en };
+function readSavedLanguage(): Language {
+  try {
+    return localStorage.getItem("fieldiq-lang") === "en" ? "en" : "de";
+  } catch {
+    return "de";
+  }
+}
 
 interface I18nContextType {
   language: Language;
@@ -1337,39 +702,55 @@ interface I18nContextType {
 const I18nContext = createContext<I18nContextType | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(() => {
-    const saved = localStorage.getItem("fieldiq-lang") as Language;
-    return saved === "en" ? "en" : "de";
-  });
+  const [language, setLanguageState] = useState<Language>(readSavedLanguage);
+  const [englishReady, setEnglishReady] = useState(() => enDict !== null);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    if (language !== "en" || enDict) return;
+    let cancelled = false;
+    loadEnglish()
+      .then(() => {
+        if (!cancelled) setEnglishReady(true);
+      })
+      .catch(() => {
+        // Kein Netz: Texte bleiben deutsch, die App funktioniert weiter.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem("fieldiq-lang", lang);
-    document.documentElement.lang = lang;
+    try {
+      localStorage.setItem("fieldiq-lang", lang);
+    } catch {
+      // privater Modus: Auswahl gilt nur für diese Sitzung
+    }
   }, []);
 
   const t = useCallback((key: string, params?: Record<string, string | number>) => {
-    let text = translations[language][key] ?? translations.de[key] ?? key;
+    const dict = language === "en" && englishReady ? enDict : de;
+    let text = dict?.[key] ?? de[key] ?? key;
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
         text = text.replace(`{${k}}`, String(v));
       });
     }
     return text;
-  }, [language]);
+  }, [language, englishReady]);
 
-  return (
-    <I18nContext.Provider value={{ language, setLanguage, t }}>
-      {children}
-    </I18nContext.Provider>
-  );
+  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useTranslation() {
   const ctx = useContext(I18nContext);
   if (!ctx) {
     // Defensive fallback for HMR edge-cases — return German defaults
-    const fallbackT = (key: string) => translations.de[key] ?? key;
+    const fallbackT = (key: string) => de[key] ?? key;
     return { language: "de" as Language, setLanguage: () => {}, t: fallbackT };
   }
   return ctx;
