@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Checkbox } from "@/components/ui/checkbox";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
   let score = 0;
@@ -33,7 +34,7 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const { isStandalone, isIos, install, deferredPrompt } = usePwaInstall();
-  const redirectTarget = searchParams.get("redirect") || "/dashboard";
+  const redirectTarget = safeRedirectPath(searchParams.get("redirect"));
 
   const [installSkipped, setInstallSkipped] = useState(() => {
     const skippedAt = Number(localStorage.getItem("pwa-install-skipped-at") ?? "0");

@@ -71,6 +71,38 @@ export function useCreatePlayer() {
   });
 }
 
+/**
+ * Foto-Import: alle Spieler in einer Anfrage anlegen, eine Meldung statt einer pro Spieler.
+ * Lehnt die Datenbank die Liste ab (z. B. eine Zeile ungültig), geht es Zeile für Zeile weiter,
+ * damit die übrigen Spieler trotzdem ankommen.
+ */
+export function useBulkCreatePlayers() {
+  const qc = useQueryClient();
+  const { clubId } = useAuth();
+  return useMutation({
+    mutationFn: async (players: PlayerPayload[]) => {
+      if (!clubId) throw new Error("Kein Verein");
+      const rows = players.map((player) => ({ ...player, club_id: clubId }));
+      if (rows.length === 0) return { created: 0, failed: 0 };
+      const { error } = await supabase.from("players").insert(rows);
+      if (!error) return { created: rows.length, failed: 0 };
+      let created = 0;
+      for (const row of rows) {
+        const { error: rowError } = await supabase.from("players").insert(row);
+        if (rowError) continue;
+        created += 1;
+      }
+      return { created, failed: rows.length - created };
+    },
+    onSuccess: ({ created, failed }) => {
+      qc.invalidateQueries({ queryKey: ["players"] });
+      if (failed > 0) toast.warning(`${created} von ${created + failed} Spielern importiert, ${failed} nicht angelegt`);
+      else toast.success(created === 1 ? "1 Spieler importiert" : `${created} Spieler importiert`);
+    },
+    onError: () => toast.error("Import fehlgeschlagen. Bitte erneut versuchen."),
+  });
+}
+
 export function useUpdatePlayer() {
   const qc = useQueryClient();
   return useMutation({

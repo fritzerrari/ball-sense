@@ -39,10 +39,12 @@ export default function PlayerPortal() {
     })();
   }, [user, loading]);
 
+  // Erst prüfen, ob überhaupt jemand angemeldet ist: sonst bliebe der Ladezustand
+  // für immer stehen, weil ohne Nutzer keine Daten geladen werden.
+  if (!loading && !user) return <Navigate to={`/login?redirect=${encodeURIComponent("/player-portal")}`} replace />;
   if (loading || loadingData) {
     return <div className="mx-auto max-w-3xl p-6"><SkeletonCard count={3} /></div>;
   }
-  if (!user) return <Navigate to="/login" replace />;
   if (!player) {
     return (
       <div className="mx-auto max-w-md py-20 px-4 text-center">

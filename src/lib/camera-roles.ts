@@ -19,7 +19,7 @@ export const ROLE_COPY: Record<CameraRole, RoleCopy> = {
     role: "overview",
     title: "Ganzes Feld filmen",
     short: "Hauptkamera",
-    description: "Handy fest an Zaun, Stativ oder Tribüne. Daraus entstehen Taktik und Laufwege.",
+    description: "Handy fest an Zaun, Stativ oder Tribüne. Daraus entstehen Taktik und Positionen.",
     steps: [
       "Querformat, so hoch wie möglich, etwa auf Höhe der Mittellinie.",
       "Beide Tore müssen ins Bild. Wenn möglich 0,5× Weitwinkel einschalten.",

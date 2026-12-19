@@ -144,3 +144,37 @@ export function BoardHeading({ children, action, as: Tag = "h2", id }: { childre
     </div>
   );
 }
+
+/**
+ * Rückennummer wie auf dem Trikotrücken, oben der Kragen in Vereinsfarben.
+ * Rein optisch: die Nummer steht für Screenreader im Text daneben.
+ */
+export function ShirtNumber({
+  number,
+  size = "md",
+  muted = false,
+  className,
+}: {
+  number: number | null | undefined;
+  size?: "md" | "lg";
+  muted?: boolean;
+  className?: string;
+}) {
+  const box = size === "lg" ? "h-[4.5rem] w-16 text-[2.5rem]" : "h-12 w-11 text-[1.625rem]";
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        box,
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-ink font-display font-bold tabular-nums leading-none text-chalk ring-1 ring-inset ring-chalk/15",
+        muted && "opacity-55",
+        className,
+      )}
+    >
+      <ClubStripe className="absolute inset-x-0 top-0 h-[3px]" />
+      {/* Kragennaht: bleibt sichtbar, auch wenn die Vereinsfarbe so dunkel ist wie das Trikot. */}
+      <span className="absolute inset-x-0 top-[3px] h-px bg-chalk/30" />
+      <span className="translate-y-[2px]">{typeof number === "number" ? number : "–"}</span>
+    </span>
+  );
+}

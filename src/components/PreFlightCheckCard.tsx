@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
+// Hinweis: Es gibt keine Seite /matches/:id/edit – Gegner und Aufstellung werden beim Anlegen gesetzt,
+// deshalb ohne Link (vorher führte „Bearbeiten“/„Aufstellung“ auf „Seite nicht gefunden“).
 interface CheckItem {
   key: string;
   label: string;
@@ -48,7 +50,8 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
 
       const lineups = (lineupsRes.data ?? []) as Array<{ id: string; players: { tracking_consent_status?: string } | null }>;
       const lineupCount = lineups.length;
-      const consentOk = lineups.filter((l) => l.players?.tracking_consent_status === "approved").length;
+      // Gespeichert wird "granted" (siehe TrackingConsentStatus); "approved" gab es nie, die Prüfung zählte immer 0.
+      const consentOk = lineups.filter((l) => l.players?.tracking_consent_status === "granted").length;
       const consentMissing = lineupCount - consentOk;
 
       const calibration = (fieldRes.data as { calibration?: unknown } | null)?.calibration;
@@ -73,16 +76,12 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
       label: "Gegner eingetragen",
       status: awayClubName && awayClubName.trim().length > 0 ? "ok" : "warn",
       hint: awayClubName ? awayClubName : "Ohne Gegner-Name keine Scouting-Daten",
-      href: `/matches/${matchId}/edit`,
-      cta: "Bearbeiten",
     },
     {
       key: "lineup",
       label: "Aufstellung gepflegt",
       status: data.lineupCount >= 7 ? "ok" : data.lineupCount > 0 ? "warn" : "todo",
       hint: data.lineupCount > 0 ? `${data.lineupCount} Spieler aufgestellt` : "Keine Spieler — KI ordnet später per Anonymous-Slots",
-      href: `/matches/${matchId}/edit`,
-      cta: "Aufstellung",
     },
     {
       key: "consent",
@@ -92,7 +91,7 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
         data.lineupCount === 0
           ? "Erst Aufstellung hinzufügen"
           : data.consentMissing > 0
-          ? `${data.consentMissing} Spieler ohne Freigabe — werden nicht analysiert`
+          ? `${data.consentMissing} Spieler ohne Freigabe — vor dem Spiel klären oder aus der Aufstellung nehmen`
           : `Alle ${data.consentOk} Spieler freigegeben`,
       href: "/players",
       cta: "Spieler",
