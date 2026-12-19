@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { normalizeDeviceId, pickHelperSlot } from "./slots.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +31,7 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json();
-    const { action, code, session_token, match_id } = body;
+    const { action, code, session_token, match_id, device_id } = body;
 
     if (action === "lookup") {
       // Validate code format
@@ -75,16 +76,21 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Check for existing active session for this code + match (reuse on refresh)
-      const { data: existingSession } = await supabase
+      // Aktive Sitzungen dieses Spiels: Handy wiedererkennen oder freien Platz (1–3) vergeben.
+      const deviceId = normalizeDeviceId(device_id);
+      const { data: activeSessions } = await supabase
         .from("camera_access_sessions")
-        .select("id, camera_index")
-        .eq("code_id", accessCode.id)
+        .select("id, code_id, camera_index, status_data, created_at")
         .eq("match_id", latestMatch.id)
-        .gt("expires_at", new Date().toISOString())
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .gt("expires_at", new Date().toISOString());
+      const decision = pickHelperSlot(activeSessions ?? [], accessCode.id, deviceId);
+
+      if (decision.kind === "full") {
+        return new Response(
+          JSON.stringify({ error: "Es filmen schon drei Helfer-Handys mit. Sobald jemand „Ich muss los“ tippt, ist wieder Platz." }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       const sessionToken = generateSessionToken();
       const sessionHash = await sha256Hex(sessionToken);
@@ -92,9 +98,9 @@ Deno.serve(async (req) => {
 
       let cameraIndex: number;
 
-      if (existingSession) {
-        // Reuse existing session — update token but keep camera_index
-        cameraIndex = existingSession.camera_index ?? 0;
+      if (decision.kind === "reuse") {
+        // Dasselbe Handy (oder ältere App mit demselben Code): Sitzung behalten, neuer Token.
+        cameraIndex = decision.session.camera_index ?? 1;
         const { error: updateError } = await supabase
           .from("camera_access_sessions")
           .update({
@@ -102,7 +108,7 @@ Deno.serve(async (req) => {
             expires_at: expiresAt,
             last_used_at: new Date().toISOString(),
           })
-          .eq("id", existingSession.id);
+          .eq("id", decision.session.id);
 
         if (updateError) {
           console.error("Session update error:", updateError);
@@ -112,15 +118,7 @@ Deno.serve(async (req) => {
           );
         }
       } else {
-        // Create new session with next camera_index
-        const { count } = await supabase
-          .from("camera_access_sessions")
-          .select("*", { count: "exact", head: true })
-          .eq("match_id", latestMatch.id)
-          .gt("expires_at", new Date().toISOString());
-
-        cameraIndex = count ?? 0;
-
+        cameraIndex = decision.cameraIndex;
         const { error: sessionError } = await supabase
           .from("camera_access_sessions")
           .insert({
@@ -130,6 +128,7 @@ Deno.serve(async (req) => {
             camera_index: cameraIndex,
             session_token_hash: sessionHash,
             expires_at: expiresAt,
+            ...(deviceId ? { status_data: { device_id: deviceId, phase: "setup" } } : {}),
           });
 
         if (sessionError) {

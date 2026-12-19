@@ -24,13 +24,16 @@ interface Props {
   homeTeamName: string;
   awayTeamName: string;
   isTraining?: boolean;
+  /** Spielminute nach dem Anpfiff des Spiels (nicht nach dem Start dieses Handys). */
+  getMinute?: () => { minute: number; half: 1 | 2 };
 }
 
+// Matchday-Farben nur als Streifen; Schrift immer in Vordergrundfarbe (Kontrast).
 const EVENTS = [
-  { type: "goal", label: "Tor", icon: "⚽", color: "bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white" },
-  { type: "shot_on_target", label: "Chance", icon: "⚡", color: "bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white" },
-  { type: "corner", label: "Ecke", icon: "📐", color: "bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white" },
-  { type: "foul", label: "Foul", icon: "🦵", color: "bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white" },
+  { type: "goal", label: "Tor", icon: "⚽", color: "border-t-win" },
+  { type: "shot_on_target", label: "Chance", icon: "⚡", color: "border-t-yellow-card" },
+  { type: "corner", label: "Ecke", icon: "📐", color: "border-t-muted-foreground" },
+  { type: "foul", label: "Foul", icon: "🦵", color: "border-t-red-card" },
 ] as const;
 
 interface Recent {
@@ -49,6 +52,7 @@ export default function HelperQuickEvents({
   homeTeamName,
   awayTeamName,
   isTraining = false,
+  getMinute,
 }: Props) {
   const [team, setTeam] = useState<"home" | "away">("home");
   const [saving, setSaving] = useState<string | null>(null);
@@ -95,7 +99,7 @@ export default function HelperQuickEvents({
     if (navigator.vibrate) navigator.vibrate(40);
 
     const elapsedMin = Math.max(1, Math.round((Date.now() - recordingStartTime) / 60000));
-    const minute = halfNumber === 2 ? 45 + elapsedMin : elapsedMin;
+    const minute = getMinute ? getMinute().minute : halfNumber === 2 ? 45 + elapsedMin : elapsedMin;
 
     try {
       const res = await fetch(
@@ -149,7 +153,7 @@ export default function HelperQuickEvents({
     } finally {
       setSaving(null);
     }
-  }, [saving, recordingStartTime, halfNumber, matchId, sessionToken, team, homeTeamName, awayTeamName]);
+  }, [saving, recordingStartTime, halfNumber, matchId, sessionToken, team, homeTeamName, awayTeamName, getMinute]);
 
   const deleteEvent = useCallback(async (ev: Recent) => {
     try {
@@ -182,8 +186,8 @@ export default function HelperQuickEvents({
       {/* Header + team toggle */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Users className="h-4 w-4 text-primary shrink-0" />
-          <span className="text-sm font-semibold truncate">Schnell-Events</span>
+          <Users className="h-4 w-4 text-primary shrink-0" aria-hidden />
+          <span className="text-sm font-semibold truncate">Ereignisse tippen</span>
         </div>
         {!isTraining && (
           <button
@@ -191,7 +195,7 @@ export default function HelperQuickEvents({
               setTeam(t => t === "home" ? "away" : "home");
               if (navigator.vibrate) navigator.vibrate([15, 30, 15]);
             }}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border transition-colors active:scale-95 ${
+            className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold border transition-colors active:scale-95 ${
               team === "home"
                 ? "bg-primary/15 border-primary/40 text-primary"
                 : "bg-destructive/15 border-destructive/40 text-destructive"
@@ -201,7 +205,7 @@ export default function HelperQuickEvents({
             <span className="truncate max-w-[120px]">
               {team === "home" ? homeTeamName : awayTeamName}
             </span>
-            <span className="text-[9px] font-normal opacity-60">tippen zum Wechseln</span>
+            <span className="text-xs font-normal opacity-80">wechseln</span>
           </button>
         )}
       </div>
@@ -228,7 +232,7 @@ export default function HelperQuickEvents({
               key={ev.type}
               onClick={() => logEvent(ev.type, ev.label)}
               disabled={!!saving}
-              className={`${ev.color} rounded-xl px-3 py-4 flex flex-col items-center justify-center gap-1 font-bold transition-all active:scale-[0.96] disabled:opacity-50 shadow-md min-h-[68px]`}
+              className={`${ev.color} rounded-xl border border-border border-t-4 bg-card text-foreground px-3 py-3 flex flex-col items-center justify-center gap-1 font-semibold transition-transform active:scale-[0.96] disabled:opacity-50 shadow-sm min-h-[72px] hover:bg-accent/40`}
             >
               {isSaving ? (
                 <Loader2 className="h-6 w-6 animate-spin" />
@@ -237,7 +241,7 @@ export default function HelperQuickEvents({
               ) : (
                 <span className="text-2xl leading-none">{ev.icon}</span>
               )}
-              <span className="text-xs leading-none">{ev.label}</span>
+              <span className="text-sm leading-none">{ev.label}</span>
             </button>
           );
         })}
@@ -246,21 +250,21 @@ export default function HelperQuickEvents({
       {/* Recent events */}
       {recent.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-semibold">Zuletzt erfasst</p>
+          <p className="text-xs text-muted-foreground font-semibold">Zuletzt erfasst (antippen zum Löschen)</p>
           <div className="flex flex-wrap gap-1.5">
             {recent.map(ev => (
               <button
                 key={ev.id}
                 onClick={() => deleteEvent(ev)}
-                className="flex items-center gap-1 rounded-full bg-muted hover:bg-destructive/20 border border-border px-2 py-1 text-[11px] transition-colors group"
+                className="flex min-h-11 items-center gap-1 rounded-full bg-muted hover:bg-destructive/20 border border-border px-3 text-xs transition-colors group"
                 title="Antippen zum Löschen"
               >
                 <span className="font-mono font-bold">{ev.minute}'</span>
                 <span>{ev.label}</span>
-                <span className={`text-[9px] px-1 rounded ${ev.team === "home" ? "bg-primary/20 text-primary" : "bg-destructive/20 text-destructive"}`}>
+                <span className={`text-xs px-1 rounded ${ev.team === "home" ? "bg-primary/20 text-primary" : "bg-destructive/20 text-destructive"}`}>
                   {ev.team === "home" ? homeTeamName.slice(0, 3) : awayTeamName.slice(0, 3)}
                 </span>
-                <Trash2 className="h-2.5 w-2.5 opacity-40 group-hover:opacity-100 group-hover:text-destructive" />
+                <Trash2 className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100 group-hover:text-destructive" aria-hidden />
               </button>
             ))}
           </div>

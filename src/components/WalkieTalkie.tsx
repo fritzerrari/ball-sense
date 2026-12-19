@@ -461,7 +461,7 @@ export default function WalkieTalkie({ matchId, userId, userName }: Props) {
         <div className="flex items-center gap-2">
           <Radio className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold font-display">Funk</span>
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {peerCount + 1} online
           </Badge>
         </div>
@@ -490,7 +490,7 @@ export default function WalkieTalkie({ matchId, userId, userName }: Props) {
       {errorMsg && (
         <div className="mx-4 mt-3 rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2 flex items-start gap-2">
           <AlertCircle className="h-3.5 w-3.5 text-destructive mt-0.5 shrink-0" />
-          <p className="text-[11px] text-destructive leading-snug">{errorMsg}</p>
+          <p className="text-xs text-destructive leading-snug">{errorMsg}</p>
         </div>
       )}
 
@@ -507,7 +507,7 @@ export default function WalkieTalkie({ matchId, userId, userName }: Props) {
           </div>
         ))}
         {peerCount === 0 && (
-          <p className="text-[10px] text-muted-foreground italic py-1">
+          <p className="text-xs text-muted-foreground italic py-1">
             Warte auf andere Teilnehmer…
           </p>
         )}
@@ -522,7 +522,7 @@ export default function WalkieTalkie({ matchId, userId, userName }: Props) {
             exit={{ opacity: 0, height: 0 }}
           >
             <Volume2 className="h-3 w-3 text-primary animate-pulse" />
-            <span className="text-[11px] text-primary font-medium">{incomingSpeaker} spricht…</span>
+            <span className="text-xs text-primary font-medium">{incomingSpeaker} spricht…</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -564,7 +564,7 @@ export default function WalkieTalkie({ matchId, userId, userName }: Props) {
           )}
         </motion.button>
         {!audioUnlocked && (
-          <p className="text-[10px] text-muted-foreground text-center mt-2">
+          <p className="text-xs text-muted-foreground text-center mt-2">
             Tipp: Erstes Tippen aktiviert Audio (Android)
           </p>
         )}

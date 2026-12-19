@@ -70,6 +70,12 @@ Deno.test("Status: Vorschaubild, Rolle und Gerätename bleiben erhalten", () => 
   assertEquals(second.health, undefined);
 });
 
+Deno.test("Status: Geräte-Kennung aus dem Beitritt bleibt erhalten", () => {
+  const status = buildStatusData({ device_id: "2f1c8a4e-1111-4b3c-9a2d-ffffffffffff", phase: "setup" }, { phase: "ready" }, "2026-12-19T10:00:00.000Z");
+  assertEquals(status.device_id, "2f1c8a4e-1111-4b3c-9a2d-ffffffffffff");
+  assertEquals(buildStatusData({ device_id: "<x>" }, { phase: "ready" }, "2026-12-19T10:00:00.000Z").device_id, undefined);
+});
+
 Deno.test("Status: unbekannte Phase und kaputte Werte werden entschärft", () => {
   const status = buildStatusData(null, {
     phase: "<script>", frame_count: -5, role: "chef", health: { condition: "exploded" },
@@ -101,13 +107,14 @@ Deno.test("Zeiten: später beitretender Helfer überschreibt den Anpfiff nicht",
   assertEquals(update, {});
 });
 
-Deno.test("Zeiten: leere Felder darf der Helfer füllen, Enden nur nach passendem Anfang", () => {
+Deno.test("Zeiten: leere Anfangszeiten darf der Helfer füllen, Enden nie", () => {
   assertEquals(helperTimingUpdate({}, { h1_started_at: "2026-12-19T10:00:00.000Z" }), { h1_started_at: "2026-12-19T10:00:00.000Z" });
-  assertEquals(helperTimingUpdate({}, { h2_ended_at: "2026-12-19T11:40:00.000Z" }), {});
-  assertEquals(
-    helperTimingUpdate({ h1_started_at: "2026-12-19T10:00:00.000Z" }, { h1_ended_at: "2026-12-19T10:46:00.000Z" }),
-    { h1_ended_at: "2026-12-19T10:46:00.000Z" },
-  );
+  // Ein Ende vom Helfer würde nach der nächsten Analyse alle Bilder und Sitzungen löschen.
+  assertEquals(helperTimingUpdate({ h1_started_at: "2026-12-19T10:00:00.000Z" }, {
+    h1_ended_at: "2026-12-19T10:46:00.000Z",
+    h2_ended_at: "2026-12-19T11:40:00.000Z",
+    recording_ended_at: "2026-12-19T11:00:00.000Z",
+  }), {});
   assertEquals(helperTimingUpdate({}, { h1_started_at: "kein Datum" }), {});
 });
 

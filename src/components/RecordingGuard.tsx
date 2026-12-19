@@ -1,25 +1,24 @@
-import { useEffect, useRef, useCallback } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef } from "react";
 
 interface RecordingGuardProps {
   isRecording: boolean;
   frameCount: number;
-  onVisibilityLost?: () => void;
+  /** Querformat erzwingen (beim Filmen ja, beim reinen Ereignis-Tippen nein). */
+  lockOrientation?: boolean;
 }
 
 /**
  * Invisible component that provides recording stability:
  * - Orientation lock (landscape) during recording
- * - Visibility change warnings (browser tab switch)
  * - Wake lock to prevent screen sleep
+ * - Rückfrage beim Schließen der Seite
  */
-export default function RecordingGuard({ isRecording, frameCount, onVisibilityLost }: RecordingGuardProps) {
+export default function RecordingGuard({ isRecording, lockOrientation: shouldLockOrientation = true }: RecordingGuardProps) {
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const visibilityToastShown = useRef(false);
 
   // Orientation lock
   useEffect(() => {
-    if (!isRecording) return;
+    if (!isRecording || !shouldLockOrientation) return;
     const lockOrientation = async () => {
       try {
         await (screen.orientation as any)?.lock?.("landscape");
@@ -31,7 +30,7 @@ export default function RecordingGuard({ isRecording, frameCount, onVisibilityLo
     return () => {
       try { (screen.orientation as any)?.unlock?.(); } catch {}
     };
-  }, [isRecording]);
+  }, [isRecording, shouldLockOrientation]);
 
   // Wake lock: browsers release it when the app goes to background. Re-acquire
   // it on return, and invalidate late responses when recording has stopped.
@@ -74,24 +73,9 @@ export default function RecordingGuard({ isRecording, frameCount, onVisibilityLo
     };
   }, [isRecording]);
 
-  // Visibility change warning
-  const handleVisibility = useCallback(() => {
-    if (document.hidden && isRecording && !visibilityToastShown.current) {
-      visibilityToastShown.current = true;
-      toast.warning("App im Vordergrund halten! Sonst werden keine Frames erfasst.", {
-        duration: 6000,
-      });
-      onVisibilityLost?.();
-      // Reset after 10s so it can warn again
-      setTimeout(() => { visibilityToastShown.current = false; }, 10000);
-    }
-  }, [isRecording, onVisibilityLost]);
-
-  useEffect(() => {
-    if (!isRecording) return;
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [isRecording, handleVisibility]);
+  // Kein Hinweis beim Verlassen der App: Ein Toast im Hintergrund sieht niemand.
+  // Nach der Rückkehr meldet der Aufnahme-Wächter, wie lange die Aufnahme fehlte,
+  // und startet die Kamera bei Bedarf neu (use-recording-watchdog).
 
   // Warn on page unload during recording
   useEffect(() => {

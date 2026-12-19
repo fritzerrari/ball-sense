@@ -368,6 +368,13 @@ Deno.serve(async (req) => {
     }
 
     // ── ACTION: heartbeat ──
+    // Bilder und Ereignisse erst nach Freigabe durch den Trainer annehmen.
+    // Vorher war die Freigabe nur ein Knopf in der Helfer-App.
+    const NEEDS_AUTHORIZATION = new Set(["upload-frames", "append-frames", "log-event", "delete-event"]);
+    if (NEEDS_AUTHORIZATION.has(action) && !session.transfer_authorized) {
+      return json({ error: "Der Trainer hat dieses Handy noch nicht freigegeben." }, 403);
+    }
+
     if (action === "heartbeat") {
       const now = new Date();
       const nowIso = now.toISOString();
@@ -484,13 +491,23 @@ Deno.serve(async (req) => {
         normalizedDuration,
       );
 
+      // Solange der Trainer das Spiel nicht beendet hat, löst ein Helfer-Upload
+      // keine Abschluss-Analyse aus: Deren Aufräumen löscht alle Bilder und
+      // Sitzungen des Spiels (auch die der anderen Kameras).
+      const { data: matchRow } = await supabaseAdmin
+        .from("matches")
+        .select("recording_ended_at")
+        .eq("id", match_id)
+        .maybeSingle();
+      const jobKind = matchRow?.recording_ended_at ? analysisJobKindForPhase(normalizedPhase) : "h1_intermediate";
+
       const { data: job, error: jobError } = await supabaseAdmin
         .from("analysis_jobs")
         .insert({
           match_id,
           status: "queued",
           progress: 0,
-          job_kind: analysisJobKindForPhase(normalizedPhase),
+          job_kind: jobKind,
         })
         .select()
         .single();

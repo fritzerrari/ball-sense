@@ -48,7 +48,7 @@ export default function BatteryWarning({ variant = "pill", className }: Props) {
 
   if (variant === "pill") {
     return (
-      <div className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", tone, className)}>
+      <div className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", tone, className)}>
         {icon}
         <span>{status.level}%</span>
       </div>

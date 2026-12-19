@@ -43,6 +43,7 @@ import TrainingMicroCycle from "@/components/TrainingMicroCycle";
 import { ReportScoreboard } from "@/components/matchday/ReportScoreboard";
 import { ReportStory } from "@/components/matchday/ReportStory";
 import { MatchNumbersBoard } from "@/components/matchday/MatchNumbersBoard";
+import { MatchCoverageCard } from "@/components/matchday/MatchCoverageCard";
 import { useClubHistory, useMatchNumbers } from "@/hooks/use-match-engine";
 import { compareToAverage } from "@/lib/engine/match-engine";
 import ChanceQualityPanel from "@/components/ChanceQualityPanel";
@@ -332,6 +333,8 @@ export default function MatchReport() {
   const dangerZones = analysisResults.find(r => r.result_type === "danger_zones");
   const chances = analysisResults.find(r => r.result_type === "chances");
   const framePositions = analysisResults.find(r => r.result_type === "frame_positions");
+  // Ehrliche Abdeckung je Viertelstunde (Helfer-Paket); ältere Analysen haben sie nicht.
+  const coverageResult = analysisResults.find(r => r.result_type === "coverage");
   const pressingData = analysisResults.find(r => r.result_type === "pressing_data");
   const transitions = analysisResults.find(r => r.result_type === "transitions");
   const passDirections = analysisResults.find(r => r.result_type === "pass_directions");
@@ -404,7 +407,7 @@ export default function MatchReport() {
         {id && <Safe label="Kamera-Fernsteuerung"><Suspense fallback={null}><CameraRemotePanel matchId={id} /></Suspense></Safe>}
 
         {/* Camera Coverage Timeline (only renders when 2+ cameras contributed) */}
-        {id && <Safe label="Kamera-Zeitleiste"><Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense></Safe>}
+        {id && !coverageResult && <Safe label="Kamera-Zeitleiste"><Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense></Safe>}
 
         {/* Camera Coverage Map: visual pitch with detection heatmap, blind zones & camera FOV rectangles */}
         {id && (
@@ -509,6 +512,12 @@ export default function MatchReport() {
             {numbers && (
               <Safe label="Spiel in Zahlen">
                 <MatchNumbersBoard numbers={numbers} comparisons={comparisons} />
+              </Safe>
+            )}
+
+            {coverageResult && (
+              <Safe label="Kamera-Abdeckung je Viertelstunde">
+                <MatchCoverageCard data={coverageResult.data} />
               </Safe>
             )}
 

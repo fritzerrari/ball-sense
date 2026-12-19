@@ -143,6 +143,9 @@ export function buildStatusData(
     synced_frames: finiteNumber(prev.synced_frames) ?? 0,
   };
 
+  // Geräte-Kennung aus dem Beitritt (camera-access) bleibt erhalten: daran wird das Handy wiedererkannt.
+  if (typeof prev.device_id === "string" && /^[A-Za-z0-9-]{8,64}$/.test(prev.device_id)) next.device_id = prev.device_id;
+
   const label = typeof payload.device_label === "string" ? payload.device_label.trim().slice(0, 60) : "";
   if (label) next.device_label = label;
   else if (typeof prev.device_label === "string") next.device_label = prev.device_label;
@@ -217,8 +220,7 @@ export function sanitizeGaps(value: unknown): {
 // ── Spielzeiten ─────────────────────────────────────────────────────────
 
 export const START_FIELDS = ["recording_started_at", "h1_started_at", "h2_started_at"] as const;
-export const END_FIELDS = ["h1_ended_at", "h2_ended_at", "recording_ended_at"] as const;
-export type TimingField = typeof START_FIELDS[number] | typeof END_FIELDS[number];
+export type TimingField = typeof START_FIELDS[number];
 
 export interface MatchTiming {
   recording_started_at?: string | null;
@@ -235,21 +237,17 @@ function isIsoDate(value: unknown): value is string {
 }
 
 /**
- * Welche Zeiten ein Helfer schreiben darf: nur leere Felder. Ein Ende nur,
- * wenn der passende Anfang existiert. Der Seitenwechsel nur, wenn genau dieser
- * Helfer die 2. Halbzeit als Erster startet.
+ * Welche Zeiten ein Helfer schreiben darf: nur leere Anfangszeiten. Enden nie:
+ * `recording_ended_at` gilt als Spielende und löst nach der nächsten Analyse das
+ * Aufräumen aller Bilder und Sitzungen aus. Ein Helfer, der in der 60. Minute
+ * ging, konnte so die Aufnahme aller anderen Kameras löschen. Das Ende setzt der
+ * Trainer. Der Seitenwechsel nur, wenn genau dieser Helfer die 2. Halbzeit als
+ * Erster startet.
  */
 export function helperTimingUpdate(current: MatchTiming, requested: Record<string, unknown>): Record<string, unknown> {
   const update: Record<string, unknown> = {};
   for (const field of START_FIELDS) {
     if (isIsoDate(requested[field]) && !current[field]) update[field] = requested[field];
-  }
-  const startedH1 = !!current.h1_started_at || !!update.h1_started_at;
-  const startedH2 = !!current.h2_started_at || !!update.h2_started_at;
-  if (isIsoDate(requested.h1_ended_at) && startedH1 && !current.h1_ended_at) update.h1_ended_at = requested.h1_ended_at;
-  if (isIsoDate(requested.h2_ended_at) && startedH2 && !current.h2_ended_at) update.h2_ended_at = requested.h2_ended_at;
-  if (isIsoDate(requested.recording_ended_at) && !current.recording_ended_at) {
-    update.recording_ended_at = requested.recording_ended_at;
   }
   if (typeof requested.h2_sides_swapped === "boolean" && update.h2_started_at) {
     update.h2_sides_swapped = requested.h2_sides_swapped;

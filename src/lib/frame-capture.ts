@@ -14,6 +14,7 @@
  */
 
 import { encodeFrameInWorker, isWorkerEncodingSupported } from "./workers/frame-encoder-client";
+import { initialHealth, lumaStats, markFrameStored, reduceHealth, type HealthState } from "./recording-watchdog";
 
 // ===== Defaults (legacy) =====
 const FRAME_INTERVAL_SEC = 30;
@@ -46,6 +47,14 @@ const MIN_BRIGHTNESS = 15;
 const MIN_VARIANCE = 200;
 const MIN_SHARPNESS = 6;            // Sobel-based edge density score
 const DUPLICATE_HAMMING_MAX = 3;    // dHash 64-bit; <=3 bits diff = duplicate
+/**
+ * Spätestens nach dieser Zeit wird ein „Duplikat“ trotzdem gespeichert. Bei einer
+ * festen Kamera auf dem ganzen Feld sind Spieler im 8×8-Fingerabdruck winzig:
+ * aufeinanderfolgende Bilder sehen dort fast gleich aus, obwohl sich das Spiel
+ * bewegt hat. Ohne diese Grenze entstanden Lücken, die die Abdeckung je
+ * Viertelstunde fälschlich als „lückenhaft“ zeigen würde.
+ */
+export const DUPLICATE_MAX_GAP_MS = 90_000;
 
 // ===== Quick Win #4 — Smart selection =====
 const SMART_SELECTION_WINDOW_SEC = 90;
@@ -306,15 +315,24 @@ export function startLiveCapture(
 
   let boostActive = false;
   let boostIntervalSec = BOOST_INTERVAL_SEC;
+  // Zustand des Kamerabilds (eingefroren, verdeckt, kein Bild) für den Aufnahme-Wächter.
+  let health: HealthState = initialHealth();
   // Last observed motion (mean abs pixel diff). Drives dynamic JPEG quality.
   let lastMeanDiff = 0;
 
   // ---- Motion probe (drives adaptive interval + boost detection) ----
   const probe = () => {
-    if (videoEl.videoWidth === 0) return;
+    if (stopped) return;
+    if (videoEl.videoWidth === 0) {
+      health = reduceHealth(health, {
+        at: Date.now(), videoReady: false, brightness: null, variance: null, meanDiff: null, currentTime: null,
+      });
+      return;
+    }
     try {
       probeCtx.drawImage(videoEl, 0, 0, probeCanvas.width, probeCanvas.height);
       const cur = probeCtx.getImageData(0, 0, probeCanvas.width, probeCanvas.height).data;
+      let probeDiff: number | null = null;
       if (lastProbe) {
         let diff = 0;
         let leftDiff = 0;
@@ -336,6 +354,7 @@ export function startLiveCapture(
           ? Math.abs(leftDiff - rightDiff) / (leftDiff + rightDiff)
           : 0;
         lastMeanDiff = meanDiff;
+        probeDiff = meanDiff;
 
         // Boost-Takt: strong one-sided motion → likely attack near the box
         if (ENABLE_BOOST_CAPTURE
@@ -353,6 +372,15 @@ export function startLiveCapture(
         }
       }
       lastProbe = new Uint8ClampedArray(cur);
+      const { brightness, variance } = lumaStats(cur);
+      health = reduceHealth(health, {
+        at: Date.now(),
+        videoReady: true,
+        brightness,
+        variance,
+        meanDiff: probeDiff,
+        currentTime: Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : null,
+      });
     } catch {
       // ignore probe errors — not critical
     }
@@ -370,7 +398,9 @@ export function startLiveCapture(
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
 
-    const q = assessFrameQuality(ctx, canvas.width, canvas.height, lastHash);
+    const assessed = assessFrameQuality(ctx, canvas.width, canvas.height, lastHash);
+    const staleDuplicate = assessed.reason === "duplicate" && lastCaptureAt > 0 && Date.now() - lastCaptureAt >= DUPLICATE_MAX_GAP_MS;
+    const q = staleDuplicate ? { ...assessed, usable: true, reason: undefined } : assessed;
     if (q.usable) {
       try {
         // Phase B: dynamic JPEG quality based on observed motion + boost-takt
@@ -384,6 +414,7 @@ export function startLiveCapture(
         qualityScores.push(q.score);
         lastHash = q.hash;
         lastCaptureAt = Date.now();
+        health = markFrameStored(health, lastCaptureAt);
       } catch (err) {
         console.warn("[frame-capture] encode failed:", err);
       }
@@ -407,6 +438,8 @@ export function startLiveCapture(
     if (!stopped) scheduleNext();
   });
   probeTimer = setInterval(probe, MOTION_PROBE_INTERVAL_SEC * 1000);
+  // Erstes Prüfbild sofort, damit der Wächter nicht 5 s blind ist.
+  setTimeout(probe, 1000);
 
   // ---- Smart selection helper (Quick Win #4) ----
   const selectBestInRange = (startIdx: number): { frames: string[]; timestamps: number[] } => {
@@ -483,5 +516,9 @@ export function startLiveCapture(
     getNewTimestampsSince: (startIndex: number): number[] => timestamps.slice(startIndex),
     /** Quick Win #4 — best-N per 90s window since startIndex. */
     getBestFramesSince: (startIndex: number) => selectBestInRange(startIndex),
+    /** Zustand des Kamerabilds für den Aufnahme-Wächter (eingefroren, verdeckt, kein Bild). */
+    getHealth: (): HealthState => ({ ...health }),
+    /** Zeitpunkt des letzten gespeicherten Bildes (ms) oder null. */
+    getLastFrameAt: (): number | null => (lastCaptureAt > 0 ? lastCaptureAt : null),
   };
 }
