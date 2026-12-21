@@ -109,8 +109,9 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(authHeader.replace("Bearer ", ""));
-    if (claimsError || !claimsData?.claims) return json({ error: "Unauthorized" }, 401);
-    const userId = claimsData.claims.sub as string;
+    // Nur angemeldete Nutzer: Ein öffentlicher Schlüssel hat keinen Nutzer (sub) und darf keine KI-Anfragen auslösen.
+    const userId = claimsData?.claims?.sub;
+    if (claimsError || typeof userId !== "string" || !userId || claimsData?.claims?.role === "anon") return json({ error: "Unauthorized" }, 401);
 
     const body = await req.json().catch(() => ({}));
     const messages = Array.isArray(body?.messages)
