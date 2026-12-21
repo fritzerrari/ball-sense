@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Radio, Loader2, RefreshCw, AlertTriangle, Shield, Swords, Move, Heart, Brain } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -103,12 +102,10 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
           </div>
         )}
 
-        <AnimatePresence>
+        <>
           {latest && (
-            <motion.div
+            <div
               key={latest.id ?? latest.minute}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
               className={`rounded-lg border p-3 ${URGENCY_STYLE[latest.urgency]}`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -132,9 +129,9 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
                   );
                 })}
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
+        </>
 
         {history.length > 1 && (
           <details className="text-xs">
@@ -143,7 +140,7 @@ export default function LiveCoachingPanel({ matchId, currentMinute, half = 1 }: 
             </summary>
             <div className="space-y-1 mt-2">
               {history.slice(1).map((a) => (
-                <div key={a.id ?? `${a.minute}-${a.half}`} className="rounded-md border border-border/50 px-2 py-1.5">
+                <div key={a.id ?? `${a.minute}-${a.half}`} className="rounded-md border border-border px-2 py-1.5">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs">{a.minute}'</Badge>
                     <span className="text-xs font-medium">{a.headline}</span>

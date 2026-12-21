@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkles, RefreshCw, Loader2, AlertTriangle, TrendingUp, Info, Target } from "lucide-react";
-import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import PatternDetailDialog from "@/components/PatternDetailDialog";
@@ -89,7 +88,7 @@ export default function AutoPatternClips({ matchId, onJumpToMinute }: Props) {
 
   return (
     <>
-    <Card className="border-border/50">
+    <Card className="border-border">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
         <CardTitle className="flex items-center gap-2 text-sm sm:text-base min-w-0">
           <Sparkles className="h-4 w-4 text-primary shrink-0" />
@@ -121,17 +120,14 @@ export default function AutoPatternClips({ matchId, onJumpToMinute }: Props) {
             const sev = severityCfg[c.severity ?? "info"];
             const Icon = sev.icon;
             return (
-              <motion.button
+              <button
                 key={`${c.event_type}-${c.event_minute}-${idx}`}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.04 }}
                 onClick={() => {
                   onJumpToMinute?.(c.event_minute);
                   setSelectedPattern(c);
                   setDialogOpen(true);
                 }}
-                className={`w-full text-left rounded-lg border ${sev.border} bg-card/60 hover:bg-card transition-colors p-2.5 sm:p-3 flex items-start gap-2 sm:gap-3`}
+                className={`w-full text-left rounded-lg border ${sev.border} bg-card hover:bg-card transition-colors p-2.5 sm:p-3 flex items-start gap-2 sm:gap-3`}
               >
                 <div className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg ${sev.bg}`}>
                   <Icon className={`h-4 w-4 ${sev.color}`} />
@@ -139,7 +135,7 @@ export default function AutoPatternClips({ matchId, onJumpToMinute }: Props) {
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                     <span className="text-xs sm:text-xs font-mono text-muted-foreground">Min {c.event_minute}</span>
-                    <Badge className={`${sev.bg} ${sev.color} border-0 text-xs truncate max-w-[140px]`}>
+                    <Badge className={`${sev.bg}  ${sev.color} border-0 text-xs truncate max-w-[140px]`}>
                       {PATTERN_LABELS[c.event_type] ?? c.event_type}
                     </Badge>
                     <span className="text-xs text-muted-foreground">{c.duration_sec}s</span>
@@ -149,7 +145,7 @@ export default function AutoPatternClips({ matchId, onJumpToMinute }: Props) {
                     <p className="text-xs sm:text-xs text-muted-foreground leading-relaxed break-words">{c.description}</p>
                   )}
                 </div>
-              </motion.button>
+              </button>
             );
           })
         )}

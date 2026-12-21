@@ -115,11 +115,11 @@ export default function TacticalAIChat({ matchId }: Props) {
   };
 
   return (
-    <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
+    <Card className="border-border bg-card">
       <CardContent className="pt-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Brain className="h-4 w-4" />
             </div>
             <div>
@@ -134,7 +134,7 @@ export default function TacticalAIChat({ matchId }: Props) {
 
         <div
           ref={scrollRef}
-          className="rounded-xl border border-border/50 bg-background/40 p-3 h-64 overflow-y-auto space-y-3"
+          className="rounded-md border border-border bg-background/40 p-3 h-64 overflow-y-auto space-y-3"
         >
           {messages.length === 0 ? (
             <div className="space-y-3">
@@ -145,7 +145,7 @@ export default function TacticalAIChat({ matchId }: Props) {
                     key={q}
                     onClick={() => send(q)}
                     disabled={isLoading}
-                    className="text-left text-xs rounded-lg border border-border/40 bg-card/60 px-3 py-2 hover:border-primary/40 hover:bg-primary/5 transition-colors disabled:opacity-50"
+                    className="text-left text-xs rounded-lg border border-border bg-card px-3 py-2 hover:border-primary/40 hover:bg-primary/5 transition-colors disabled:opacity-50"
                   >
                     {q}
                   </button>
@@ -159,7 +159,7 @@ export default function TacticalAIChat({ matchId }: Props) {
                 className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-xl px-3 py-2 text-xs ${
+                  className={`max-w-[85%] rounded-md px-3 py-2 text-xs ${
                     m.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-foreground"
@@ -178,7 +178,7 @@ export default function TacticalAIChat({ matchId }: Props) {
           )}
           {isLoading && messages[messages.length - 1]?.role === "user" && (
             <div className="flex justify-start">
-              <div className="bg-muted rounded-xl px-3 py-2 text-xs flex items-center gap-2">
+              <div className="bg-muted rounded-md px-3 py-2 text-xs flex items-center gap-2">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Analysiere…
               </div>

@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertTriangle, TrendingUp, ShieldAlert, Star,
-  PlayCircle, Dumbbell, RefreshCw, Brain, Loader2, Zap,
-} from "lucide-react";
-import { motion } from "framer-motion";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { CardMarker } from "@/components/matchday/primitives";
+import { ReportBlock } from "@/components/report/ReportBlock";
 
 interface Priority {
   rank: 1 | 2 | 3;
@@ -35,64 +31,19 @@ interface Props {
   onJumpToTab: (tab: string, extra?: Record<string, string>) => void;
 }
 
-const IMPACT_CONFIG: Record<Priority["impact_type"], {
-  icon: typeof AlertTriangle;
-  label: string;
-  border: string;
-  iconBg: string;
-  iconColor: string;
-  badgeBg: string;
-  badgeText: string;
-  topBar: string;
-}> = {
-  kostet_tore: {
-    icon: AlertTriangle,
-    label: "Kostet Tore",
-    border: "border-destructive/30",
-    iconBg: "bg-destructive/15",
-    iconColor: "text-destructive",
-    badgeBg: "bg-destructive/15",
-    badgeText: "text-destructive",
-    topBar: "bg-gradient-to-r from-destructive to-destructive/60",
-  },
-  risiko: {
-    icon: ShieldAlert,
-    label: "Risiko",
-    border: "border-amber-500/30",
-    iconBg: "bg-amber-500/15",
-    iconColor: "text-warning",
-    badgeBg: "bg-amber-500/15",
-    badgeText: "text-warning",
-    topBar: "bg-gradient-to-r from-amber-500 to-orange-400",
-  },
-  staerke: {
-    icon: Star,
-    label: "Stärke ausbauen",
-    border: "border-emerald-500/30",
-    iconBg: "bg-emerald-500/15",
-    iconColor: "text-success",
-    badgeBg: "bg-emerald-500/15",
-    badgeText: "text-success",
-    topBar: "bg-gradient-to-r from-emerald-500 to-emerald-400",
-  },
-  bringt_tore: {
-    icon: TrendingUp,
-    label: "Bringt Tore",
-    border: "border-primary/30",
-    iconBg: "bg-primary/15",
-    iconColor: "text-primary",
-    badgeBg: "bg-primary/15",
-    badgeText: "text-primary",
-    topBar: "bg-gradient-to-r from-primary to-primary/60",
-  },
+/** Rot = kostet Tore, Gelb = Risiko, Grün = Stärke oder bringt Tore. */
+const IMPACT: Record<Priority["impact_type"], { label: string; mark: "red" | "yellow" | "good" }> = {
+  kostet_tore: { label: "Kostet Tore", mark: "red" },
+  risiko: { label: "Risiko", mark: "yellow" },
+  staerke: { label: "Stärke ausbauen", mark: "good" },
+  bringt_tore: { label: "Bringt Tore", mark: "good" },
 };
 
 const IDENTITY_LABELS: Record<string, string> = {
   pressing: "Pressing",
   ballbesitz: "Ballbesitz",
   umschalt: "Umschaltspiel",
-  defensiv: "Defensiv-kompakt",
-  unbekannt: "Nicht gesetzt",
+  defensiv: "kompakte Abwehr",
 };
 
 export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
@@ -109,9 +60,9 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
       });
       if (error) throw error;
       if (data?.cockpit) setCockpit(data.cockpit);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Cockpit load error", err);
-      toast.error(err?.message ?? "Cockpit konnte nicht geladen werden");
+      toast.error("Die Prioritäten konnten gerade nicht geladen werden.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -125,151 +76,99 @@ export default function DecisionCockpit({ matchId, onJumpToTab }: Props) {
 
   if (loading) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
+      <div className="space-y-3" aria-label="Wird geladen">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-28 w-full rounded-md" />
+        <Skeleton className="h-28 w-full rounded-md" />
       </div>
     );
   }
 
   if (!cockpit?.priorities?.length) {
     return (
-      <Card className="border-border/50">
-        <CardContent className="py-10 text-center space-y-3">
-          <Brain className="h-10 w-10 text-muted-foreground/30 mx-auto" />
-          <p className="text-sm text-muted-foreground">Noch keine Entscheidungs-Analyse vorhanden.</p>
-          <Button onClick={() => load(true)} disabled={refreshing} size="sm" className="gap-2">
-            {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Brain className="h-4 w-4" />}
-            Cockpit generieren
+      <ReportBlock title="Die drei wichtigsten Punkte">
+        <div className="space-y-3 rounded-md border border-dashed border-border p-4">
+          <p className="text-[15px] text-muted-foreground">Für dieses Spiel hat die KI noch keine Prioritäten gesetzt.</p>
+          <Button variant="outline" onClick={() => load(true)} disabled={refreshing} className="h-11 gap-2">
+            {refreshing && <Loader2 className="h-4 w-4 animate-spin" />}
+            Prioritäten erstellen
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </ReportBlock>
     );
   }
 
-  const dnaScore = Math.round(cockpit.dna_match_score ?? 0);
-  const dnaColor =
-    dnaScore >= 75 ? "text-success" :
-    dnaScore >= 50 ? "text-primary" :
-    dnaScore >= 30 ? "text-warning" : "text-destructive";
+  const dnaScore = Math.max(0, Math.min(100, Math.round(cockpit.dna_match_score ?? 0)));
+  const identity = cockpit.team_identity ? IDENTITY_LABELS[cockpit.team_identity] : undefined;
 
   return (
-    <div className="space-y-4">
-      {/* Header bar */}
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-            <Brain className="h-4 w-4 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs uppercase tracking-widest text-primary font-semibold">Entscheidungs-Cockpit</p>
-            <p className="text-xs text-muted-foreground truncate">
-              {cockpit.team_identity && cockpit.team_identity !== "unbekannt"
-                ? `Identität: ${IDENTITY_LABELS[cockpit.team_identity] ?? cockpit.team_identity} · DNA-Match `
-                : "DNA-Match "}
-              <span className={`font-bold ${dnaColor}`}>{dnaScore}%</span>
-            </p>
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => load(true)}
-          disabled={refreshing}
-          className="gap-1.5 shrink-0"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          <span className="hidden sm:inline">Neu</span>
+    <ReportBlock
+      title="Die drei wichtigsten Punkte"
+      note="Von der KI aus euren Einträgen und den Spielfotos priorisiert. Prüf es mit deinem eigenen Blick."
+      action={
+        <Button variant="outline" onClick={() => load(true)} disabled={refreshing} className="h-11 gap-2">
+          {refreshing && <Loader2 className="h-4 w-4 animate-spin" />}
+          Neu bewerten
         </Button>
-      </motion.div>
-
-      {cockpit.dna_comment && (
-        <p className="text-xs text-muted-foreground italic px-1">{cockpit.dna_comment}</p>
-      )}
-
-      {/* Top 3 priorities */}
-      <div className="space-y-3">
-        {cockpit.priorities.map((p, idx) => {
-          const cfg = IMPACT_CONFIG[p.impact_type] ?? IMPACT_CONFIG.risiko;
-          const Icon = cfg.icon;
-          return (
-            <motion.div
-              key={p.rank}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 + idx * 0.08 }}
-            >
-              <Card className={`relative overflow-hidden ${cfg.border} bg-card/80 backdrop-blur-sm`}>
-                <div className={`absolute inset-x-0 top-0 h-1 ${cfg.topBar}`} />
-                <CardContent className="pt-5">
-                  <div className="flex items-start gap-3">
-                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${cfg.iconBg}`}>
-                      <Icon className={`h-5 w-5 ${cfg.iconColor}`} />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-mono font-bold text-muted-foreground">#{p.rank}</span>
-                        <Badge className={`${cfg.badgeBg} ${cfg.badgeText} border-0 text-xs`}>
-                          {cfg.label}
-                        </Badge>
-                        {p.linked_event_minutes?.length > 0 && (
-                          <span className="text-xs text-muted-foreground">
-                            Min {p.linked_event_minutes.join(", ")}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-semibold text-sm leading-snug">{p.title}</h3>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{p.evidence}</p>
-                      <div className="flex items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-2">
-                        <Zap className="h-3 w-3 text-primary mt-0.5 shrink-0" />
-                        <p className="text-xs leading-relaxed text-foreground/90">
-                          <span className="font-semibold">Handlung: </span>{p.recommendation}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 pt-1 flex-wrap">
-                        {p.linked_video_id && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onJumpToTab("tactics", { clip: p.linked_video_id! })}
-                            className="gap-1.5 h-8 text-xs"
-                          >
-                            <PlayCircle className="h-3.5 w-3.5" />
-                            Szene ansehen
-                          </Button>
-                        )}
-                        {p.linked_drill_key && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onJumpToTab("training", { drill: p.linked_drill_key! })}
-                            className="gap-1.5 h-8 text-xs"
-                          >
-                            <Dumbbell className="h-3.5 w-3.5" />
-                            Training öffnen
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {cockpit.generated_at && (
-        <p className="text-xs text-muted-foreground text-center">
-          Generiert: {new Date(cockpit.generated_at).toLocaleString("de-DE")}
+      }
+    >
+      {identity && (
+        <p className="text-[15px]">
+          Eure Spielidee: <span className="font-semibold">{identity}</span>. Passt dazu laut KI-Schätzung: <span className="font-semibold tabular-nums">{dnaScore} von 100</span>.
         </p>
       )}
-    </div>
+      {cockpit.dna_comment && <p className="text-[15px] text-muted-foreground">{cockpit.dna_comment}</p>}
+
+      <ol className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+        {cockpit.priorities.map((p) => {
+          const impact = IMPACT[p.impact_type] ?? IMPACT.risiko;
+          const minutes = Array.isArray(p.linked_event_minutes) ? p.linked_event_minutes : [];
+          return (
+            <li key={p.rank} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 px-4 py-4">
+              <span className="font-display text-3xl font-bold leading-none tabular-nums">{p.rank}</span>
+              <div className="min-w-0 space-y-1.5">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  {impact.mark === "good" ? (
+                    <span aria-hidden="true" className="inline-block h-1.5 w-3 rounded-full bg-win" />
+                  ) : (
+                    <CardMarker level={impact.mark} />
+                  )}
+                  <span>
+                    {impact.label}
+                    {minutes.length > 0 ? `, Minute ${minutes.join(", ")}` : ""}
+                  </span>
+                </p>
+                <p className="font-display text-xl font-semibold leading-tight">{p.title}</p>
+                {p.evidence && <p className="text-[15px] leading-relaxed text-muted-foreground">{p.evidence}</p>}
+                {p.recommendation && (
+                  <p className="text-[15px] leading-relaxed">
+                    <span className="font-semibold">Was tun: </span>
+                    {p.recommendation}
+                  </p>
+                )}
+                {(p.linked_video_id || p.linked_drill_key) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {p.linked_video_id && (
+                      <Button variant="outline" className="h-11" onClick={() => onJumpToTab("tactics", { clip: p.linked_video_id! })}>
+                        Szene ansehen
+                      </Button>
+                    )}
+                    {p.linked_drill_key && (
+                      <Button variant="outline" className="h-11" onClick={() => onJumpToTab("training", { drill: p.linked_drill_key! })}>
+                        Zur Übung
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {cockpit.generated_at && (
+        <p className="text-sm text-muted-foreground">Erstellt am {new Date(cockpit.generated_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}</p>
+      )}
+    </ReportBlock>
   );
 }

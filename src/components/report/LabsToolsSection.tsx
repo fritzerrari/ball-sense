@@ -7,6 +7,9 @@ const AutoPatternClips = lazy(() => import("@/components/AutoPatternClips"));
 const WhatIfBoard = lazy(() => import("@/components/WhatIfBoard"));
 const HighlightReelGenerator = lazy(() => import("@/components/HighlightReelGenerator"));
 const FoulProbabilityPanel = lazy(() => import("@/components/FoulProbabilityPanel"));
+const CoachingCockpit = lazy(() => import("@/components/CoachingCockpit"));
+const TacticalAIChat = lazy(() => import("@/components/TacticalAIChat"));
+const HighlightStory = lazy(() => import("@/components/HighlightStory"));
 
 function Tool({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -17,14 +20,14 @@ function Tool({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Labs im Spielbericht: KI-Werkzeuge in Erprobung, eingeklappt. */
-export function LabsToolsSection({ matchId }: { matchId: string }) {
+export function LabsToolsSection({ matchId, finished = true }: { matchId: string; finished?: boolean }) {
   const [opened, setOpened] = useState(false);
   return (
     <details className="group rounded-md border border-border bg-card" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
         <span>
           <span className="block font-medium">Labs: weitere KI-Werkzeuge</span>
-          <span className="block text-sm text-muted-foreground">In Erprobung. Ergebnisse mit eigenem Blick prüfen.</span>
+          <span className="block text-sm text-muted-foreground">Kabinenansprache, Fragen zum Spiel, Social-Media-Texte und mehr. In Erprobung, Ergebnisse mit eigenem Blick prüfen.</span>
         </span>
         <span aria-hidden="true" className="text-muted-foreground transition-transform group-open:rotate-90">
           ›
@@ -32,6 +35,12 @@ export function LabsToolsSection({ matchId }: { matchId: string }) {
       </summary>
       {opened && (
         <div className="space-y-4 border-t border-border p-4">
+          <Tool label="Kabinenansprache">
+            <CoachingCockpit matchId={matchId} defaultMoment={finished ? "fulltime" : "halftime"} />
+          </Tool>
+          <Tool label="Fragen zu diesem Spiel">
+            <TacticalAIChat matchId={matchId} />
+          </Tool>
           <Tool label="Muster">
             <AutoPatternClips matchId={matchId} />
           </Tool>
@@ -40,6 +49,9 @@ export function LabsToolsSection({ matchId }: { matchId: string }) {
           </Tool>
           <Tool label="Coaching-Tipps">
             <LiveCoachingPanel matchId={matchId} currentMinute={90} half={2} />
+          </Tool>
+          <Tool label="Social-Media-Text">
+            <HighlightStory matchId={matchId} />
           </Tool>
           <Tool label="Social-Media-Drehbuch">
             <HighlightReelGenerator matchId={matchId} />

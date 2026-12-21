@@ -1,69 +1,67 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Target, TrendingUp } from "lucide-react";
-import { motion } from "framer-motion";
+import { ReportBlock } from "@/components/report/ReportBlock";
 
 interface TeamChance {
-  shots_total: number;
-  shots_on_target: number;
-  accuracy_pct: number;
-  conversion_pct: number;
-  summary: string;
+  shots_total?: number;
+  shots_on_target?: number;
+  accuracy_pct?: number;
+  conversion_pct?: number;
+  summary?: string;
 }
 
-interface Props {
-  data: {
-    home: TeamChance;
-    away: TeamChance;
-    verdict: string;
-  };
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const fmt = (v: number | null, suffix = "") => (v === null ? "–" : `${Math.round(v)}${suffix}`);
+
+/** Chancen aus den eingetragenen Abschlüssen: Wir gegen den Gegner. */
+export default function ChanceQualityPanel({
+  data,
+  homeName,
+  awayName,
+}: {
+  data: { home?: TeamChance; away?: TeamChance; verdict?: string };
   homeName: string;
   awayName: string;
-}
-
-function TeamColumn({ team, name, accent }: { team: TeamChance; name: string; accent: string }) {
+}) {
+  const home = data?.home ?? {};
+  const away = data?.away ?? {};
+  const rows: { label: string; us: string; them: string }[] = [
+    { label: "Abschlüsse", us: fmt(n(home.shots_total)), them: fmt(n(away.shots_total)) },
+    { label: "aufs Tor", us: fmt(n(home.shots_on_target)), them: fmt(n(away.shots_on_target)) },
+    { label: "Genauigkeit", us: fmt(n(home.accuracy_pct), " %"), them: fmt(n(away.accuracy_pct), " %") },
+    { label: "Verwertung", us: fmt(n(home.conversion_pct), " %"), them: fmt(n(away.conversion_pct), " %") },
+  ];
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-sm truncate">{name}</h3>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-lg bg-muted/30 p-2.5">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">Schüsse</p>
-          <p className={`text-2xl font-bold font-display ${accent}`}>{team.shots_total}</p>
-          <p className="text-xs text-muted-foreground">{team.shots_on_target} aufs Tor</p>
+    <ReportBlock title="Chancen" note="Aus den eingetragenen Abschlüssen und Toren.">
+      <div className="overflow-hidden rounded-md border border-border bg-card">
+        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
+          <span />
+          <span className="text-right">Wir</span>
+          <span className="text-right">Gegner</span>
         </div>
-        <div className="rounded-lg bg-muted/30 p-2.5">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">Genauigkeit</p>
-          <p className={`text-2xl font-bold font-display ${accent}`}>{Math.round(team.accuracy_pct)}%</p>
-          <p className="text-xs text-muted-foreground">{Math.round(team.conversion_pct)}% verwertet</p>
-        </div>
+        <dl className="divide-y divide-border">
+          {rows.map((r) => (
+            <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-baseline gap-2 px-4 py-2.5">
+              <dt className="text-[15px]">{r.label}</dt>
+              <dd className="text-right font-display text-2xl font-bold tabular-nums">{r.us}</dd>
+              <dd className="text-right font-display text-2xl font-bold tabular-nums text-muted-foreground">{r.them}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <p className="text-xs text-muted-foreground leading-relaxed">{team.summary}</p>
-    </div>
-  );
-}
-
-export default function ChanceQualityPanel({ data, homeName, awayName }: Props) {
-  if (!data?.home || !data?.away) return null;
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-      <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
-        <CardContent className="pt-6 space-y-5">
-          <div className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-primary" />
-            <h2 className="font-semibold font-display">Chancenqualität</h2>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TeamColumn team={data.home} name={homeName} accent="text-primary" />
-            <TeamColumn team={data.away} name={awayName} accent="text-foreground" />
-          </div>
-          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 flex gap-2">
-            <TrendingUp className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-            <p className="text-xs leading-relaxed"><span className="font-semibold">Verdict:</span> {data.verdict}</p>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+      {data?.verdict && <p className="text-[15px] font-medium">{data.verdict}</p>}
+      {(home.summary || away.summary) && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          {home.summary && (
+            <p>
+              {homeName}: {home.summary}
+            </p>
+          )}
+          {away.summary && (
+            <p>
+              {awayName}: {away.summary}
+            </p>
+          )}
+        </div>
+      )}
+    </ReportBlock>
   );
 }

@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
 
 interface CoachingCockpitProps {
   matchId: string;
@@ -130,7 +129,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
       {/* Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
+          <div className="h-8 w-8 rounded-md border border-primary/20 flex items-center justify-center">
             <Mic className="h-4 w-4 text-primary" />
           </div>
           <div>
@@ -144,10 +143,10 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
       </div>
 
       {/* Controls */}
-      <Card className="p-3 space-y-3 bg-gradient-to-br from-card to-card/50 border-border/60">
+      <Card className="p-3 space-y-3 border-border">
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs uppercase tracking-wide text-muted-foreground font-medium">Zeitpunkt</label>
+            <label className="text-xs text-muted-foreground font-medium">Zeitpunkt</label>
             <Tabs value={moment} onValueChange={(v) => setMoment(v as any)}>
               <TabsList className="grid grid-cols-2 w-full h-8">
                 <TabsTrigger value="halftime" className="text-xs">Halbzeit</TabsTrigger>
@@ -156,7 +155,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             </Tabs>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs uppercase tracking-wide text-muted-foreground font-medium">Tonalität</label>
+            <label className="text-xs text-muted-foreground font-medium">Tonalität</label>
             <Tabs value={tone} onValueChange={(v) => setTone(v as any)}>
               <TabsList className="grid grid-cols-3 w-full h-8">
                 <TabsTrigger value="motivational" className="text-xs">🔥 Motivierend</TabsTrigger>
@@ -203,7 +202,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
 
       {/* Empty state */}
       {!data && !loading && !errorState && (
-        <Card className="p-6 text-center border-dashed border-border/60">
+        <Card className="p-6 text-center border-dashed border-border">
           <Mic className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
           <p className="text-sm text-muted-foreground">
             Wähle Zeitpunkt & Tonalität und lass die KI eine maßgeschneiderte Kabinen-Ansprache erstellen.
@@ -215,21 +214,17 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
       )}
 
       {/* Result */}
-      <AnimatePresence mode="wait">
+      <>
         {data && (
-          <motion.div
+          <div
             key={data.headline}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.3 }}
             className="space-y-3"
           >
             {/* Headline + mood */}
-            <Card className={`p-4 border ${MOOD_STYLES[data.mood].bg} backdrop-blur-sm`}>
+            <Card className={`p-4 border ${MOOD_STYLES[data.mood].bg} `}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <div className={`flex items-center gap-1.5 text-xs uppercase tracking-widest font-semibold ${MOOD_STYLES[data.mood].text} mb-1`}>
+                  <div className={`flex items-center gap-1.5 text-xs font-semibold ${MOOD_STYLES[data.mood].text} mb-1`}>
                     <MoodIcon className="h-3 w-3" />
                     {MOOD_STYLES[data.mood].label}
                   </div>
@@ -244,9 +239,9 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             </Card>
 
             {/* Speech script + actions */}
-            <Card className="p-4 bg-card/80 border-border/60">
+            <Card className="p-4 bg-card border-border">
               <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground font-semibold">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
                   <Volume2 className="h-3 w-3" /> Vorlese-Skript
                 </div>
                 <div className="flex gap-1">
@@ -273,13 +268,13 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
               {data.key_messages.map((m, i) => {
                 const Icon = ICONS[m.icon] ?? Target;
                 return (
-                  <Card key={i} className="p-3 bg-card/60 border-border/50 hover:border-primary/30 transition-colors">
+                  <Card key={i} className="p-3 bg-card border-border hover:border-primary/30 transition-colors">
                     <div className="flex items-start gap-2">
                       <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                         <Icon className="h-3.5 w-3.5 text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+                        <div className="text-xs text-muted-foreground font-semibold">
                           Botschaft {i + 1}
                         </div>
                         <h4 className="font-semibold text-sm leading-tight mt-0.5">{m.title}</h4>
@@ -298,7 +293,7 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                   <Brain className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div>
-                  <div className="text-xs uppercase tracking-widest text-primary font-semibold">Taktische Anpassung</div>
+                  <div className="text-xs text-primary font-semibold">Taktische Anpassung</div>
                   <div className="font-semibold text-sm mt-0.5">{data.tactical_adjustment.title}</div>
                   <p className="text-xs text-muted-foreground mt-1">{data.tactical_adjustment.why}</p>
                 </div>
@@ -308,16 +303,16 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
             {/* Player callouts */}
             {data.player_callouts.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-xs uppercase tracking-widest text-muted-foreground font-semibold px-1">
+                <div className="text-xs text-muted-foreground font-semibold px-1">
                   Direkte Spieler-Ansprachen
                 </div>
                 <div className="space-y-1.5">
                   {data.player_callouts.map((p, i) => (
                     <div
                       key={i}
-                      className={`flex items-start gap-2 rounded-xl border px-3 py-2 ${CALLOUT_STYLES[p.type].cls}`}
+                      className={`flex items-start gap-2 rounded-md border px-3 py-2 ${CALLOUT_STYLES[p.type].cls}`}
                     >
-                      <Badge variant="outline" className="shrink-0 text-xs uppercase font-bold border-current">
+                      <Badge variant="outline" className="shrink-0 text-xs font-bold border-current">
                         {CALLOUT_STYLES[p.type].label}
                       </Badge>
                       <div className="flex-1 min-w-0">
@@ -329,9 +324,9 @@ export default function CoachingCockpit({ matchId, defaultMoment = "halftime" }:
                 </div>
               </div>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
     </div>
   );
 }

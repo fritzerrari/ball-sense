@@ -99,11 +99,11 @@ export default function HighlightStory({ matchId }: Props) {
   };
 
   return (
-    <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
+    <Card className="border-border bg-card">
       <CardContent className="pt-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Film className="h-4 w-4" />
             </div>
             <div>
@@ -138,9 +138,9 @@ export default function HighlightStory({ matchId }: Props) {
 
         {story && (
           <div className="space-y-3">
-            <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <div className="flex items-start justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
               <div>
-                <p className="text-xs uppercase tracking-widest text-primary">Reel-Titel</p>
+                <p className="text-xs text-primary">Reel-Titel</p>
                 <p className="font-display font-semibold text-sm">{story.headline}</p>
               </div>
               <div className="flex gap-1">
@@ -154,11 +154,11 @@ export default function HighlightStory({ matchId }: Props) {
             </div>
 
             <div className="relative pl-6 space-y-3">
-              <div className="absolute left-2 top-2 bottom-2 w-px bg-gradient-to-b from-primary via-accent to-primary/40" />
+              <div className="absolute left-2 top-2 bottom-2 w-px" />
               {story.scenes.map((scene, i) => (
                 <div
                   key={i}
-                  className={`relative rounded-xl border p-3 transition-colors ${
+                  className={`relative rounded-md border p-3 transition-colors ${
                     activeScene === i
                       ? "border-primary bg-primary/10"
                       : "border-border/50 bg-card/60 hover:border-primary/40"
@@ -190,8 +190,8 @@ export default function HighlightStory({ matchId }: Props) {
               ))}
             </div>
 
-            <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
-              <p className="text-xs uppercase tracking-widest text-accent-foreground/80">Call-to-Action</p>
+            <div className="rounded-md border border-accent/30 bg-accent/5 p-3">
+              <p className="text-xs text-accent-foreground/80">Call-to-Action</p>
               <p className="text-xs mt-1">{story.cta}</p>
             </div>
           </div>
