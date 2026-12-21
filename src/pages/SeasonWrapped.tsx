@@ -289,7 +289,7 @@ function PhaseRow({ phase, max }: { phase: PhaseGoals; max: number }) {
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-2.5">
       <span className="text-sm tabular-nums text-muted-foreground">{phase.label.replace("–", " bis ")}</span>
-      <div className="space-y-1" aria-label={`${phase.for} eigene Tore, ${phase.against} Gegentore`}>
+      <div className="space-y-1" role="img" aria-label={`${phase.for} eigene Tore, ${phase.against} Gegentore`}>
         <Bar value={phase.for} max={max} className="bg-win" />
         <Bar value={phase.against} max={max} className="bg-red-card" />
       </div>

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { normalizeCoverageResult, windowLabel, type CoverageView, type CoverageWindowView } from "@/lib/coverage-view";
 
 /**
- * Ehrliche Datengrundlage der Videoanalyse: je Viertelstunde, ob das ganze Feld
+ * Ehrliche Datengrundlage der Fotoauswertung: je Viertelstunde, ob das ganze Feld
  * im Bild war, nur ein Ausschnitt einer Eltern-Kamera oder gar nichts.
  * Quelle: Ergebnis „coverage“ der Analyse (analyze-match/coverage.ts).
  */

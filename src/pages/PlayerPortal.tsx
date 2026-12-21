@@ -72,7 +72,7 @@ export default function PlayerPortal() {
     <div className="mx-auto max-w-3xl space-y-6 px-4 pb-12 pt-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-4">
-          <span className="flex h-16 w-14 items-center justify-center rounded-[3px] bg-ink font-display text-3xl font-bold tabular-nums text-chalk" aria-hidden="true">
+          <span className="flex h-16 w-14 shrink-0 items-center justify-center rounded-[3px] border border-border bg-ink font-display text-3xl font-bold tabular-nums text-chalk" aria-hidden="true">
             {player.number ?? <User className="h-6 w-6" />}
           </span>
           <div>

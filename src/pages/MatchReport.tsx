@@ -993,8 +993,7 @@ export default function MatchReport() {
             {/* Confidence disclaimer */}
             <div className="rounded-xl border border-border/50 bg-muted/20 p-4 text-center">
               <p className="text-xs text-muted-foreground">
-                Diese Analyse basiert auf KI-gestützter Video-Auswertung. Alle Erkenntnisse sind als Coaching-Hilfe gedacht,
-                nicht als exakte Messwerte. Vertraue deiner Erfahrung als Trainer.
+                Diese Analyse beruht auf euren Einträgen und der KI-Auswertung von Spielfotos. Sie ist eine Hilfe fürs Coaching, kein exakter Messwert. Vertraue auch deinem eigenen Blick als Trainer.
               </p>
             </div>
           </>
