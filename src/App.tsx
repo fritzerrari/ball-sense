@@ -35,7 +35,6 @@ const FullGuide = lazy(() => import("./pages/FullGuide"));
 const PlayerCompare = lazy(() => import("./pages/PlayerCompare"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
 const MatchPrep = lazy(() => import("./pages/MatchPrep"));
-const TutorialPage = lazy(() => import("./pages/TutorialPage"));
 const Season = lazy(() => import("./pages/Season"));
 const Labs = lazy(() => import("./pages/Labs"));
 const SeasonWrapped = lazy(() => import("./pages/SeasonWrapped"));
@@ -88,7 +87,8 @@ const App = () => (
             <Route path="/legal/:slug" element={<LegalPage />} />
             {/* Alte Vergleichsseite mit nicht belegbaren Aussagen: auf die Startseite umleiten. */}
             <Route path="/compare" element={<Navigate to="/" replace />} />
-            <Route path="/tutorial" element={<TutorialPage />} />
+            {/* Die Kurz-Anleitung ist in der Anleitung aufgegangen. */}
+            <Route path="/tutorial" element={<Navigate to="/guide" replace />} />
             <Route path="/parent/manage" element={<ParentManage />} />
 
             <Route element={<AuthAppShell />}>

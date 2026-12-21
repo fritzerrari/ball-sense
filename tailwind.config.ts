@@ -107,7 +107,37 @@ export default {
         "fade-in": "fade-in 0.5s ease-out forwards",
         "glow-pulse": "glow-pulse 3s ease-in-out infinite",
       },
+      // Fließtext (Rechtstexte, KI-Antworten) in den App-Farben. Die Farbvariablen wechseln
+      // mit Hell/Dunkel, deshalb sind die "invert"-Werte gleich und prose-invert ist unschädlich.
+      typography: () => {
+        const colors = {
+          body: "hsl(var(--foreground))",
+          headings: "hsl(var(--foreground))",
+          lead: "hsl(var(--muted-foreground))",
+          links: "hsl(var(--foreground))",
+          bold: "hsl(var(--foreground))",
+          counters: "hsl(var(--muted-foreground))",
+          bullets: "hsl(var(--muted-foreground))",
+          hr: "hsl(var(--border))",
+          quotes: "hsl(var(--foreground))",
+          "quote-borders": "hsl(var(--border))",
+          captions: "hsl(var(--muted-foreground))",
+          kbd: "hsl(var(--foreground))",
+          code: "hsl(var(--foreground))",
+          "pre-code": "hsl(var(--foreground))",
+          "pre-bg": "hsl(var(--muted))",
+          "th-borders": "hsl(var(--border))",
+          "td-borders": "hsl(var(--border))",
+        };
+        const css: Record<string, string> = {};
+        for (const [key, value] of Object.entries(colors)) {
+          css[`--tw-prose-${key}`] = value;
+          css[`--tw-prose-invert-${key}`] = value;
+        }
+        return { DEFAULT: { css } };
+      },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  // typography war installiert, aber nicht eingebunden: prose-Klassen wirkten bisher gar nicht.
+  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
 } satisfies Config;

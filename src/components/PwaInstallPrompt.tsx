@@ -1,46 +1,33 @@
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { usePwaInstall } from "@/hooks/use-pwa-install";
-import { useTranslation } from "@/lib/i18n";
-import { Download, Share, Smartphone, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Download, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 
+/** Hinweis zum Installieren, nur wenn das Gerät es anbietet und er nicht weggeklickt wurde. */
 export function PwaInstallPrompt() {
   const { canInstall, dismiss, install, isIos, setShowIosModal, showIosModal } = usePwaInstall();
-  const { t } = useTranslation();
-
   if (!canInstall) return null;
 
   return (
     <>
-      <div className="glass-card glow-border flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-            <Download className="h-5 w-5 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{t("pwa.install")}</p>
-            <p className="text-xs text-muted-foreground">
-              {isIos ? "Installiere die App direkt auf dem Homescreen für den schnellsten Tracking-Start." : t("pwa.desc")}
-            </p>
-          </div>
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">FieldIQ auf den Startbildschirm legen</p>
+          <p className="mt-0.5 text-[15px] text-muted-foreground">Dann startet die Aufnahme am Spielfeldrand mit einem Tipp, ohne Browserleiste.</p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-          <Button variant="hero" size="sm" onClick={() => void install()}>
-            <Download className="mr-1 h-4 w-4" />
-            {isIos ? "Auf Homescreen" : t("common.install")}
-          </Button>
-          <Button variant="heroOutline" size="sm" asChild>
-            <Link to="/install">Anleitung</Link>
+        <div className="flex items-center gap-2">
+          <Button className="h-11" onClick={() => void install()}>
+            <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+            {isIos ? "So geht's" : "Installieren"}
           </Button>
           <button
             type="button"
             onClick={dismiss}
-            className="rounded-md p-2 text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Installationshinweis schließen"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+            aria-label="Hinweis zum Installieren ausblenden"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -48,28 +35,19 @@ export function PwaInstallPrompt() {
       <Dialog open={showIosModal} onOpenChange={setShowIosModal}>
         <DialogContent className="border-border bg-card sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="font-display flex items-center gap-2">
-              <Smartphone className="h-5 w-5 text-primary" /> Auf iPhone installieren
-            </DialogTitle>
+            <DialogTitle className="font-display text-2xl">Auf dem iPhone installieren</DialogTitle>
+            <DialogDescription>Dauert zehn Sekunden.</DialogDescription>
           </DialogHeader>
-          <div className="mt-2 space-y-3">
-            <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
-              1. Öffne unten in Safari den <span className="font-medium">Teilen</span>-Button.
-            </div>
-            <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
-              2. Wähle <span className="font-medium">Zum Home-Bildschirm</span>.
-            </div>
-            <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
-              3. Bestätige mit <span className="font-medium">Hinzufügen</span>.
-            </div>
-            <div className="rounded-lg border border-primary/20 bg-primary/10 p-3 text-xs text-primary flex items-start gap-2">
-              <Share className="mt-0.5 h-4 w-4 shrink-0" />
-              FieldIQ startet danach wie eine echte App direkt vom Homescreen.
-            </div>
-            <Button variant="heroOutline" className="w-full" asChild>
-              <Link to="/install" onClick={() => setShowIosModal(false)}>Ausführliche Anleitung</Link>
-            </Button>
-          </div>
+          <ol className="divide-y divide-border overflow-hidden rounded-md border border-border text-[15px]">
+            <li className="px-3 py-2.5">1. Unten in Safari auf Teilen tippen.</li>
+            <li className="px-3 py-2.5">2. „Zum Home-Bildschirm“ wählen.</li>
+            <li className="px-3 py-2.5">3. Mit „Hinzufügen“ bestätigen.</li>
+          </ol>
+          <Button asChild variant="outline" className="h-11 w-full">
+            <Link to="/install" onClick={() => setShowIosModal(false)}>
+              Ausführliche Anleitung
+            </Link>
+          </Button>
         </DialogContent>
       </Dialog>
     </>

@@ -334,7 +334,7 @@ export default function LandingPage() {
                 <Link to={REGISTER}>Kostenlos testen</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
-                <Link to="/tutorial">Anleitung ansehen</Link>
+                <Link to="/guide">Anleitung ansehen</Link>
               </Button>
             </div>
           </div>

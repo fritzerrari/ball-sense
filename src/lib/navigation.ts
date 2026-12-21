@@ -88,7 +88,7 @@ export const NAV_AREAS: NavArea[] = [
 /** Hilfe-Seiten liegen außerhalb des App-Rahmens (auch ohne Login erreichbar). */
 export const HELP_LINKS: NavItem[] = [
   { label: "App installieren", href: "/install" },
-  { label: "Anleitung", href: "/tutorial" },
+  { label: "Anleitung", href: "/guide" },
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
