@@ -99,7 +99,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Film className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold font-display text-sm">Auto-Highlight-Reel</h3>
+            <h3 className="font-semibold font-display text-sm">Drehbuch für einen Social-Media-Beitrag</h3>
           </div>
           <Badge variant="outline" className="text-xs">Branded</Badge>
         </div>
@@ -203,7 +203,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
             </div>
 
             <p className="text-xs text-muted-foreground text-center">
-              Speichere Reel-Daten direkt — Video-Render erfolgt clientseitig oder via Drittanbieter (z.B. Remotion).
+              Das ist ein Drehbuch mit Texten für einen kurzen Social-Media-Beitrag. Ein fertiges Video erstellt FieldIQ nicht.
             </p>
           </div>
         )}

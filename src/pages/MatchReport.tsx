@@ -36,8 +36,7 @@ import PlayerSpotlight from "@/components/PlayerSpotlight";
 import PlayerDevelopmentCards from "@/components/PlayerDevelopmentCards";
 import DecisionCockpit from "@/components/DecisionCockpit";
 import MatchContextBanner from "@/components/MatchContextBanner";
-import WhatIfBoard from "@/components/WhatIfBoard";
-import AutoPatternClips from "@/components/AutoPatternClips";
+import { LabsToolsSection } from "@/components/report/LabsToolsSection";
 import OpponentDNA from "@/components/OpponentDNA";
 import TrainingMicroCycle from "@/components/TrainingMicroCycle";
 import { ReportScoreboard } from "@/components/matchday/ReportScoreboard";
@@ -50,9 +49,6 @@ import ChanceQualityPanel from "@/components/ChanceQualityPanel";
 import TacticalBlueprintBoard from "@/components/TacticalBlueprintBoard";
 import ShapeRecommendationCard from "@/components/ShapeRecommendationCard";
 import SetPieceBreakdown from "@/components/SetPieceBreakdown";
-import HighlightReelGenerator from "@/components/HighlightReelGenerator";
-import FoulProbabilityPanel from "@/components/FoulProbabilityPanel";
-import LiveCoachingPanel from "@/components/LiveCoachingPanel";
 import PressReleaseGenerator from "@/components/PressReleaseGenerator";
 
 // Lazy-loaded analysis components
@@ -62,7 +58,6 @@ const TacticalAIChat = lazy(() => import("@/components/TacticalAIChat"));
 const HighlightStory = lazy(() => import("@/components/HighlightStory"));
 const TransitionAnalysis = lazy(() => import("@/components/TransitionAnalysis"));
 const FormationTimeline = lazy(() => import("@/components/FormationTimeline"));
-const FatigueIndicator = lazy(() => import("@/components/FatigueIndicator"));
 const OpponentScoutReport = lazy(() => import("@/components/OpponentScoutReport"));
 const OpponentHistoryProfile = lazy(() => import("@/components/OpponentHistoryProfile"));
 const CameraRemotePanel = lazy(() => import("@/components/CameraRemotePanel"));
@@ -559,13 +554,10 @@ export default function MatchReport() {
 
               {/* ═══ COCKPIT TAB — Decision-First ═══ */}
               <TabsContent value="cockpit" className="space-y-4">
-                {id && <Safe label="Spielkontext"><MatchContextBanner matchId={id} /></Safe>}
                 {id && <Safe label="Entscheidungs-Cockpit"><DecisionCockpit matchId={id} onJumpToTab={handleJumpToTab} /></Safe>}
-                {id && <Safe label="Coaching-Tipps"><LiveCoachingPanel matchId={id} currentMinute={90} half={2} /></Safe>}
-                {id && <Safe label="Muster-Clips"><AutoPatternClips matchId={id} /></Safe>}
-                {id && <Safe label="Was-wäre-wenn"><WhatIfBoard matchId={id} /></Safe>}
-                {id && <Safe label="Highlight-Reel"><HighlightReelGenerator matchId={id} /></Safe>}
-                {id && <Safe label="Foul-Analyse"><FoulProbabilityPanel matchId={id} /></Safe>}
+                {id && <Safe label="Spielkontext"><MatchContextBanner matchId={id} /></Safe>}
+                {/* Labs: KI-Werkzeuge in Erprobung, eingeklappt und erst beim Öffnen geladen. */}
+                {id && <LabsToolsSection matchId={id} />}
               </TabsContent>
 
 
@@ -891,12 +883,7 @@ export default function MatchReport() {
                   <PlayerSpotlight mvp={playerSpotlight.mvp} concern={playerSpotlight.concern} />
                 )}
 
-                {/* Fatigue */}
-                {framePositions?.data?.frames?.length >= 4 && (
-                  <Suspense fallback={<SkeletonCard count={1} />}>
-                    <FatigueIndicator frames={framePositions.data.frames} intervalSec={framePositions.data.interval_sec ?? 30} />
-                  </Suspense>
-                )}
+                {/* Kein "Ermüdungs-Indikator": Fotos im Abstand von 15–60 s zeigen keine Ermüdung. */}
                 </Safe>
               </TabsContent>
 
