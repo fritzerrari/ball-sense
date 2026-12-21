@@ -66,7 +66,7 @@ export default function FoulProbabilityPanel({ matchId }: Props) {
 
   if (!events.length) {
     return (
-      <Card className="border-border/50">
+      <Card className="border-border">
         <CardContent className="py-8 text-center space-y-2">
           <Whistle className="h-8 w-8 text-muted-foreground/30 mx-auto" />
           <p className="text-sm text-muted-foreground">Keine Schiri-Assist-Bewertungen für dieses Spiel vorhanden.</p>
@@ -90,7 +90,7 @@ export default function FoulProbabilityPanel({ matchId }: Props) {
         </div>
         <div className="space-y-2">
           {events.map((e) => (
-            <div key={e.id} className="flex items-center gap-3 rounded-lg border border-border/50 bg-card/60 p-3">
+            <div key={e.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
               <Badge variant="outline" className="text-xs shrink-0">{e.minute}'</Badge>
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{e.description ?? "Zweikampfbewertung"}</p>

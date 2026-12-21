@@ -131,28 +131,28 @@ export default function ContextKpiDetailDialog({
           {/* Top stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-              <p className="text-xs uppercase tracking-wider text-primary">Aktuell</p>
+              <p className="text-xs text-primary">Aktuell</p>
               <p className="text-lg font-bold font-display">
                 {currentValue != null ? currentValue.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Benchmark</p>
+              <p className="text-xs text-muted-foreground">Benchmark</p>
               <p className="text-lg font-bold font-display">
                 {benchmarkValue != null ? benchmarkValue.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Delta</p>
+              <p className="text-xs text-muted-foreground">Delta</p>
               <p className={`text-lg font-bold font-display flex items-center gap-1 ${trendColor}`}>
                 <TrendIcon className="h-4 w-4" />
                 {delta != null ? `${delta > 0 ? "+" : ""}${delta.toFixed(0)}%` : "–"}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Ø letzte 10</p>
+              <p className="text-xs text-muted-foreground">Ø letzte 10</p>
               <p className="text-lg font-bold font-display">
                 {stats ? stats.avg.toFixed(1) : "–"}
                 <span className="text-xs font-normal text-muted-foreground ml-1">{meta.unit}</span>
@@ -161,7 +161,7 @@ export default function ContextKpiDetailDialog({
           </div>
 
           {/* Chart */}
-          <div className="rounded-xl border border-border bg-card/40 p-3">
+          <div className="rounded-md border border-border bg-card p-3">
             {loading ? (
               <Skeleton className="h-48 w-full" />
             ) : history.length === 0 ? (

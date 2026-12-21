@@ -8,7 +8,6 @@ import {
   Sparkles, Loader2, Target, AlertTriangle, Dumbbell,
   Shuffle, Shield, Zap, Lock, MoveDown, MoveUp, Pin, Info,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { pinTrainingFocus } from "@/lib/pinned-training-focus";
@@ -88,19 +87,17 @@ export default function WhatIfBoard({ matchId }: Props) {
 
   return (
     <div className="space-y-4">
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center gap-3 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3"
+      <div
+        className="flex items-center gap-3 rounded-md border border-primary/20 px-4 py-3"
       >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15">
           <Sparkles className="h-4 w-4 text-primary" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-widest text-primary font-semibold">Was-wäre-wenn</p>
+          <p className="text-xs text-primary font-semibold">Was-wäre-wenn</p>
           <p className="text-xs text-muted-foreground">KI-Szenarien für alternative Spielverläufe</p>
         </div>
-      </motion.div>
+      </div>
 
       <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-2">
         {PRESETS.map(({ key, label, icon: Icon, color }) => (
@@ -122,9 +119,9 @@ export default function WhatIfBoard({ matchId }: Props) {
         ))}
       </div>
 
-      <Card className="border-border/50">
+      <Card className="border-border">
         <CardContent className="pt-4 space-y-2">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Eigenes Szenario</p>
+          <p className="text-xs text-muted-foreground">Eigenes Szenario</p>
           <Textarea
             placeholder="z. B. Was wäre, wenn der Stürmer die Großchance in Min 34 verwandelt hätte?"
             value={customPrompt}
@@ -146,19 +143,15 @@ export default function WhatIfBoard({ matchId }: Props) {
 
       {loading && !scenarios.length && <Skeleton className="h-32 w-full" />}
 
-      <AnimatePresence>
+      <>
         {scenarios.map((s, idx) => {
           const cfg = CONFIDENCE_CONFIG[s.result.confidence];
           return (
-            <motion.div
+            <div
               key={s.generated_at}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ delay: idx * 0.05 }}
             >
-              <Card className="border-primary/20 bg-card/80 backdrop-blur-sm relative overflow-hidden">
-                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-primary/60 to-transparent" />
+              <Card className="border-primary/20 bg-card relative overflow-hidden">
+                <div className="absolute inset-x-0 top-0 h-1" />
                 <CardContent className="pt-5 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs italic text-muted-foreground flex-1">"{s.scenario}"</p>
@@ -168,7 +161,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                   <div className="rounded-lg bg-primary/10 px-3 py-2 flex items-start gap-2">
                     <Target className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs uppercase tracking-wider text-primary font-semibold">Tendenz</p>
+                      <p className="text-xs text-primary font-semibold">Tendenz</p>
                       <p className="text-sm font-semibold text-foreground">
                         {s.result.predicted_tendency ?? s.result.predicted_outcome ?? "—"}
                       </p>
@@ -179,7 +172,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                     <div className="rounded-lg bg-muted/40 px-2.5 py-2 flex items-start gap-1.5">
                       <Info className="h-3 w-3 text-muted-foreground mt-0.5 shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Annahmen</p>
+                        <p className="text-xs text-muted-foreground font-semibold">Annahmen</p>
                         <ul className="space-y-0.5 mt-0.5">
                           {s.result.assumptions.map((a, i) => (
                             <li key={i} className="text-xs text-foreground/80 flex items-start gap-1">
@@ -193,7 +186,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                   )}
 
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <p className="text-xs text-muted-foreground mb-1.5">
                       Veränderungen im Spielverlauf
                     </p>
                     <ul className="space-y-1">
@@ -209,7 +202,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                   <div className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2.5 py-2">
                     <AlertTriangle className="h-3 w-3 text-warning mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs uppercase tracking-wider text-warning font-semibold">Risiken & Abhängigkeiten</p>
+                      <p className="text-xs text-warning font-semibold">Risiken & Abhängigkeiten</p>
                       <ul className="space-y-0.5 mt-0.5">
                         {s.result.risks.map((r, i) => (
                           <li key={i} className="text-xs text-foreground/90 flex items-start gap-1">
@@ -225,7 +218,7 @@ export default function WhatIfBoard({ matchId }: Props) {
                     <div className="flex items-start gap-1.5">
                       <Dumbbell className="h-3 w-3 text-success mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs uppercase tracking-wider text-success font-semibold">
+                        <p className="text-xs text-success font-semibold">
                           Trainings-Fokus
                         </p>
                         <p className="text-xs text-foreground/90">{s.result.training_focus}</p>
@@ -252,10 +245,10 @@ export default function WhatIfBoard({ matchId }: Props) {
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
           );
         })}
-      </AnimatePresence>
+      </>
 
       {!scenarios.length && !loading && (
         <p className="text-xs text-center text-muted-foreground py-4">

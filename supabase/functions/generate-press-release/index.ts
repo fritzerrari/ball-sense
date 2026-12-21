@@ -1,6 +1,7 @@
 // supabase/functions/generate-press-release/index.ts
 // Generates pre-match or post-match press releases via Lovable AI
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { eventsForPress, FINISHED_STATUSES, givenQuotes, pick, storedQuotes, type Kind, type Length, type Tone } from "./context.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,10 +10,6 @@ const corsHeaders = {
 };
 
 const AI_GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-
-type Tone = "neutral" | "enthusiastic" | "analytical";
-type Length = "short" | "medium" | "long";
-type Kind = "pre_match" | "post_match";
 
 const LENGTH_WORDS: Record<Length, number> = { short: 300, medium: 600, long: 1200 };
 
@@ -40,11 +37,11 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const matchId: string = body.match_id;
-    const kind: Kind = body.kind ?? "post_match";
-    const tone: Tone = body.tone ?? "neutral";
-    const length: Length = body.length ?? "medium";
-    const quotes: Array<{ author: string; text: string }> = Array.isArray(body.quotes) ? body.quotes : [];
-    const language: string = body.language ?? "de";
+    const kind: Kind = pick(body.kind, ["pre_match", "post_match"] as const, "post_match");
+    const tone: Tone = pick(body.tone, ["neutral", "enthusiastic", "analytical"] as const, "neutral");
+    const length: Length = pick(body.length, ["short", "medium", "long"] as const, "medium");
+    const quotes = givenQuotes(body.quotes);
+    const language: string = pick(body.language, ["de", "en"] as const, "de");
 
     if (!matchId) return j({ error: "match_id required" }, 400);
 
@@ -55,17 +52,21 @@ Deno.serve(async (req) => {
       .eq("id", matchId)
       .single();
     if (mErr || !match) return j({ error: "Match not found" }, 404);
+    if (kind === "post_match" && !FINISHED_STATUSES.includes(match.status)) {
+      return j({ error: "Den Spielbericht gibt es erst nach dem Spiel." }, 400);
+    }
 
     const clubId = match.home_club_id;
 
-    const [{ data: club }, { data: events }, { data: playerStats }, { data: lineups }, { data: seasonCache }] =
-      await Promise.all([
-        supabase.from("clubs").select("name, league, city").eq("id", clubId).single(),
-        supabase.from("match_events").select("*").eq("match_id", matchId).order("minute", { ascending: true }),
-        supabase.from("player_match_stats").select("*").eq("match_id", matchId),
-        supabase.from("match_lineups").select("*").eq("match_id", matchId),
-        supabase.from("season_hub_cache").select("data, source").eq("club_id", clubId).maybeSingle(),
-      ]);
+    const [{ data: club }, { data: events }, { data: seasonCache }] = await Promise.all([
+      supabase.from("clubs").select("name, league, city").eq("id", clubId).single(),
+      supabase
+        .from("match_events")
+        .select("minute, team, event_type, player_name, related_player_name, verified")
+        .eq("match_id", matchId)
+        .order("minute", { ascending: true }),
+      supabase.from("season_hub_cache").select("data, source").eq("club_id", clubId).maybeSingle(),
+    ]);
 
     // Build context for prompt
     const context: any = {
@@ -83,29 +84,8 @@ Deno.serve(async (req) => {
     };
 
     if (kind === "post_match") {
-      context.events = (events ?? []).map((e: any) => ({
-        minute: e.minute,
-        team: e.team,
-        type: e.event_type,
-        player: e.player_name,
-        related_player: e.related_player_name,
-        notes: e.notes,
-        verified: e.verified,
-      }));
-      context.top_performers = (playerStats ?? [])
-        .filter((p: any) => p.team === "home")
-        .sort((a: any, b: any) => (b.rating ?? 0) - (a.rating ?? 0))
-        .slice(0, 5)
-        .map((p: any) => ({
-          name: lineups?.find((l: any) => l.player_id === p.player_id)?.player_name,
-          goals: p.goals,
-          assists: p.assists,
-          rating: p.rating,
-          distance_km: p.distance_km,
-          top_speed_kmh: p.top_speed_kmh,
-          duels_won: p.duels_won,
-          duels_total: p.duels_total,
-        }));
+      // Nur eingetragene Ereignisse ohne Notizen; keine Werte aus den Spielfotos (Laufwerte, Noten).
+      context.events = eventsForPress(events);
     }
 
     if (kind === "pre_match" && seasonCache?.data) {
@@ -204,7 +184,7 @@ Deno.serve(async (req) => {
       headline: parsed.headline ?? "",
       lead: parsed.lead ?? "",
       body_html: parsed.body_html ?? "",
-      quotes: quotes.length > 0 ? quotes : (parsed.suggested_quotes ?? []),
+      quotes: storedQuotes(quotes, parsed.suggested_quotes),
       tone,
       length,
       status: "draft",
@@ -253,10 +233,11 @@ function buildSystemPrompt(kind: Kind, tone: Tone, length: Length, language: str
     `Lead: 1–2 Sätze, beantwortet Wer/Was/Wann/Wo.`,
     `Body als HTML mit <p>, optional <h3> Zwischenüberschriften, <strong> sparsam, <ul><li> für Aufzählungen wie Torschützen oder Aufstellung.`,
     `Keine Phantasie-Statistiken erfinden. Nur das nutzen, was im KONTEXT steht.`,
+    `Keine Laufwerte, keine Noten für Spieler, keine Angaben zu Verletzungen oder Gesundheit.`,
     `Wenn Trainer-Zitate gegeben sind, baue sie wörtlich in <p>-Block mit Anführungszeichen ein.`,
-    `Wenn keine Trainer-Zitate gegeben, schlage 1-2 plausible Zitate als suggested_quotes vor (klar als Vorschlag erkennbar via "(Vorschlag)").`,
+    `Wenn keine Trainer-Zitate gegeben, schlage 1-2 Zitate als suggested_quotes vor. Diese Vorschläge nie in body_html übernehmen.`,
     kind === "post_match"
-      ? `Berichtstruktur: Lead → Spielverlauf chronologisch → Wendepunkte → Top-Performer → Ausblick.`
+      ? `Berichtstruktur: Lead → Spielverlauf chronologisch → Wendepunkte → Torschützen und Vorlagen → Ausblick.`
       : `Vorberichtstruktur: Lead → Ausgangslage (Tabellenplatz/Form) → Gegner-Einordnung → Personal/Setup → Trainer-Statement.`,
     langInstr,
   ];

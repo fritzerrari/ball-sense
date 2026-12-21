@@ -1,69 +1,40 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Star, AlertCircle } from "lucide-react";
-import { motion } from "framer-motion";
+import { ReportBlock } from "@/components/report/ReportBlock";
 
 interface SpotlightPlayer {
-  description: string;
+  name?: string;
+  player_name?: string;
+  description?: string;
   key_actions?: string;
   rating?: number;
   issues?: string;
   recommendation?: string;
 }
 
-interface Props {
-  mvp: SpotlightPlayer;
-  concern: SpotlightPlayer;
-}
-
-export default function PlayerSpotlight({ mvp, concern }: Props) {
+/** Zwei Auffälligkeiten aus diesem Spiel: eine starke Leistung und wer Unterstützung braucht. Sachlich, ohne Rangliste. */
+export default function PlayerSpotlight({ mvp, concern }: { mvp?: SpotlightPlayer | null; concern?: SpotlightPlayer | null }) {
+  const entries = [
+    { label: "Stark heute", p: mvp, detail: mvp?.key_actions, next: null as string | null | undefined },
+    { label: "Braucht Unterstützung", p: concern, detail: concern?.issues, next: concern?.recommendation },
+  ].filter((e): e is typeof e & { p: SpotlightPlayer } => !!e.p && !!(e.p.description || e.p.name || e.p.player_name));
+  if (entries.length === 0) return null;
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.45 }}
-      className="grid sm:grid-cols-2 gap-4"
-    >
-      {/* MVP */}
-      <Card className="relative overflow-hidden border-emerald-500/20 bg-gradient-to-br from-card to-emerald-500/5">
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500 to-emerald-400" />
-        <CardContent className="pt-5">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-              <Star className="h-4 w-4 text-success" />
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-widest text-success">MVP</p>
-              {mvp.rating && (
-                <span className="text-lg font-black font-display text-success">{mvp.rating.toFixed(1)}</span>
-              )}
-            </div>
+    <ReportBlock title="Auffällig in diesem Spiel" note="Einschätzung der KI. Bitte mit eigenem Blick prüfen, bevor du es weitergibst.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {entries.map((e) => (
+          <div key={e.label} className="rounded-md border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">{e.label}</p>
+            {(e.p.name || e.p.player_name) && <p className="font-display text-xl font-semibold">{e.p.name ?? e.p.player_name}</p>}
+            {e.p.description && <p className="mt-1 text-[15px] leading-relaxed">{e.p.description}</p>}
+            {e.detail && <p className="mt-1 text-sm text-muted-foreground">{e.detail}</p>}
+            {e.next && (
+              <p className="mt-2 text-[15px]">
+                <span className="font-semibold">Nächster Schritt: </span>
+                {e.next}
+              </p>
+            )}
           </div>
-          <p className="text-sm font-medium">{mvp.description}</p>
-          {mvp.key_actions && (
-            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{mvp.key_actions}</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Concern */}
-      <Card className="relative overflow-hidden border-amber-500/20 bg-gradient-to-br from-card to-amber-500/5">
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500 to-orange-400" />
-        <CardContent className="pt-5">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15">
-              <AlertCircle className="h-4 w-4 text-warning" />
-            </div>
-            <p className="text-xs uppercase tracking-widest text-warning">Sorgenspieler</p>
-          </div>
-          <p className="text-sm font-medium">{concern.description}</p>
-          {concern.issues && (
-            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{concern.issues}</p>
-          )}
-          {concern.recommendation && (
-            <p className="text-xs text-primary mt-2 leading-relaxed">→ {concern.recommendation}</p>
-          )}
-        </CardContent>
-      </Card>
-    </motion.div>
+        ))}
+      </div>
+    </ReportBlock>
   );
 }

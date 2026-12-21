@@ -1,6 +1,7 @@
 import { guard, requireMatchAccess } from "../_shared/access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildRoster, cleanCards, rosterForAi } from "./cards.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,66 +35,40 @@ serve(async (req) => {
     const [statsRes, eventsRes, lineupRes] = await Promise.all([
       supabase
         .from("player_match_stats")
-        .select("*, players(name, position, number)")
+        .select("player_id, minutes_played, passes_completed, passes_total, duels_won, duels_total, goals, assists, players(name, position, number, tracking_consent_status)")
         .eq("match_id", match_id)
         .eq("team", "home")
         .eq("period", "full"),
-      supabase.from("match_events").select("*").eq("match_id", match_id).eq("team", "home"),
+      supabase.from("match_events").select("minute, event_type, player_id, player_name").eq("match_id", match_id).eq("team", "home"),
       supabase
         .from("match_lineups")
-        .select("*, players(name, position, number)")
+        .select("player_id, player_name, excluded_from_tracking, players(name, position, number, tracking_consent_status)")
         .eq("match_id", match_id)
         .eq("team", "home"),
     ]);
 
-    const stats = statsRes.data ?? [];
-    const events = eventsRes.data ?? [];
-    const lineup = lineupRes.data ?? [];
+    // Nur Spieler mit Einwilligung und Daten aus diesem Spiel; die KI bekommt Kürzel statt Namen und keine Laufwerte.
+    const { roster, withoutConsent } = buildRoster(statsRes.data ?? [], lineupRes.data ?? [], eventsRes.data ?? []);
 
-    if (!stats.length && !lineup.length) {
-      return new Response(JSON.stringify({ players: [] }), {
+    if (!roster.length) {
+      return new Response(JSON.stringify({ players: [], without_consent: withoutConsent, reason: withoutConsent > 0 ? "no_consent" : "no_data" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Compact roster for AI
-    const roster = stats.length
-      ? stats.map((s: any) => ({
-          name: s.players?.name ?? "Unbekannt",
-          position: s.players?.position ?? "—",
-          minutes: s.minutes_played ?? 0,
-          distance_km: s.corrected_distance_km ?? s.distance_km ?? 0,
-          top_speed: s.corrected_top_speed_kmh ?? s.top_speed_kmh ?? 0,
-          passes: `${s.passes_completed ?? 0}/${s.passes_total ?? 0}`,
-          duels_won: `${s.duels_won ?? 0}/${s.duels_total ?? 0}`,
-          goals: s.goals ?? 0,
-          assists: s.assists ?? 0,
-          rating: s.rating,
-          player_id: s.player_id,
-        }))
-      : lineup.map((l: any) => ({
-          name: l.players?.name ?? l.player_name ?? "Unbekannt",
-          position: l.players?.position ?? "—",
-          player_id: l.player_id,
-        }));
+    const systemPrompt = `Du bist Co-Trainer im Amateur- und Jugendfußball. Erstelle für jeden Spieler eine kurze Entwicklungskarte: bis zu 2 Stärken, bis zu 2 Entwicklungsfelder und 1 konkrete Übung.
+Regeln:
+- Nutze nur die gelieferten Daten. Erfinde nichts.
+- Belegminuten (evidence_minute) nur aus den Ereignissen genau dieses Spielers. Ohne passendes Ereignis keine Minute angeben.
+- Pässe und Zweikämpfe sind aus Spielfotos geschätzt, formuliere dazu vorsichtig.
+- Reichen die Daten für eine Aussage nicht, lass sie weg.
+- Keine Noten, keine Vergleiche zwischen Spielern, keine Laufwerte.
+- Ton: ermutigend und konkret, passend für Kinder und Jugendliche. Deutsch.`;
 
-    const eventsByPlayer: Record<string, any[]> = {};
-    events.forEach((e: any) => {
-      if (e.player_name) {
-        eventsByPlayer[e.player_name] = eventsByPlayer[e.player_name] || [];
-        eventsByPlayer[e.player_name].push({ min: e.minute, type: e.event_type });
-      }
-    });
+    const userPrompt = `SPIELER DIESES SPIELS (Kürzel statt Namen):
+${JSON.stringify(rosterForAi(roster), null, 2)}
 
-    const systemPrompt = `Du bist Trainer-Coach. Erstelle für jeden Spieler eine Entwicklungs-Karte: 2 Stärken (datenbasiert) + 2 Entwicklungsfelder + 1 konkrete Übungsempfehlung. Sei spezifisch, nutze Minuten-Belege.`;
-
-    const userPrompt = `KADER (Heim):
-${JSON.stringify(roster, null, 2)}
-
-EVENTS PRO SPIELER:
-${JSON.stringify(eventsByPlayer, null, 2)}
-
-Liefere für die Top 5 Spieler (nach Spielzeit oder Rating) je eine Karte.`;
+Liefere für jeden Spieler mit genug Daten eine Karte und verwende sein Kürzel als player_key.`;
 
     const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -122,12 +97,10 @@ Liefere für die Top 5 Spieler (nach Spielzeit oder Rating) je eine Karte.`;
                     items: {
                       type: "object",
                       properties: {
-                        player_name: { type: "string" },
-                        position: { type: "string" },
-                        rating: { type: "number" },
+                        player_key: { type: "string", enum: roster.map((r) => r.key) },
                         strengths: {
                           type: "array",
-                          minItems: 2,
+                          minItems: 1,
                           maxItems: 2,
                           items: {
                             type: "object",
@@ -140,7 +113,7 @@ Liefere für die Top 5 Spieler (nach Spielzeit oder Rating) je eine Karte.`;
                         },
                         development_areas: {
                           type: "array",
-                          minItems: 2,
+                          minItems: 1,
                           maxItems: 2,
                           items: {
                             type: "object",
@@ -153,7 +126,7 @@ Liefere für die Top 5 Spieler (nach Spielzeit oder Rating) je eine Karte.`;
                         },
                         recommended_drill: { type: "string" },
                       },
-                      required: ["player_name", "strengths", "development_areas", "recommended_drill"],
+                      required: ["player_key", "strengths", "development_areas", "recommended_drill"],
                     },
                   },
                 },
@@ -187,7 +160,7 @@ Liefere für die Top 5 Spieler (nach Spielzeit oder Rating) je eine Karte.`;
     if (!toolCall) throw new Error("Kein Tool-Call");
     const result = JSON.parse(toolCall.function.arguments);
 
-    return new Response(JSON.stringify(result), {
+    return new Response(JSON.stringify({ players: cleanCards(result, roster), without_consent: withoutConsent }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {

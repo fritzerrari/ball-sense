@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Film, Loader2, Sparkles, Square, Smartphone, Monitor, Copy, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
 
 interface Scene {
   type: "intro" | "scene" | "outro";
@@ -141,11 +140,9 @@ export default function HighlightReelGenerator({ matchId }: Props) {
         {storyboard && active && (
           <div className="space-y-3">
             <div className="flex justify-center">
-              <motion.div
+              <div
                 key={activeIdx}
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="relative overflow-hidden rounded-xl border-2 border-primary/30 bg-gradient-to-br from-emerald-950 to-teal-950"
+                className="relative overflow-hidden rounded-md border-2 border-primary/30"
                 style={{ width: fmt.w, height: fmt.h }}
               >
                 {storyboard.meta.club_logo && (
@@ -162,7 +159,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
                   </div>
                 )}
                 {active.type === "scene" && (
-                  <div className="absolute inset-0 flex flex-col justify-end p-3 bg-gradient-to-t from-black/80 via-black/20 to-transparent">
+                  <div className="absolute inset-0 flex flex-col justify-end p-3">
                     <p className="font-display font-bold text-white text-sm leading-tight">{active.caption}</p>
                     {active.player_name && (
                       <p className="text-xs text-success mt-1">{active.player_name}</p>
@@ -177,7 +174,7 @@ export default function HighlightReelGenerator({ matchId }: Props) {
                 <div className="absolute bottom-1 left-1 text-xs font-mono text-white/70">
                   {storyboard.meta.club_name}
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Timeline */}

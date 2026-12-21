@@ -75,7 +75,7 @@ Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht
 - [x] Vereinsimport antwortet ohne Anmeldung mit 401 statt 400
 - [x] Unsichere Bibliotheken aktualisiert (129 Tests grün); vier Hinweise zur Navigationsbibliothek bleiben, weil nur ein großer Versionssprung sie behebt
 - [x] Feinschliff Schritt 1: Startübersicht nach Login – doppelte Begrüßung entfernt, kompakte Schritt-Liste mit echtem Stand, Verknüpfung direkt von der Startseite (als Testnutzer am Rechner und Handy geprüft; nur der leere Erstzustand, nicht mit echten Spieldaten)
-- [ ] Feinschliff Schritt 2: Spielbericht
+- [x] Feinschliff Schritt 2: Spielbericht – sechs Reiter (Bericht, Taktik, Spieler, Gegner, Training, Presse), alle Abschnitte im Matchday-Stil, Gegner-Reiter stürzte mit KI-Hinweisen als Liste ab (behoben), Spielbericht-Pressetext war bei beendeten Spielen gesperrt (behoben), Spielerkarten nur mit Einwilligung und ohne Namen an die KI, Pressetexte ohne Notizen, Laufwerte und Noten (mit Testdaten am Handy geprüft, nicht mit echten Spielen)
 - [ ] Feinschliff Schritt 3: Aufnahme am Spielfeldrand
 - [ ] Feinschliff Schritt 4: öffentliche Startseite
 - [ ] Physischer 90-Minuten-Handytest und kompletter Spieltagsdurchlauf (nur mit echten Geräten möglich)

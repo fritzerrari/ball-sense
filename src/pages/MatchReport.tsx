@@ -2,12 +2,7 @@ import AppLayout from "@/components/AppLayout";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useState, useEffect, useMemo, useRef, lazy, Suspense, type ReactNode } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import {
-  ArrowLeft, Brain, Lightbulb, Target, Shield, Zap,
-  ClipboardList, AlertTriangle, TrendingUp, Calendar,
-  Loader2, RefreshCw, ChevronRight, Swords, Users, Dumbbell,
-  Download, Newspaper,
-} from "lucide-react";
+import { ArrowLeft, Brain, AlertTriangle, Loader2, RefreshCw, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +21,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useModuleAccess } from "@/hooks/use-module-access";
 import { useOpponentHistory } from "@/hooks/use-opponent-history";
-import { motion } from "framer-motion";
 
 // Cockpit components
-import MomentumTimeline from "@/components/MomentumTimeline";
 import TacticalGradeMatrix from "@/components/TacticalGradeMatrix";
 import RiskRadar from "@/components/RiskRadar";
 import PlayerSpotlight from "@/components/PlayerSpotlight";
@@ -37,12 +30,14 @@ import PlayerDevelopmentCards from "@/components/PlayerDevelopmentCards";
 import DecisionCockpit from "@/components/DecisionCockpit";
 import MatchContextBanner from "@/components/MatchContextBanner";
 import { LabsToolsSection } from "@/components/report/LabsToolsSection";
+import { ReportBlock } from "@/components/report/ReportBlock";
 import OpponentDNA from "@/components/OpponentDNA";
 import TrainingMicroCycle from "@/components/TrainingMicroCycle";
 import { ReportScoreboard } from "@/components/matchday/ReportScoreboard";
 import { ReportStory } from "@/components/matchday/ReportStory";
 import { MatchNumbersBoard } from "@/components/matchday/MatchNumbersBoard";
 import { MatchCoverageCard } from "@/components/matchday/MatchCoverageCard";
+import { CardMarker, ConfidenceTag } from "@/components/matchday/primitives";
 import { useClubHistory, useMatchNumbers } from "@/hooks/use-match-engine";
 import { compareToAverage } from "@/lib/engine/match-engine";
 import ChanceQualityPanel from "@/components/ChanceQualityPanel";
@@ -52,10 +47,7 @@ import SetPieceBreakdown from "@/components/SetPieceBreakdown";
 import PressReleaseGenerator from "@/components/PressReleaseGenerator";
 
 // Lazy-loaded analysis components
-const CoachingCockpit = lazy(() => import("@/components/CoachingCockpit"));
 const HighlightGallery = lazy(() => import("@/components/HighlightGallery"));
-const TacticalAIChat = lazy(() => import("@/components/TacticalAIChat"));
-const HighlightStory = lazy(() => import("@/components/HighlightStory"));
 const TransitionAnalysis = lazy(() => import("@/components/TransitionAnalysis"));
 const FormationTimeline = lazy(() => import("@/components/FormationTimeline"));
 const OpponentScoutReport = lazy(() => import("@/components/OpponentScoutReport"));
@@ -64,19 +56,78 @@ const CameraRemotePanel = lazy(() => import("@/components/CameraRemotePanel"));
 const CameraCoverageTimeline = lazy(() => import("@/components/CameraCoverageTimeline"));
 const CameraCoverageMap = lazy(() => import("@/components/CameraCoverageMap"));
 
-const CATEGORY_ICONS: Record<string, typeof Target> = {
-  offense: Target,
-  defense: Shield,
-  transition: Zap,
-  set_piece: TrendingUp,
-  general: Lightbulb,
+/** Reiter im Spielbericht: der ganze Text zuerst, dann die Details. */
+const REPORT_TABS = [
+  { value: "overview", label: "Bericht" },
+  { value: "tactics", label: "Taktik" },
+  { value: "players", label: "Spieler" },
+  { value: "opponent", label: "Gegner" },
+  { value: "training", label: "Training" },
+  { value: "press", label: "Presse" },
+] as const;
+
+const INSIGHT_CATEGORY: Record<string, string> = {
+  offense: "Angriff",
+  defense: "Abwehr",
+  transition: "Umschalten",
+  set_piece: "Standards",
+  general: "Allgemein",
 };
 
-const CONFIDENCE_STYLES: Record<string, { bg: string; text: string; label: string; reason: string }> = {
-  high: { bg: "bg-emerald-500/10", text: "text-success", label: "Belastbar", reason: "Hohe Datendichte und konsistente Muster erkannt" },
-  medium: { bg: "bg-amber-500/10", text: "text-warning", label: "Eingeschränkt", reason: "Teilweise Datenlücken, Muster plausibel aber nicht eindeutig" },
-  estimated: { bg: "bg-orange-500/10", text: "text-warning", label: "Geschätzt", reason: "Wenig Datenpunkte, KI-Hochrechnung auf Basis verfügbarer Frames" },
-};
+/** Erkenntnisse mit hoher Wirkung zuerst, sonst in der Reihenfolge der KI. */
+function sortInsights<T extends { content: string; sort_order: number }>(list: T[]): T[] {
+  const impact = (x: T) => {
+    const v = parseJson(x.content)?.impact_score;
+    return typeof v === "number" ? v : 0;
+  };
+  return [...list].sort((a, b) => impact(b) - impact(a) || a.sort_order - b.sort_order);
+}
+
+const ZONE_LABEL: Record<string, string> = { left: "links", right: "rechts", center: "Zentrum", centre: "Zentrum", middle: "Zentrum" };
+
+/** Chancen und Gefahrenzonen aus der Fotoauswertung, wenn keine Chancenqualität aus Ereignissen vorliegt. */
+function ChancesFallback({
+  chances,
+  dangerZones,
+}: {
+  chances?: { home_chances?: number; away_chances?: number; pattern_notes?: string } | null;
+  dangerZones?: { home_attack_zones?: string[]; home_vulnerable_zones?: string[] } | null;
+}) {
+  const attack = (dangerZones?.home_attack_zones ?? []).map((z) => ZONE_LABEL[z] ?? z);
+  const vulnerable = (dangerZones?.home_vulnerable_zones ?? []).map((z) => ZONE_LABEL[z] ?? z);
+  if (!chances && attack.length === 0 && vulnerable.length === 0) return null;
+  return (
+    <ReportBlock title={chances ? "Chancen und gefährliche Zonen" : "Gefährliche Zonen"} note="Aus den Spielfotos geschätzt.">
+      <dl className="grid divide-y divide-border overflow-hidden rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        {chances && (
+          <div className="px-4 py-3">
+            <dt className="text-sm text-muted-foreground">Torchancen</dt>
+            <dd className="font-display text-3xl font-bold tabular-nums">
+              {chances.home_chances ?? "–"}:{chances.away_chances ?? "–"}
+            </dd>
+            {chances.pattern_notes && <dd className="mt-1 text-sm text-muted-foreground">{chances.pattern_notes}</dd>}
+          </div>
+        )}
+        {(attack.length > 0 || vulnerable.length > 0) && (
+          <div className="px-4 py-3">
+            {attack.length > 0 && (
+              <>
+                <dt className="text-sm text-muted-foreground">Eure Angriffe kamen über</dt>
+                <dd className="text-[15px] font-medium">{attack.join(", ")}</dd>
+              </>
+            )}
+            {vulnerable.length > 0 && (
+              <>
+                <dt className="mt-2 text-sm text-muted-foreground">Verwundbar</dt>
+                <dd className="text-[15px] font-medium">{vulnerable.join(", ")}</dd>
+              </>
+            )}
+          </div>
+        )}
+      </dl>
+    </ReportBlock>
+  );
+}
 
 interface ReportSection {
   id: string;
@@ -154,12 +205,14 @@ export default function MatchReport() {
   const [training, setTraining] = useState<TrainingRec[]>([]);
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult[]>([]);
   const [job, setJob] = useState<AnalysisJob | null>(null);
-  const [loadingReport, setLoadingReport] = useState(true);
+  const [, setLoadingReport] = useState(true);
   const [reprocessing, setReprocessing] = useState(false);
-  const VALID_TABS = ["cockpit", "overview", "tactics", "players", "opponent", "training", "press"] as const;
+  const VALID_TABS = ["overview", "tactics", "players", "opponent", "training", "press"] as const;
   const [activeTab, setActiveTab] = useState(() => {
     const t = searchParams.get("tab");
-    return t && (VALID_TABS as readonly string[]).includes(t) ? t : "cockpit";
+    // Alte Links auf "cockpit" landen bei Taktik, dort steht der Abgleich mit dem Plan.
+    if (t === "cockpit") return "tactics";
+    return t && (VALID_TABS as readonly string[]).includes(t) ? t : "overview";
   });
 
   // Aus den Story-Karten: Reiter wählen und dorthin scrollen.
@@ -183,9 +236,9 @@ export default function MatchReport() {
   useEffect(() => {
     const current = searchParams.get("tab");
     if (current === activeTab) return;
-    if (activeTab === "cockpit" && !current) return;
+    if (activeTab === "overview" && !current) return;
     const next = new URLSearchParams(searchParams);
-    if (activeTab === "cockpit") next.delete("tab"); else next.set("tab", activeTab);
+    if (activeTab === "overview") next.delete("tab"); else next.set("tab", activeTab);
     setSearchParams(next, { replace: true });
   }, [activeTab, searchParams, setSearchParams]);
 
@@ -330,11 +383,8 @@ export default function MatchReport() {
   const framePositions = analysisResults.find(r => r.result_type === "frame_positions");
   // Ehrliche Abdeckung je Viertelstunde (Helfer-Paket); ältere Analysen haben sie nicht.
   const coverageResult = analysisResults.find(r => r.result_type === "coverage");
-  const pressingData = analysisResults.find(r => r.result_type === "pressing_data");
   const transitions = analysisResults.find(r => r.result_type === "transitions");
-  const passDirections = analysisResults.find(r => r.result_type === "pass_directions");
   const formationTimeline = analysisResults.find(r => r.result_type === "formation_timeline");
-  const teamSizeDetected = analysisResults.find(r => r.result_type === "team_size_detected")?.data;
 
   const isProcessing = !!job?.status && !TERMINAL_JOB_STATUSES.includes(job.status as typeof TERMINAL_JOB_STATUSES[number]);
   const hasReport = sections.length > 0;
@@ -516,483 +566,203 @@ export default function MatchReport() {
               </Safe>
             )}
 
-            {/* TAB NAVIGATION */}
+            {/* REITER: der ganze Bericht und die Details, logisch gruppiert */}
             <div ref={tabsRef} className="scroll-mt-20 pt-2">
-              <h2 className="mb-3 font-display text-2xl font-semibold">Alle Details</h2>
+              <h2 className="font-display text-2xl font-semibold">Alle Details</h2>
             </div>
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-              <TabsList className="w-full grid grid-cols-3 sm:grid-cols-7 h-auto sm:h-11">
-                <TabsTrigger value="cockpit" className="gap-1.5 text-xs sm:text-sm">
-                  <Brain className="h-3.5 w-3.5 hidden sm:block" />
-                  Cockpit
-                </TabsTrigger>
-                <TabsTrigger value="overview" className="gap-1.5 text-xs sm:text-sm">
-                  <Lightbulb className="h-3.5 w-3.5 hidden sm:block" />
-                  Übersicht
-                </TabsTrigger>
-                <TabsTrigger value="tactics" className="gap-1.5 text-xs sm:text-sm">
-                  <Swords className="h-3.5 w-3.5 hidden sm:block" />
-                  Taktik
-                </TabsTrigger>
-                <TabsTrigger value="players" className="gap-1.5 text-xs sm:text-sm">
-                  <Users className="h-3.5 w-3.5 hidden sm:block" />
-                  Spieler
-                </TabsTrigger>
-                <TabsTrigger value="opponent" className="gap-1.5 text-xs sm:text-sm">
-                  <Shield className="h-3.5 w-3.5 hidden sm:block" />
-                  Gegner
-                </TabsTrigger>
-                <TabsTrigger value="training" className="gap-1.5 text-xs sm:text-sm">
-                  <Dumbbell className="h-3.5 w-3.5 hidden sm:block" />
-                  Training
-                </TabsTrigger>
-                <TabsTrigger value="press" className="gap-1.5 text-xs sm:text-sm">
-                  <Newspaper className="h-3.5 w-3.5 hidden sm:block" />
-                  Presse
-                </TabsTrigger>
-              </TabsList>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+              <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+                <TabsList className="inline-flex h-auto w-max gap-1 rounded-md border border-border bg-card p-1">
+                  {REPORT_TABS.map((t) => (
+                    <TabsTrigger
+                      key={t.value}
+                      value={t.value}
+                      className="h-11 rounded-[4px] px-4 text-sm font-medium text-muted-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
+                    >
+                      {t.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
 
-              {/* ═══ COCKPIT TAB — Decision-First ═══ */}
-              <TabsContent value="cockpit" className="space-y-4">
-                {id && <Safe label="Entscheidungs-Cockpit"><DecisionCockpit matchId={id} onJumpToTab={handleJumpToTab} /></Safe>}
-                {id && <Safe label="Spielkontext"><MatchContextBanner matchId={id} /></Safe>}
-                {/* Labs: KI-Werkzeuge in Erprobung, eingeklappt und erst beim Öffnen geladen. */}
-                {id && <LabsToolsSection matchId={id} />}
-              </TabsContent>
+              {/* ═══ BERICHT: der vollständige Text der KI ═══ */}
+              <TabsContent value="overview" className="space-y-6">
+                <Safe label="Bericht">
+                  {summary && (
+                    <ReportBlock title="Zusammenfassung" confidence={summary.confidence}>
+                      <p className="whitespace-pre-line text-[15px] leading-relaxed">{summary.content}</p>
+                    </ReportBlock>
+                  )}
 
+                  {insights.length > 0 && (
+                    <ReportBlock title="Alle Erkenntnisse" note={`${insights.length} ${insights.length === 1 ? "Erkenntnis" : "Erkenntnisse"} der KI, die wichtigsten zuerst.`}>
+                      <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                        {sortInsights(insights).map((ins) => {
+                          const parsed = parseJson(ins.content);
+                          const description = typeof parsed?.description === "string" ? parsed.description : ins.content;
+                          const category = typeof parsed?.category === "string" ? INSIGHT_CATEGORY[parsed.category] : null;
+                          return (
+                            <li key={ins.id} className="px-4 py-3">
+                              {category && <p className="text-sm text-muted-foreground">{category}</p>}
+                              <p className="font-display text-xl font-semibold leading-tight">{ins.title}</p>
+                              <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{description}</p>
+                              <ConfidenceTag confidence={ins.confidence} className="mt-2" />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </ReportBlock>
+                  )}
 
-              {/* ═══ OVERVIEW TAB ═══ */}
-              <TabsContent value="overview" className="space-y-4">
-                <Safe label="Übersicht">
-                {/* Analysis Quality */}
-                {(() => {
-                  const totalSections = sections.length;
-                  const highConf = sections.filter(s => s.confidence === "high").length;
-                  const qualityPct = totalSections > 0 ? Math.round((highConf / totalSections) * 100) : 0;
-                  const qualityLabel = qualityPct >= 80 ? "Sehr gut" : qualityPct >= 60 ? "Gut" : qualityPct >= 40 ? "Ausreichend" : "Eingeschränkt";
-                  const qualityColor = qualityPct >= 80 ? "text-success" : qualityPct >= 60 ? "text-primary" : qualityPct >= 40 ? "text-warning" : "text-warning";
-                  return (
-                    <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <Shield className="h-4 w-4 text-primary" />
-                        <span className="text-xs font-medium text-muted-foreground">Analyse-Qualität</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className={`text-sm font-bold font-display ${qualityColor}`}>{qualityPct}% {qualityLabel}</span>
-                        <span className="text-xs text-muted-foreground">{highConf}/{totalSections} belastbar</span>
-                      </div>
-                    </div>
-                  );
-                })()}
+                  {riskMatrix && <RiskRadar risks={riskMatrix} />}
 
-                {/* Executive Summary */}
-                {summary && (
-                  <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                    <Card className="relative overflow-hidden border-border/50 bg-card/80 backdrop-blur-sm">
-                      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary to-primary/50" />
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Brain className="h-5 w-5 text-primary" />
-                          <h2 className="font-semibold font-display text-lg">Zusammenfassung</h2>
-                        </div>
-                        <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-line">{summary.content}</p>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                )}
+                  {coaching && (
+                    <ReportBlock title="Schlussfolgerungen für den Trainer" confidence={coaching.confidence}>
+                      <p className="whitespace-pre-line text-[15px] leading-relaxed">{coaching.content}</p>
+                    </ReportBlock>
+                  )}
 
-                {/* Tactical Grades — nur als Fallback wenn kein Blueprint vorhanden */}
-                {tacticalGrades && !tacticalBlueprint && <TacticalGradeMatrix grades={tacticalGrades} />}
-
-                {/* Momentum Timeline */}
-                {momentumData && <MomentumTimeline data={momentumData} />}
-
-                {/* Key Insights */}
-                {insights.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Lightbulb className="h-5 w-5 text-primary" />
-                      <h2 className="font-semibold font-display">Coaching-Insights</h2>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {insights.map((ins, idx) => {
-                        const parsed = parseJson(ins.content);
-                        const description = parsed?.description ?? ins.content;
-                        const impactScore = parsed?.impact_score;
-                        const category = parsed?.category;
-                        const Icon = CATEGORY_ICONS[category] ?? Lightbulb;
-                        const conf = CONFIDENCE_STYLES[ins.confidence] ?? CONFIDENCE_STYLES.medium;
-                        return (
-                          <motion.div
-                            key={ins.id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1 + idx * 0.05 }}
-                          >
-                            <Card className="relative overflow-hidden border-border/50 bg-card/80 backdrop-blur-sm h-full">
-                              <CardContent className="pt-5">
-                                <div className="flex items-start gap-3">
-                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                                    <Icon className="h-4 w-4 text-primary" />
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2">
-                                      <h3 className="font-medium text-sm flex-1">{ins.title}</h3>
-                                      {typeof impactScore === "number" && (
-                                        <span className={`text-xs font-bold font-display ${
-                                          impactScore >= 8 ? "text-success" : impactScore >= 5 ? "text-warning" : "text-muted-foreground"
-                                        }`}>
-                                          {impactScore}/10
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{description}</p>
-                                    <Badge variant="outline" className={`mt-2 text-xs ${conf.bg} ${conf.text} border-0 cursor-help`} title={conf.reason}>
-                                      {conf.label}
-                                    </Badge>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          </motion.div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Risk Matrix */}
-                {riskMatrix && <RiskRadar risks={riskMatrix} />}
-
-                {/* Chance Quality (Event-basiert, ersetzt alte Chancen-Box wenn vorhanden) */}
-                {chanceQuality ? (
-                  <ChanceQualityPanel
-                    data={chanceQuality}
-                    homeName={clubName ?? "Heim"}
-                    awayName={match.away_club_name ?? "Gast"}
-                  />
-                ) : (
-                  /* Fallback: Danger Zones + altes Chancen-Layout */
-                  (dangerZones || chances) && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {dangerZones && (
-                        <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
-                          <CardContent className="pt-5">
-                            <div className="flex items-center gap-2 mb-3">
-                              <AlertTriangle className="h-4 w-4 text-warning" />
-                              <h3 className="font-medium text-sm">Gefährdungszonen</h3>
-                            </div>
-                            <div className="space-y-2">
-                              <div>
-                                <p className="text-xs uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
-                                <div className="flex gap-1.5 mt-1">
-                                  {(dangerZones.data?.home_attack_zones ?? []).map((z: string) => (
-                                    <Badge key={z} variant="secondary" className="capitalize">{z === "left" ? "Links" : z === "right" ? "Rechts" : "Zentrum"}</Badge>
-                                  ))}
-                                </div>
-                              </div>
-                              {dangerZones.data?.home_vulnerable_zones?.length > 0 && (
-                                <div>
-                                  <p className="text-xs uppercase tracking-widest text-muted-foreground mt-2">Verwundbar</p>
-                                  <div className="flex gap-1.5 mt-1">
-                                    {dangerZones.data.home_vulnerable_zones.map((z: string) => (
-                                      <Badge key={z} variant="outline" className="text-warning border-amber-500/30">{z}</Badge>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </CardContent>
-                        </Card>
-                      )}
-                      {chances && (
-                        <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
-                          <CardContent className="pt-5">
-                            <div className="flex items-center gap-2 mb-3">
-                              <Target className="h-4 w-4 text-primary" />
-                              <h3 className="font-medium text-sm">Chancen & Abschlüsse</h3>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="rounded-lg bg-muted/30 p-2.5 text-center">
-                                <p className="text-2xl font-bold font-display">{chances.data?.home_chances ?? "?"}</p>
-                                <p className="text-xs text-muted-foreground uppercase">Heim</p>
-                              </div>
-                              <div className="rounded-lg bg-muted/30 p-2.5 text-center">
-                                <p className="text-2xl font-bold font-display">{chances.data?.away_chances ?? "?"}</p>
-                                <p className="text-xs text-muted-foreground uppercase">Gast</p>
-                              </div>
-                            </div>
-                            {chances.data?.pattern_notes && (
-                              <p className="text-xs text-muted-foreground mt-3">{chances.data.pattern_notes}</p>
-                            )}
-                          </CardContent>
-                        </Card>
-                      )}
-                    </div>
-                  )
-                )}
-
-                {/* Danger Zones zusätzlich, wenn ChanceQuality vorhanden ist */}
-                {chanceQuality && dangerZones && (
-                  <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
-                    <CardContent className="pt-5">
-                      <div className="flex items-center gap-2 mb-3">
-                        <AlertTriangle className="h-4 w-4 text-warning" />
-                        <h3 className="font-medium text-sm">Gefährdungszonen</h3>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <p className="text-xs uppercase tracking-widest text-muted-foreground">Eigene Angriffe</p>
-                          <div className="flex gap-1.5 mt-1 flex-wrap">
-                            {(dangerZones.data?.home_attack_zones ?? []).map((z: string) => (
-                              <Badge key={z} variant="secondary" className="capitalize">{z === "left" ? "Links" : z === "right" ? "Rechts" : "Zentrum"}</Badge>
-                            ))}
-                          </div>
-                        </div>
-                        {dangerZones.data?.home_vulnerable_zones?.length > 0 && (
-                          <div>
-                            <p className="text-xs uppercase tracking-widest text-muted-foreground">Verwundbar</p>
-                            <div className="flex gap-1.5 mt-1 flex-wrap">
-                              {dangerZones.data.home_vulnerable_zones.map((z: string) => (
-                                <Badge key={z} variant="outline" className="text-warning border-amber-500/30">{z}</Badge>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Coaching Conclusions */}
-                {coaching && (
-                  <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
-                    <CardContent className="pt-6">
-                      <div className="flex items-center gap-2 mb-3">
-                        <ClipboardList className="h-5 w-5 text-primary" />
-                        <h2 className="font-semibold font-display">Coaching-Schlussfolgerungen</h2>
-                      </div>
-                      <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-line">{coaching.content}</p>
-                    </CardContent>
-                  </Card>
-                )}
+                  {!summary && insights.length === 0 && !coaching && (
+                    <p className="rounded-md border border-dashed border-border p-4 text-[15px] text-muted-foreground">Für dieses Spiel gibt es noch keinen schriftlichen Bericht.</p>
+                  )}
                 </Safe>
               </TabsContent>
 
-              {/* ═══ TACTICS TAB — neu konzipiert ═══ */}
-              <TabsContent value="tactics" className="space-y-4">
+              {/* ═══ TAKTIK: Plan, Spielbild, Chancen, Standards, nächste Grundordnung ═══ */}
+              <TabsContent value="tactics" className="space-y-6">
                 <Safe label="Taktik">
-                {/* 1. Tactical Blueprint — die wichtigste Erkenntnis zuerst */}
-                {tacticalBlueprint && Array.isArray(tacticalBlueprint) && (
-                  <TacticalBlueprintBoard blocks={tacticalBlueprint} />
-                )}
+                  {id && <DecisionCockpit matchId={id} onJumpToTab={handleJumpToTab} />}
 
-                {/* 2. Shape Recommendation für nächstes Match */}
-                {shapeRecommendation && <ShapeRecommendationCard data={shapeRecommendation} />}
+                  {tacticalBlueprint && Array.isArray(tacticalBlueprint) && <TacticalBlueprintBoard blocks={tacticalBlueprint} />}
 
-                {/* 3. Set Pieces */}
-                {setPieceBreakdown && (
-                  <SetPieceBreakdown
-                    data={setPieceBreakdown}
-                    homeName={clubName ?? "Heim"}
-                    awayName={match.away_club_name ?? "Gast"}
-                  />
-                )}
+                  {chanceQuality ? (
+                    <ChanceQualityPanel data={chanceQuality} homeName={clubName ?? "Wir"} awayName={match.away_club_name ?? "Gegner"} />
+                  ) : (
+                    (chances || dangerZones) && <ChancesFallback chances={chances?.data} dangerZones={dangerZones?.data} />
+                  )}
+                  {chanceQuality && dangerZones && <ChancesFallback dangerZones={dangerZones.data} />}
 
-                {/* 4. Tactical Grades (Schulnoten als sekundäre Sicht, klein) */}
-                {tacticalGrades && (
-                  <details className="group">
-                    <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 px-1 py-2">
-                      <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-                      Klassische Bewertungs-Matrix anzeigen
-                    </summary>
-                    <div className="mt-2">
-                      <TacticalGradeMatrix grades={tacticalGrades} />
-                    </div>
-                  </details>
-                )}
+                  {setPieceBreakdown && (
+                    <SetPieceBreakdown data={setPieceBreakdown} homeName={clubName ?? "Wir"} awayName={match.away_club_name ?? "Gegner"} />
+                  )}
 
-                {/* 5. KI-Gamechanger + Visualisierungen */}
-                <div className="flex items-center gap-2 pt-2">
-                  <div className="h-px flex-1 bg-border/50" />
-                  <span className="text-xs uppercase tracking-widest text-muted-foreground">KI-Gamechanger</span>
-                  <div className="h-px flex-1 bg-border/50" />
-                </div>
+                  {shapeRecommendation && <ShapeRecommendationCard data={shapeRecommendation} />}
 
-                {id && (
-                  <Suspense fallback={<SkeletonCard count={1} />}>
-                    <CoachingCockpit
-                      matchId={id}
-                      defaultMoment={FINISHED_MATCH_STATUSES.includes(match?.status ?? "") ? "fulltime" : "halftime"}
-                    />
-                  </Suspense>
-                )}
-
-                {id && (
-                  <div className="grid gap-4 lg:grid-cols-2">
+                  {formationTimeline?.data?.length > 0 && (
                     <Suspense fallback={<SkeletonCard count={1} />}>
-                      <TacticalAIChat matchId={id} />
+                      <FormationTimeline data={formationTimeline.data} />
                     </Suspense>
+                  )}
+                  {transitions?.data?.length > 0 && (
                     <Suspense fallback={<SkeletonCard count={1} />}>
-                      <HighlightStory matchId={id} />
+                      <TransitionAnalysis data={transitions.data} intervalSec={framePositions?.data?.interval_sec ?? 30} />
                     </Suspense>
-                  </div>
-                )}
+                  )}
 
-                {(hasHighlights || transitions?.data?.length > 0 || formationTimeline?.data?.length > 0) && (
-                  <>
-                    <div className="flex items-center gap-2 pt-2">
-                      <div className="h-px flex-1 bg-border/50" />
-                      <span className="text-xs uppercase tracking-widest text-muted-foreground">Visuelle Analysen</span>
-                      <div className="h-px flex-1 bg-border/50" />
-                    </div>
-                    {hasHighlights && id && (
-                      <Suspense fallback={<SkeletonCard count={1} />}>
-                        <HighlightGallery matchId={id} />
-                      </Suspense>
-                    )}
-                    {transitions?.data?.length > 0 && (
-                      <Suspense fallback={<SkeletonCard count={1} />}>
-                        <TransitionAnalysis data={transitions.data} intervalSec={framePositions?.data?.interval_sec ?? 30} />
-                      </Suspense>
-                    )}
-                    {formationTimeline?.data?.length > 0 && (
-                      <Suspense fallback={<SkeletonCard count={1} />}>
-                        <FormationTimeline data={formationTimeline.data} />
-                      </Suspense>
-                    )}
-                  </>
-                )}
+                  {hasHighlights && id && (
+                    <Suspense fallback={<SkeletonCard count={1} />}>
+                      <HighlightGallery matchId={id} />
+                    </Suspense>
+                  )}
 
-                {!tacticalBlueprint && !shapeRecommendation && !setPieceBreakdown && !tacticalGrades && !framePositions && !transitions && !formationTimeline && (
-                  <div className="py-12 text-center text-muted-foreground text-sm">
-                    Keine taktischen Daten verfügbar. Starte eine neue Analyse.
-                  </div>
-                )}
+                  {id && <MatchContextBanner matchId={id} />}
+
+                  {tacticalGrades && (
+                    <details className="group rounded-md border border-border bg-card">
+                      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium">
+                        Noten je Spielbereich
+                        <span aria-hidden="true" className="text-muted-foreground transition-transform group-open:rotate-90">›</span>
+                      </summary>
+                      <div className="border-t border-border p-4">
+                        <TacticalGradeMatrix grades={tacticalGrades} />
+                      </div>
+                    </details>
+                  )}
                 </Safe>
               </TabsContent>
 
-              {/* ═══ PLAYERS TAB ═══ */}
-              <TabsContent value="players" className="space-y-4">
+              {/* ═══ SPIELER ═══ */}
+              <TabsContent value="players" className="space-y-6">
                 <Safe label="Spieler">
-                {/* AI Player Development Cards (neu, datenbasiert pro Spieler) */}
-                {id && <PlayerDevelopmentCards matchId={id} />}
-
-                {/* Player Spotlight (MVP/Sorgenspieler) — bleibt als Schnell-Übersicht */}
-                {playerSpotlight?.mvp && playerSpotlight?.concern && (
-                  <PlayerSpotlight mvp={playerSpotlight.mvp} concern={playerSpotlight.concern} />
-                )}
-
-                {/* Kein "Ermüdungs-Indikator": Fotos im Abstand von 15–60 s zeigen keine Ermüdung. */}
+                  {id && <PlayerDevelopmentCards matchId={id} />}
+                  {(playerSpotlight?.mvp || playerSpotlight?.concern) && <PlayerSpotlight mvp={playerSpotlight.mvp} concern={playerSpotlight.concern} />}
                 </Safe>
               </TabsContent>
 
-              {/* ═══ OPPONENT TAB ═══ */}
-              <TabsContent value="opponent" className="space-y-4">
+              {/* ═══ GEGNER ═══ */}
+              <TabsContent value="opponent" className="space-y-6">
                 <Safe label="Gegner">
-                {/* Opponent DNA */}
-                {opponentDna && (
-                  <OpponentDNA dna={opponentDna} actions={nextMatchActions ?? undefined} />
-                )}
-
-                {/* Opponent Scouting */}
-                {opponentScouting && (() => {
-                  try {
-                    const scoutData = JSON.parse(opponentScouting.content);
-                    return (
-                      <Suspense fallback={<SkeletonCard count={1} />}>
-                        <OpponentScoutReport data={scoutData} />
-                      </Suspense>
-                    );
-                  } catch { return null; }
-                })()}
-
-                {/* Opponent History */}
-                {opponentProfile && opponentProfile.matchCount >= 1 && (
-                  <Suspense fallback={<SkeletonCard count={1} />}>
-                    <OpponentHistoryProfile profile={opponentProfile} />
-                  </Suspense>
-                )}
-
-                {!opponentDna && !opponentScouting && !opponentProfile && (
-                  <div className="py-12 text-center text-muted-foreground text-sm">
-                    Keine Gegner-Daten verfügbar.
-                  </div>
-                )}
+                  {opponentDna && <OpponentDNA dna={opponentDna} actions={nextMatchActions ?? undefined} />}
+                  {opponentScouting &&
+                    (() => {
+                      const scoutData = parseJson(opponentScouting.content);
+                      return scoutData ? (
+                        <Suspense fallback={<SkeletonCard count={1} />}>
+                          <OpponentScoutReport data={scoutData} />
+                        </Suspense>
+                      ) : null;
+                    })()}
+                  {opponentProfile && opponentProfile.matchCount >= 1 && (
+                    <Suspense fallback={<SkeletonCard count={1} />}>
+                      <OpponentHistoryProfile profile={opponentProfile} />
+                    </Suspense>
+                  )}
+                  {!opponentDna && !opponentScouting && !opponentProfile && (
+                    <p className="rounded-md border border-dashed border-border p-4 text-[15px] text-muted-foreground">Zu diesem Gegner gibt es noch keine Auswertung.</p>
+                  )}
                 </Safe>
               </TabsContent>
 
-              {/* ═══ TRAINING TAB ═══ */}
-              <TabsContent value="training" className="space-y-4">
+              {/* ═══ TRAINING ═══ */}
+              <TabsContent value="training" className="space-y-6">
                 <Safe label="Training">
-                {/* Training Micro-Cycle */}
-                {trainingMicroCycle && <TrainingMicroCycle sessions={trainingMicroCycle} />}
-
-                {/* Legacy Training Recommendations */}
-                {training.length > 0 && !trainingMicroCycle && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-primary" />
-                      <h2 className="font-semibold font-display">Trainingsempfehlungen</h2>
-                    </div>
-                    {training.map((rec) => {
-                      const Icon = CATEGORY_ICONS[rec.category] ?? Zap;
-                      return (
-                        <Card key={rec.id} className="border-border/50 bg-card/80 backdrop-blur-sm">
-                          <CardContent className="pt-5">
-                            <div className="flex items-start gap-3">
-                              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${rec.priority === 1 ? "bg-primary/15" : "bg-muted"}`}>
-                                <Icon className={`h-4 w-4 ${rec.priority === 1 ? "text-primary" : "text-muted-foreground"}`} />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <h3 className="font-medium text-sm">{rec.title}</h3>
-                                  {rec.priority === 1 && (
-                                    <Badge className="bg-primary/10 text-primary border-0 text-xs">Priorität</Badge>
-                                  )}
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{rec.description}</p>
-                                {rec.linked_pattern && (
-                                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                                    <ChevronRight className="h-3 w-3" />
-                                    Basiert auf: {rec.linked_pattern}
-                                  </p>
-                                )}
-                              </div>
+                  {trainingMicroCycle && <TrainingMicroCycle sessions={trainingMicroCycle} />}
+                  {training.length > 0 && !trainingMicroCycle && (
+                    <ReportBlock title="Vorschläge fürs Training" note="Aus den Baustellen dieses Spiels abgeleitet.">
+                      <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                        {training.map((rec) => (
+                          <li key={rec.id} className="flex gap-3 px-4 py-3">
+                            {rec.priority === 1 ? <CardMarker level="yellow" className="mt-1" /> : <span aria-hidden="true" className="w-3 shrink-0" />}
+                            <div className="min-w-0">
+                              <p className="font-display text-xl font-semibold leading-tight">
+                                {rec.title}
+                                {rec.priority === 1 && <span className="ml-2 font-sans text-sm font-medium text-muted-foreground">zuerst</span>}
+                              </p>
+                              <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{rec.description}</p>
+                              {rec.linked_pattern && <p className="mt-1 text-sm text-muted-foreground">Grund: {rec.linked_pattern}</p>}
                             </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {!trainingMicroCycle && training.length === 0 && (
-                  <div className="py-12 text-center text-muted-foreground text-sm">
-                    Keine Trainingsempfehlungen verfügbar.
-                  </div>
-                )}
+                          </li>
+                        ))}
+                      </ul>
+                    </ReportBlock>
+                  )}
+                  {!trainingMicroCycle && training.length === 0 && (
+                    <p className="rounded-md border border-dashed border-border p-4 text-[15px] text-muted-foreground">Für dieses Spiel gibt es noch keine Trainingsvorschläge.</p>
+                  )}
                 </Safe>
               </TabsContent>
 
-              {/* ═══ PRESS TAB — Vor- & Nachbericht ═══ */}
-              <TabsContent value="press" className="space-y-4">
+              {/* ═══ PRESSE: Vor- und Nachbericht ═══ */}
+              <TabsContent value="press" className="space-y-6">
                 <Safe label="Presse">
-                {id && (
-                  <PressReleaseGenerator
-                    matchId={id}
-                    matchStatus={match?.status ?? "setup"}
-                    homeTeam={(match as any)?.home_club?.name}
-                    awayTeam={match?.away_club_name ?? undefined}
-                  />
-                )}
+                  {id && (
+                    <PressReleaseGenerator
+                      matchId={id}
+                      finished={FINISHED_MATCH_STATUSES.includes(match?.status ?? "")}
+                      homeTeam={clubName ?? undefined}
+                      awayTeam={match?.away_club_name ?? undefined}
+                    />
+                  )}
                 </Safe>
               </TabsContent>
             </Tabs>
 
+            {/* Labs: KI-Werkzeuge in Erprobung, eingeklappt und erst beim Öffnen geladen. */}
+            {id && <LabsToolsSection matchId={id} finished={FINISHED_MATCH_STATUSES.includes(match?.status ?? "")} />}
+
             {/* Confidence disclaimer */}
-            <div className="rounded-xl border border-border/50 bg-muted/20 p-4 text-center">
-              <p className="text-xs text-muted-foreground">
+            <div className="border-t border-border pt-4">
+              <p className="max-w-prose text-sm text-muted-foreground">
                 Diese Analyse beruht auf euren Einträgen und der KI-Auswertung von Spielfotos. Sie ist eine Hilfe fürs Coaching, kein exakter Messwert. Vertraue auch deinem eigenen Blick als Trainer.
               </p>
             </div>
