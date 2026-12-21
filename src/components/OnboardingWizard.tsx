@@ -1,21 +1,20 @@
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/components/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, ArrowRight, ArrowLeft, Trophy, Users, Video, CheckCircle2, Star, Sparkles } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Loader2, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 const VIKTORIA_URL = "https://www.fussball.de/verein/sv-viktoria-aschaffenburg-bayern/-/id/00ES8GNLE000000MVV0AG08LVUPGND5I";
 
-export function OnboardingWizard() {
+/** Mannschaft mit fussball.de verknüpfen: Adresse einfügen, Mannschaft wählen, fertig. */
+export function OnboardingWizard({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { user, clubId, clubName } = useAuth();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [clubUrl, setClubUrl] = useState("");
   const [importing, setImporting] = useState(false);
@@ -23,42 +22,31 @@ export function OnboardingWizard() {
   const [chosenTeamId, setChosenTeamId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user || !clubId) return;
-    (async () => {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed_at")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (!profile?.onboarding_completed_at) {
-        // pre-fill viktoria URL if club name matches
-        if (clubName?.toLowerCase().includes("viktoria") && clubName?.toLowerCase().includes("aschaffenburg")) {
-          setClubUrl(VIKTORIA_URL);
-        }
-        setOpen(true);
-      }
-    })();
-  }, [user, clubId, clubName]);
+    if (!open) return;
+    setStep(0);
+    if (!clubUrl && clubName?.toLowerCase().includes("viktoria") && clubName?.toLowerCase().includes("aschaffenburg")) {
+      setClubUrl(VIKTORIA_URL);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const finish = async () => {
     if (chosenTeamId) {
-      await supabase.from("club_teams").update({ is_default: true }).eq("id", chosenTeamId);
+      const { error } = await supabase.from("club_teams").update({ is_default: true }).eq("id", chosenTeamId);
+      if (error) { toast.error("Mannschaft konnte nicht gespeichert werden. Bitte erneut versuchen."); return; }
     }
-    await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user!.id);
-    setOpen(false);
-    toast.success("Willkommen an Bord! 🎉");
-    navigate("/dashboard");
-  };
-
-  const skip = async () => {
-    await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user!.id);
-    setOpen(false);
+    if (user) {
+      await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id);
+    }
+    await queryClient.invalidateQueries();
+    onOpenChange(false);
+    toast.success("Mannschaft verknüpft");
   };
 
   const runImport = async () => {
-    if (!clubUrl.trim()) { toast.error("Bitte fussball.de URL angeben"); return; }
+    if (!clubUrl.trim()) { toast.error("Bitte die Adresse eurer Vereinsseite einfügen"); return; }
     setImporting(true);
-    const tid = toast.loading("Importiere Mannschaften, Spielplan & Statistiken…");
+    const tid = toast.loading("Mannschaften und Spielplan werden geladen …");
     try {
       const { data, error } = await supabase.functions.invoke("scrape-club-teams", {
         body: { club_url: clubUrl.trim(), club_id: clubId, scope: "all" },
@@ -70,7 +58,7 @@ export function OnboardingWizard() {
       // auto-pick U19 if present
       const u19 = (t ?? []).find((x: any) => /u-?19|a-jun/i.test(x.age_group || "") || /u-?19|a-jun/i.test(x.name));
       if (u19) setChosenTeamId(u19.id);
-      setStep(3);
+      setStep(1);
     } catch (e: any) {
       toast.error(e.message, { id: tid });
     } finally {
@@ -79,94 +67,91 @@ export function OnboardingWizard() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && skip()}>
+    <Dialog open={open} onOpenChange={(o) => !importing && onOpenChange(o)}>
       <DialogContent className="max-w-lg">
-        {/* Progress */}
-        <div className="flex gap-1 mb-2">
-          {[0, 1, 2, 3, 4].map(i => (
+        <div className="mb-2 flex gap-1 pr-8" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
             <div key={i} className={`h-1 flex-1 rounded-full transition ${i <= step ? "bg-primary" : "bg-muted"}`} />
           ))}
         </div>
 
         {step === 0 && (
-          <div className="text-center py-4">
-            <div className="text-5xl mb-3">👋</div>
-            <h2 className="text-2xl font-bold">Willkommen, Trainer!</h2>
-            <p className="text-muted-foreground mt-2">In 3 Minuten bist du startklar. Wir richten alles für dich ein – Kader, Spielplan und Tabelle holen wir uns automatisch.</p>
-            <Button size="lg" className="mt-6" onClick={() => setStep(1)}>Los geht's <ArrowRight className="ml-2 h-4 w-4" /></Button>
-            <button onClick={skip} className="block mx-auto mt-3 text-xs text-muted-foreground hover:underline">überspringen</button>
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="py-4">
-            <h2 className="text-xl font-bold flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" /> Was du gleich kannst</h2>
-            <ul className="mt-4 space-y-3 text-sm">
-              <li className="flex gap-3"><Video className="h-5 w-5 text-primary shrink-0" /><span><b>Spiel aufnehmen</b> – einfach mit dem Handy filmen, wir analysieren automatisch.</span></li>
-              <li className="flex gap-3"><Trophy className="h-5 w-5 text-primary shrink-0" /><span><b>Live-Tabelle & Spielplan</b> – immer aktuell von fussball.de.</span></li>
-              <li className="flex gap-3"><Users className="h-5 w-5 text-primary shrink-0" /><span><b>Spielerstats automatisch</b> – Tore, Vorlagen, Karten – alles im Profil.</span></li>
-            </ul>
-            <div className="flex justify-between mt-6">
-              <Button variant="ghost" onClick={() => setStep(0)}><ArrowLeft className="mr-2 h-4 w-4" /> Zurück</Button>
-              <Button onClick={() => setStep(2)}>Weiter <ArrowRight className="ml-2 h-4 w-4" /></Button>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="py-4">
-            <h2 className="text-xl font-bold">Wo finden wir deinen Verein?</h2>
-            <p className="text-sm text-muted-foreground mt-1">Suche deinen Verein auf <a className="underline" href="https://www.fussball.de" target="_blank">fussball.de</a> und kopiere die URL der Vereinsseite.</p>
-            <Input className="mt-4" value={clubUrl} onChange={e => setClubUrl(e.target.value)} placeholder="https://www.fussball.de/verein/..." disabled={importing} />
-            <p className="text-xs text-muted-foreground mt-2">Wir laden dann automatisch alle Mannschaften (Herren, U19, U17 …) inkl. Spielplan, Tabelle & Spielerstatistiken.</p>
-            <div className="flex justify-between mt-6">
-              <Button variant="ghost" onClick={() => setStep(1)} disabled={importing}><ArrowLeft className="mr-2 h-4 w-4" /> Zurück</Button>
-              <Button onClick={runImport} disabled={importing || !clubUrl.trim()}>
-                {importing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Lädt…</> : <>Importieren <ArrowRight className="ml-2 h-4 w-4" /></>}
+          <div className="py-2">
+            <DialogTitle className="font-display text-2xl font-semibold">Mannschaft verknüpfen</DialogTitle>
+            <DialogDescription className="mt-2 text-[15px]">
+              Öffne die Seite eures Vereins auf{" "}
+              <a className="font-medium text-foreground underline underline-offset-4" href="https://www.fussball.de" target="_blank" rel="noreferrer">
+                fussball.de
+              </a>
+              , kopiere die Adresse aus der Adresszeile und füge sie hier ein.
+            </DialogDescription>
+            <label htmlFor="club-url" className="mt-5 block text-sm font-medium">Adresse der Vereinsseite</label>
+            <Input
+              id="club-url"
+              className="mt-1.5 h-12"
+              value={clubUrl}
+              onChange={(e) => setClubUrl(e.target.value)}
+              placeholder="https://www.fussball.de/verein/..."
+              disabled={importing}
+              inputMode="url"
+            />
+            <p className="mt-2 text-sm text-muted-foreground">
+              Wir laden alle Mannschaften mit Spielplan und Tabelle. Das dauert ein bis zwei Minuten.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="ghost" className="h-12" onClick={() => onOpenChange(false)} disabled={importing}>Später</Button>
+              <Button className="h-12 font-semibold" onClick={runImport} disabled={importing || !clubUrl.trim()}>
+                {importing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Wird geladen …</> : <>Mannschaften laden <ArrowRight className="ml-2 h-4 w-4" /></>}
               </Button>
             </div>
           </div>
         )}
 
-        {step === 3 && (
-          <div className="py-4">
-            <h2 className="text-xl font-bold">Welche Mannschaft trainierst du?</h2>
-            <p className="text-sm text-muted-foreground mt-1">Wir merken sie als deine Standard-Mannschaft – beim Anlegen neuer Spiele wird alles vorausgefüllt.</p>
-            <div className="mt-4 space-y-2 max-h-72 overflow-auto">
-              {teams.map(t => (
+        {step === 1 && (
+          <div className="py-2">
+            <DialogTitle className="font-display text-2xl font-semibold">Welche Mannschaft trainierst du?</DialogTitle>
+            <DialogDescription className="mt-2 text-[15px]">
+              Sie wird deine Standard-Mannschaft. Neue Spiele füllen sich damit von selbst aus.
+            </DialogDescription>
+            <div className="mt-4 max-h-72 space-y-2 overflow-auto">
+              {teams.map((t) => (
                 <button
                   key={t.id}
+                  type="button"
+                  aria-pressed={chosenTeamId === t.id}
                   onClick={() => setChosenTeamId(t.id)}
-                  className={`w-full text-left p-3 rounded-lg border transition flex items-center justify-between gap-2 ${chosenTeamId === t.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+                  className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-md border p-3 text-left transition ${chosenTeamId === t.id ? "border-primary bg-primary/10" : "border-border hover:bg-muted/50"}`}
                 >
                   <div className="min-w-0">
-                    <div className="font-medium truncate">{t.name}</div>
+                    <div className="truncate font-medium">{t.name}</div>
                     {t.age_group && <Badge variant="outline" className="mt-1 text-xs">{t.age_group}</Badge>}
                   </div>
-                  {chosenTeamId === t.id && <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />}
+                  {chosenTeamId === t.id && <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
                 </button>
               ))}
-              {teams.length === 0 && <div className="text-sm text-muted-foreground">Keine Mannschaften gefunden – du kannst sie später in den Einstellungen importieren.</div>}
+              {teams.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Unter dieser Adresse haben wir keine Mannschaften gefunden. Prüfe die Adresse und versuche es erneut.
+                </p>
+              )}
             </div>
-            <div className="flex justify-between mt-6">
-              <Button variant="ghost" onClick={() => setStep(2)}><ArrowLeft className="mr-2 h-4 w-4" /> Zurück</Button>
-              <Button onClick={() => setStep(4)} disabled={!chosenTeamId && teams.length > 0}>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <Button variant="ghost" className="h-12" onClick={() => setStep(0)}><ArrowLeft className="mr-2 h-4 w-4" /> Zurück</Button>
+              <Button className="h-12 font-semibold" onClick={() => setStep(2)} disabled={!chosenTeamId}>
                 Weiter <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
           </div>
         )}
 
-        {step === 4 && (
-          <div className="text-center py-4">
-            <CheckCircle2 className="h-14 w-14 text-primary mx-auto mb-3" />
-            <h2 className="text-2xl font-bold">Du bist startklar!</h2>
-            <p className="text-muted-foreground mt-2">Alles eingerichtet. Im Cockpit siehst du jetzt dein nächstes Spiel, deine Tabelle und kannst loslegen.</p>
-            <div className="grid grid-cols-2 gap-2 mt-6 text-left">
-              <div className="p-3 rounded-lg bg-muted/50"><div className="text-xs text-muted-foreground">Tipp</div><div className="text-sm">Klicke auf <b>Spiel aufnehmen</b> – einfacher geht's nicht.</div></div>
-              <div className="p-3 rounded-lg bg-muted/50"><div className="text-xs text-muted-foreground">Tipp</div><div className="text-sm">(?)-Symbole erklären jeden Fachbegriff.</div></div>
-            </div>
-            <Button size="lg" className="mt-6" onClick={finish}>Ins Cockpit <ArrowRight className="ml-2 h-4 w-4" /></Button>
+        {step === 2 && (
+          <div className="py-2 text-center">
+            <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-primary" aria-hidden="true" />
+            <DialogTitle className="font-display text-2xl font-semibold">Alles verknüpft</DialogTitle>
+            <DialogDescription className="mt-2 text-[15px]">
+              Auf der Startseite stehen jetzt dein nächstes Spiel und die Form deiner Mannschaft.
+            </DialogDescription>
+            <Button size="lg" className="mt-6 h-12 font-semibold" onClick={finish}>Zur Startseite</Button>
           </div>
         )}
       </DialogContent>

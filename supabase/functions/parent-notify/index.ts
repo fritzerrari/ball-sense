@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendWebPush } from "../_shared/web-push.ts";
 import { isUuid } from "../_shared/access.ts";
+import { isInternalCall } from "./internal-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,15 +13,25 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { match_id } = await req.json().catch(() => ({}));
-    // Wird vom DB-Trigger mit dem Anon-Key aufgerufen und ist daher öffentlich erreichbar:
-    // nur gültige IDs, nur fertige Spiele, Antwort ohne personenbezogene Daten.
-    if (!isUuid(match_id)) return new Response(JSON.stringify({ error: "match_id required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Nur der Datenbank-Auslöser darf diese Funktion aufrufen: Er schickt einen
+    // Prüfschlüssel mit, der ausschließlich serverseitig lesbar ist.
+    const { data: secretRow, error: secretError } = await supabase
+      .from("internal_secrets")
+      .select("value")
+      .eq("name", "parent_notify")
+      .maybeSingle();
+    if (secretError) throw secretError;
+    if (!isInternalCall(req.headers.get("x-internal-secret"), secretRow?.value)) {
+      return new Response(JSON.stringify({ error: "Anmeldung erforderlich" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    const { match_id } = await req.json().catch(() => ({}));
+    if (!isUuid(match_id)) return new Response(JSON.stringify({ error: "match_id required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     // Vorher wurden die nicht existierenden Spalten "opponent" und "match_date" abgefragt;
     // dadurch lieferte die Abfrage nie ein Spiel und es ging nie eine Benachrichtigung raus.

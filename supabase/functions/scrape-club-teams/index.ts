@@ -287,9 +287,11 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("[scrape-club-teams]", e);
+    const message = (e as Error).message;
+    const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 400;
     return new Response(
-      JSON.stringify({ success: false, error: (e as Error).message }),
-      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      JSON.stringify({ success: false, error: message }),
+      { status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });

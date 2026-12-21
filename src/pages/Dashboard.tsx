@@ -4,7 +4,8 @@ import { useMatches } from "@/hooks/use-matches";
 import { useDefaultTeam, useLatestTrainingRecs, useNextFixture, useRecentForm } from "@/hooks/use-matchday";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
-import { CoachWelcomeTour } from "@/components/CoachWelcomeTour";
+import { useState } from "react";
+import { FirstSteps } from "@/components/matchday/FirstSteps";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NextMatchBoard } from "@/components/matchday/NextMatchBoard";
 import { LastMatchBoard } from "@/components/matchday/LastMatchBoard";
@@ -23,8 +24,19 @@ export default function Dashboard() {
   const { data: form } = useRecentForm(team?.id);
   const { data: recs } = useLatestTrainingRecs(clubId, 3);
 
+  const [connectOpen, setConnectOpen] = useState(false);
+
   const processing = (matches ?? []).filter((m) => m.status === "processing");
   const lastDone = (matches ?? []).find((m) => m.status === "done") ?? null;
+
+  const firstStepsCard = teamLoading ? null : (
+    <FirstSteps
+      hasTeam={!!team}
+      matchStatuses={(matches ?? []).map((m) => m.status)}
+      reportHref={lastDone ? `/matches/${lastDone.id}` : "/matches"}
+      onConnectTeam={() => setConnectOpen(true)}
+    />
+  );
 
   if (matchesLoading) {
     return <AppLayout><div className="mx-auto max-w-6xl"><SkeletonCard count={3} /></div></AppLayout>;
@@ -34,25 +46,27 @@ export default function Dashboard() {
     <AppLayout>
       <div className="mx-auto max-w-6xl space-y-5 md:space-y-6">
         <h1 className="sr-only">Start</h1>
-        <OnboardingWizard />
+        <OnboardingWizard open={connectOpen} onOpenChange={setConnectOpen} />
         <PwaInstallPrompt />
-        <CoachWelcomeTour />
 
         {processing.map((m) => (
           <AnalysisRunningRow key={m.id} match={m} />
         ))}
 
-        <div className="grid gap-5 md:gap-6 lg:grid-cols-12">
+        <div className="grid gap-5 md:gap-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
           <div className="lg:col-span-7">
             <NextMatchBoard
               fixture={fixture}
               hasTeam={!!team}
               clubLogoUrl={clubLogoUrl}
               loading={teamLoading || (!!team && fixtureLoading)}
+              onConnectTeam={() => setConnectOpen(true)}
             />
           </div>
-          <div className="lg:col-span-5 lg:row-span-2">
+          <div className="space-y-5 md:space-y-6 lg:col-span-5 lg:row-span-2">
+            {!lastDone && firstStepsCard}
             <LastMatchBoard match={lastDone} clubName={clubName} clubLogoUrl={clubLogoUrl} />
+            {lastDone && firstStepsCard}
           </div>
           <div className="space-y-5 md:space-y-6 lg:col-span-7">
             <SeasonStrip team={team} form={form} />

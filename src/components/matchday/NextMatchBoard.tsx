@@ -45,11 +45,14 @@ export function NextMatchBoard({
   hasTeam,
   clubLogoUrl,
   loading,
+  onConnectTeam,
 }: {
   fixture: FixtureLike | null | undefined;
   hasTeam: boolean;
   clubLogoUrl?: string | null;
   loading?: boolean;
+  /** Öffnet die Verknüpfung direkt; ohne diese Angabe führt der Knopf in die Einstellungen. */
+  onConnectTeam?: () => void;
 }) {
   const days = fixture ? calendarDaysUntil(fixture.match_date) : null;
   const countdown = countdownLabel(days);
@@ -138,11 +141,15 @@ export function NextMatchBoard({
                   Spiel anlegen
                 </Link>
               </Button>
-              {!hasTeam && (
+              {!hasTeam && (onConnectTeam ? (
+                <Button type="button" size="lg" variant="ghost" className="h-12 text-base" onClick={onConnectTeam}>
+                  Mannschaft verknüpfen
+                </Button>
+              ) : (
                 <Button asChild size="lg" variant="ghost" className="h-12 text-base">
                   <Link to="/settings">Mannschaft verknüpfen</Link>
                 </Button>
-              )}
+              ))}
             </div>
           </div>
         ) : null}

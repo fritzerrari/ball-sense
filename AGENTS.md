@@ -16,3 +16,5 @@
 - Keep Supabase and framer-motion out of the start bundle: ProtectedRoute lives in the AuthAppShell module, LandingPage stays dependency-light, and manualChunks only groups react (with tslib) and supabase.
 - The AI co-trainer and match preparation never receive photo-based running values (distance, sprints, speed); their context is results, lineups and logged events (ai-assistant/context.ts). No mock or sample values in the UI.
 - Season review is computed client-side from results, goal events and lineups (src/lib/season-review.ts); multi-row reads that can exceed 1000 rows page with fetchAllRows (src/lib/fetch-all.ts).
+- parent-notify accepts only calls carrying the x-internal-secret header that the database trigger reads from public.internal_secrets (service-role only, no policies); database-to-function calls use net.http_post, never a public key as proof of origin.
+- The dashboard never opens a dialog on its own: first-use guidance is the FirstSteps list computed from real state (src/lib/first-steps.ts), and the fussball.de linking dialog opens only on a click.

@@ -15,6 +15,13 @@
       "when": 1797313707118,
       "tag": "0001_create_user_club_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797864901780,
+      "tag": "0002_secure_parent_notify_trigger",
+      "breakpoints": true
     }
   ]
 }

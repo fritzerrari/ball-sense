@@ -68,3 +68,14 @@ oder Zwei-Handy-Aufnahme. Bestehende abgeschlossene Daten bleiben unverändert.
 - [x] 27 Tests bestanden, neue Dateien lint-geprüft, automatischer Build grün; mobiler/Desktop-Browser mit Testkamera und nachgebildeter Uploadbestätigung geprüft; keine Temperaturgarantie und kein Frontend-Publish
 
 Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht die Hardwarehelligkeit; Wirkung hängt vom Display ab. Live-Cloud-Rettung wurde in diesem Auftrag nicht erneut getestet.
+
+# Abschlussarbeiten und optischer Feinschliff
+
+- [x] Elternbenachrichtigung nur noch mit internem Prüfschlüssel; Auslöser nutzt die vorhandene Sendefunktion
+- [x] Vereinsimport antwortet ohne Anmeldung mit 401 statt 400
+- [x] Unsichere Bibliotheken aktualisiert (129 Tests grün); vier Hinweise zur Navigationsbibliothek bleiben, weil nur ein großer Versionssprung sie behebt
+- [x] Feinschliff Schritt 1: Startübersicht nach Login – doppelte Begrüßung entfernt, kompakte Schritt-Liste mit echtem Stand, Verknüpfung direkt von der Startseite (als Testnutzer am Rechner und Handy geprüft; nur der leere Erstzustand, nicht mit echten Spieldaten)
+- [ ] Feinschliff Schritt 2: Spielbericht
+- [ ] Feinschliff Schritt 3: Aufnahme am Spielfeldrand
+- [ ] Feinschliff Schritt 4: öffentliche Startseite
+- [ ] Physischer 90-Minuten-Handytest und kompletter Spieltagsdurchlauf (nur mit echten Geräten möglich)
