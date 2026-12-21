@@ -1,13 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
-import AppLayout from "@/components/AppLayout";
 import { useClubHistory } from "@/hooks/use-match-engine";
 import { ResultsTrends } from "@/components/matchday/ResultsTrends";
 import { useTranslation } from "@/lib/i18n";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { BarChart3, AlertTriangle, Brain, Target, Zap, Users } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, ReferenceLine } from "recharts";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { useBenchmarkOptIn, useLeagueBenchmarks } from "@/hooks/use-benchmark";
@@ -27,7 +23,8 @@ interface MatchInfo {
   status: string;
 }
 
-export default function TrendDashboard() {
+/** Saison, Ansicht „Eigene Spiele“: Ergebnisse, Muster und KI-Einschätzungen aus euren Spielen. */
+export function TrendsView() {
   const { clubId } = useAuth();
   const { language } = useTranslation();
   // Echte Ergebnisse und Ereignisse (Auswertungs-Engine) – unabhängig von der KI-Einschätzung
@@ -150,24 +147,15 @@ export default function TrendDashboard() {
   const hasData = trendData.filter((d) => d.dominance !== null).length >= 2;
 
   return (
-    <AppLayout>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div>
-          <h1 className="font-display text-4xl font-bold leading-none">Trends</h1>
-          <p className="mt-2 text-[15px] text-muted-foreground">
-            {language === "de"
-              ? "Wie sich Ergebnisse, Chancen und wiederkehrende Muster über eure Spiele entwickeln."
-              : "How results, chances and recurring patterns develop across your matches."}
-          </p>
-        </div>
+      <div className="space-y-8">
 
         {historyLoading ? <SkeletonCard /> : <ResultsTrends history={history ?? []} />}
 
         <section aria-labelledby="ai-trends-heading" className="space-y-4">
           <div>
-            <h2 id="ai-trends-heading" className="font-display text-2xl font-semibold">KI-Einschätzung aus dem Video</h2>
+            <h2 id="ai-trends-heading" className="font-display text-2xl font-semibold">KI-Einschätzung aus den Fotos</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Dominanz und Tempo schätzt die KI aus den Videobildern. Das ist eine Einschätzung, keine Messung.
+              Dominanz und Tempo schätzt die KI aus den Spielfotos. Das ist eine Einschätzung, keine Messung.
             </p>
           </div>
         {isLoading ? (
@@ -180,21 +168,18 @@ export default function TrendDashboard() {
         ) : !hasData ? (
           <p className="max-w-prose text-[15px] text-muted-foreground">
             {language === "de"
-              ? "Für die KI-Einschätzung braucht es mindestens 2 per Video analysierte Spiele."
+              ? "Für die KI-Einschätzung braucht es mindestens zwei mit Fotos ausgewertete Spiele."
               : "The AI assessment needs at least 2 video-analysed matches."}
           </p>
         ) : (
           <>
             {/* Dominance + Tempo trend */}
             <div className="grid md:grid-cols-2 gap-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <Target className="h-4 w-4 text-primary" />
+              <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
                     {language === "de" ? "Formkurve: Dominanz" : "Form curve: Dominance"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
+                  </h3>
+                <div>
                   <ResponsiveContainer width="100%" height={200}>
                     <LineChart data={trendData}>
                       <XAxis dataKey="date" tick={{ fontSize: 12 }} />
@@ -207,17 +192,14 @@ export default function TrendDashboard() {
                       <Line type="monotone" dataKey="tempo" connectNulls stroke="hsl(var(--accent-foreground))" strokeWidth={1.5} dot={{ r: 3 }} strokeDasharray="4 4" name="Tempo" />
                     </LineChart>
                   </ResponsiveContainer>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-warning" />
+              <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
                     {language === "de" ? "Ballverlust-Muster pro Spiel" : "Ball loss patterns per match"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
+                  </h3>
+                <div>
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={trendData}>
                       <XAxis dataKey="date" tick={{ fontSize: 12 }} />
@@ -232,30 +214,27 @@ export default function TrendDashboard() {
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </div>
 
             {/* Confidence trend */}
             {trendData.some((d) => d.confidence !== null) && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <Brain className="h-4 w-4 text-primary" />
-                    {language === "de" ? "KI-Confidence pro Analyse" : "AI confidence per analysis"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
+              <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Sicherheit der KI je Auswertung" : "AI confidence per analysis"}
+                  </h3>
+                <div>
                   <ResponsiveContainer width="100%" height={180}>
                     <LineChart data={trendData.filter((d) => d.confidence !== null)}>
                       <XAxis dataKey="date" tick={{ fontSize: 12 }} />
                       <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip contentStyle={{ fontSize: 12, background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
-                      <Line type="monotone" dataKey="confidence" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} name="Confidence %" />
+                      <Line type="monotone" dataKey="confidence" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} name="Sicherheit %" />
                     </LineChart>
                   </ResponsiveContainer>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
 
             {/* Fatigue-Goal Correlation */}
@@ -285,25 +264,23 @@ export default function TrendDashboard() {
               }));
 
               return (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-destructive" />
-                      {language === "de" ? "Ermüdungs-Gegentor-Korrelation" : "Fatigue-Goal Correlation"}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Gegentore in Ermüdungsphasen" : "Fatigue-Goal Correlation"}
+                    </h3>
+                  <div>
                     <div className="flex items-center gap-3 mb-3">
-                      <span className="text-2xl font-bold font-display">{pct}%</span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="font-display text-3xl font-bold tabular-nums">{pct}%</span>
+                      <span className="text-sm text-muted-foreground">
                         {language === "de"
                           ? `der Gegentore (${inFatigue}/${allConceded.length}) fallen in typische Ermüdungsphasen`
                           : `of goals conceded (${inFatigue}/${allConceded.length}) fall in fatigue windows`}
                       </span>
                       {isSignificant && (
-                        <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive text-xs">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+                          <span aria-hidden="true" className="inline-block h-4 w-3 -rotate-6 rounded-[2px] bg-red-card" />
                           {language === "de" ? "Auffällig" : "Significant"}
-                        </Badge>
+                        </span>
                       )}
                     </div>
                     <ResponsiveContainer width="100%" height={150}>
@@ -319,27 +296,24 @@ export default function TrendDashboard() {
                       </BarChart>
                     </ResponsiveContainer>
                     {isSignificant && (
-                      <p className="text-xs text-destructive mt-2">
-                        ⚠️ {language === "de"
+                      <p className="mt-2 text-sm">
+                        {language === "de"
                           ? "Mehr als die Hälfte der Gegentore fallen in Ermüdungsphasen. Fitness-Schwerpunkt und taktische Anpassungen in Minute 35-45 und 75-90 empfohlen."
                           : "Over half of goals conceded fall in fatigue phases. Consider fitness focus and tactical adjustments in minutes 35-45 and 75-90."}
                       </p>
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               );
             })()}
 
             {/* Top recurring insights */}
             {topInsights.length > 0 && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <BarChart3 className="h-4 w-4 text-primary" />
-                    {language === "de" ? "Wiederkehrende Coaching-Themen" : "Recurring coaching themes"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
+              <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Wiederkehrende Themen" : "Recurring coaching themes"}
+                  </h3>
+                <div>
                   <div className="space-y-3">
                     {topInsights.map(([title, count]) => (
                       <div key={title} className="flex items-center gap-3">
@@ -358,18 +332,16 @@ export default function TrendDashboard() {
                       </div>
                     ))}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
 
             {/* Match list */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-display">
-                  {language === "de" ? "Analysierte Spiele" : "Analyzed matches"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Ausgewertete Spiele" : "Analyzed matches"}
+                </h3>
+              <div>
                 <div className="space-y-2">
                   {trendData.map((d) => (
                     <div key={d.matchId} className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted/20 border border-border/30">
@@ -379,19 +351,18 @@ export default function TrendDashboard() {
                       </div>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground">
                         <span>{language === "de" ? "Dominanz" : "Dominance"}: {d.dominance === null ? "–" : `${d.dominance}%`}</span>
-                        {d.confidence !== null && <span>Conf: {d.confidence}%</span>}
+                        {d.confidence !== null && <span>Sicherheit: {d.confidence}%</span>}
                       </div>
                     </div>
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
             <LeagueBenchmarkSection language={language} trendData={trendData} />
           </>
         )}
         </section>
       </div>
-    </AppLayout>
   );
 }
 
@@ -411,17 +382,14 @@ function LeagueBenchmarkSection({ language, trendData }: { language: string; tre
       : (language === "de" ? "Benchmark nicht verfügbar." : "Benchmark not available.");
 
     return (
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-display flex items-center gap-2">
-            <Users className="h-4 w-4 text-primary" />
-            {language === "de" ? "Liga-Benchmark" : "League Benchmark"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Liga-Benchmark" : "League Benchmark"}
+          </h3>
+        <div>
           <p className="text-sm text-muted-foreground">{msg}</p>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     );
   }
 
@@ -438,29 +406,26 @@ function LeagueBenchmarkSection({ language, trendData }: { language: string; tre
       own: null as number | null, // no direct match from trendData
     },
     {
-      label: language === "de" ? "Ø Laufdistanz (km)" : "Avg distance (km)",
+      label: language === "de" ? "Ø Laufdistanz in km (grob geschätzt)" : "Avg distance km (rough estimate)",
       league: benchmarks.avg_avg_distance_km ?? 0,
       own: null,
     },
     {
-      label: language === "de" ? "Top-Speed (km/h)" : "Top speed (km/h)",
+      label: language === "de" ? "Top-Speed in km/h (grob geschätzt)" : "Top speed km/h (rough estimate)",
       league: benchmarks.avg_top_speed_kmh ?? 0,
       own: null,
     },
   ];
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-display flex items-center gap-2">
-          <Users className="h-4 w-4 text-primary" />
-          {language === "de" ? "Liga-Benchmark" : "League Benchmark"}
-          <Badge variant="outline" className="text-xs">
+    <section className="rounded-md border border-border bg-card p-4">
+                  <h3 className="mb-3 font-display text-xl font-semibold">
+                    {language === "de" ? "Liga-Benchmark" : "League Benchmark"}
+          <span className="ml-2 text-sm font-normal text-muted-foreground">
             {benchmarks.participants} {language === "de" ? "Vereine" : "clubs"}
-          </Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+          </span>
+        </h3>
+      <div>
         <div className="space-y-3">
           {items.map((item) => (
             <div key={item.label} className="flex items-center justify-between">
@@ -473,10 +438,10 @@ function LeagueBenchmarkSection({ language, trendData }: { language: string; tre
         </div>
         <p className="text-xs text-muted-foreground mt-3">
           {language === "de"
-            ? "Nur aggregierte, anonyme Durchschnittswerte. Kein Rückschluss auf einzelne Vereine."
+            ? "Nur zusammengefasste, anonyme Durchschnitte, kein Rückschluss auf einzelne Vereine. Laufwerte stammen aus Fotos und sind nur grob geschätzt."
             : "Only aggregated, anonymous averages. No individual club data is disclosed."}
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

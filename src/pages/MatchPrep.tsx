@@ -1,30 +1,28 @@
-import { useState } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ChevronRight, Loader2, Printer, Trash2 } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Brain, Shield, Swords, Target, AlertTriangle, Users,
-  Loader2, ArrowLeft, Zap, ChevronRight, ClipboardList, Download,
-} from "lucide-react";
-import { Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
-import { usePdfExport } from "@/hooks/use-pdf-export";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import PreMatchBriefing from "@/components/PreMatchBriefing";
+import { PreparationPlan } from "@/components/matchday/PreparationPlan";
+import { toPreparationData } from "@/lib/preparation";
+import { printPreparation } from "@/lib/print-preparation";
 
 interface Preparation {
   id: string;
   opponent_name: string;
-  preparation_data: any;
+  preparation_data: unknown;
   created_at: string;
 }
 
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de-DE") === b.trim().toLocaleLowerCase("de-DE");
+const day = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+
+/** Vorbereitung: Matchplan der KI gegen den nächsten Gegner, frühere Pläne zum Nachschlagen. */
 export default function MatchPrep() {
   const { clubId, clubName } = useAuth();
   const [searchParams] = useSearchParams();
@@ -32,39 +30,28 @@ export default function MatchPrep() {
   const [opponentName, setOpponentName] = useState(initialOpponent);
   const [generating, setGenerating] = useState(false);
   const [activePrep, setActivePrep] = useState<Preparation | null>(null);
-  const { exportPdf, exporting } = usePdfExport();
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const autoOpened = useRef(false);
+  const inputId = useId();
+  const hintId = useId();
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    const { error } = await supabase.from("match_preparations").delete().eq("id", deleteId);
-    if (error) {
-      toast.error("Fehler beim Löschen");
-    } else {
-      toast.success("Vorbereitung gelöscht");
-      if (activePrep?.id === deleteId) setActivePrep(null);
-      refetch();
-    }
-    setDeleteId(null);
-  };
-
-  // Fetch past preparations
-  const { data: pastPreps, refetch } = useQuery({
+  const { data: pastPreps, refetch, isLoading } = useQuery({
     queryKey: ["match-preparations", clubId],
     queryFn: async () => {
       if (!clubId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("match_preparations")
-        .select("*")
+        .select("id, opponent_name, preparation_data, created_at")
         .eq("club_id", clubId)
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(20);
+      if (error) throw error;
       return (data ?? []) as Preparation[];
     },
     enabled: !!clubId,
   });
 
-  // Get unique opponent names from recent matches for autocomplete
+  // Gegner für die Vorschläge im Eingabefeld
   const { data: recentOpponents } = useQuery({
     queryKey: ["recent-opponents", clubId],
     queryFn: async () => {
@@ -76,330 +63,206 @@ export default function MatchPrep() {
         .not("away_club_name", "is", null)
         .order("date", { ascending: false })
         .limit(30);
-      const names = [...new Set((data ?? []).map((m: any) => m.away_club_name).filter(Boolean))];
-      return names as string[];
+      return [...new Set((data ?? []).map((m: { away_club_name: string | null }) => m.away_club_name).filter(Boolean))] as string[];
     },
     enabled: !!clubId,
   });
 
-  const handleGenerate = async () => {
-    if (!opponentName.trim() || !clubId) return;
+  // Kommt man mit einem Gegner (z. B. von der Startseite) und gibt es schon einen Plan, gleich zeigen.
+  useEffect(() => {
+    if (autoOpened.current || !initialOpponent || !pastPreps) return;
+    autoOpened.current = true;
+    const existing = pastPreps.find((p) => sameName(p.opponent_name, initialOpponent));
+    if (existing) setActivePrep(existing);
+  }, [initialOpponent, pastPreps]);
+
+  const generate = async (name: string) => {
+    if (!name.trim() || !clubId) return;
     setGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke("match-preparation", {
-        body: { opponent_name: opponentName.trim(), club_id: clubId },
+        body: { opponent_name: name.trim(), club_id: clubId },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setActivePrep(data.preparation);
-      refetch();
-      toast.success("Spielvorbereitung erstellt!");
-    } catch (err: any) {
-      toast.error(err.message ?? "Fehler bei der Erstellung");
+      if (!data?.preparation?.id) throw new Error("Die KI hat keinen Plan geliefert. Bitte erneut versuchen.");
+      setActivePrep(data.preparation as Preparation);
+      void refetch();
+      toast.success("Matchplan erstellt");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Matchplan konnte nicht erstellt werden");
     } finally {
       setGenerating(false);
     }
   };
 
-  const prep = activePrep?.preparation_data;
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    const { error } = await supabase.from("match_preparations").delete().eq("id", deleteId);
+    if (error) {
+      toast.error("Löschen hat nicht geklappt. Bitte erneut versuchen.");
+    } else {
+      toast.success("Matchplan gelöscht");
+      if (activePrep?.id === deleteId) setActivePrep(null);
+      void refetch();
+    }
+    setDeleteId(null);
+  };
 
-  const severityColors: Record<string, string> = {
-    high: "bg-destructive/10 text-destructive",
-    medium: "bg-amber-500/10 text-warning dark:text-warning",
-    low: "bg-muted text-muted-foreground",
+  const print = (prep: Preparation) => {
+    if (!printPreparation(prep, clubName)) toast.error("Das Druckfenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.");
   };
 
   return (
     <>
-    <AppLayout>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex items-center gap-3">
-          <Link to="/dashboard" aria-label="Zurück zur Startseite" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold font-display md:text-2xl">KI-Spielvorbereitung</h1>
-            <p className="text-xs text-muted-foreground">Taktischer Matchplan basierend auf Gegner-Historie & eigener Formkurve</p>
-          </div>
-        </div>
-
-        {/* Input */}
-        <Card>
-          <CardContent className="pt-5">
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <label className="mb-1.5 block text-sm font-medium text-muted-foreground">Nächster Gegner</label>
-                <input
-                  type="text"
-                  value={opponentName}
-                  onChange={(e) => setOpponentName(e.target.value)}
-                  placeholder="Gegner eingeben…"
-                  className="w-full min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-base md:text-sm text-foreground"
-                  list="opponents-list"
-                />
-                <datalist id="opponents-list">
-                  {(recentOpponents ?? []).map((name) => (
-                    <option key={name} value={name} />
-                  ))}
-                </datalist>
-              </div>
-              <div className="flex items-end">
-                <Button variant="hero" onClick={handleGenerate} disabled={generating || !opponentName.trim()} className="gap-2 w-full sm:w-auto">
-                  {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Brain className="h-4 w-4" />}
-                  {generating ? "Wird erstellt…" : "Matchplan generieren"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Pre-Match Briefing — sichtbar wenn ein konkretes Spiel verknüpft wurde (?match=<id>) */}
-        {searchParams.get("match") && (
-          <PreMatchBriefing matchId={searchParams.get("match")!} />
-        )}
-
-        {/* Active Preparation */}
-        {prep && activePrep && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-            {/* PDF Export Button */}
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                disabled={exporting}
-                onClick={() => exportPdf(activePrep.id, "match_prep", {
-                  opponentName: activePrep.opponent_name,
-                  clubName: clubName ?? undefined,
-                })}
+      <AppLayout>
+        <div className="mx-auto max-w-3xl space-y-6">
+          {activePrep ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActivePrep(null)}
+                className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground"
               >
-                {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                PDF exportieren
-              </Button>
-            </div>
-            {/* Formation Recommendation */}
-            <Card className="relative overflow-hidden border-primary/20">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary to-primary/50" />
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                    <Target className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Empfohlene Formation</p>
-                    <p className="text-2xl font-bold font-display">{prep.recommended_formation}</p>
-                  </div>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Alle Matchpläne
+              </button>
+              <header className="space-y-3">
+                <div>
+                  <h1 className="font-display text-4xl font-bold leading-none">Matchplan gegen {activePrep.opponent_name}</h1>
+                  <p className="mt-2 text-[15px] text-muted-foreground">
+                    Erstellt am {day(activePrep.created_at)}. Ein Vorschlag der KI: Du entscheidest, was davon passt.
+                  </p>
                 </div>
-                <p className="text-sm text-foreground/80">{prep.formation_reasoning}</p>
-              </CardContent>
-            </Card>
-
-            {/* Tactical Priorities */}
-            {prep.tactical_priorities?.length > 0 && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <Swords className="h-4 w-4 text-primary" />
-                    Taktische Schwerpunkte
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {prep.tactical_priorities.map((tp: any, i: number) => (
-                      <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border/50">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
-                          {tp.priority}
-                        </span>
-                        <div>
-                          <p className="text-sm font-medium">{tp.title}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{tp.description}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Opponent Warnings */}
-            {prep.opponent_warnings?.length > 0 && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-warning" />
-                    Gegner-Warnungen
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {prep.opponent_warnings.map((w: any, i: number) => (
-                      <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border/50">
-                        <Badge variant="outline" className={`shrink-0 text-xs border-0 ${severityColors[w.severity] ?? severityColors.low}`}>
-                          {w.severity === "high" ? "Hoch" : w.severity === "medium" ? "Mittel" : "Gering"}
-                        </Badge>
-                        <div>
-                          <p className="text-sm font-medium">{w.title}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{w.description}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Lineup Suggestions */}
-            {prep.lineup_suggestions?.length > 0 && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-display flex items-center gap-2">
-                    <Users className="h-4 w-4 text-primary" />
-                    Aufstellungs-Tipps
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {prep.lineup_suggestions.map((ls: any, i: number) => (
-                      <div key={i} className="flex items-center gap-3 p-2.5 rounded-lg border border-border/30">
-                        <Badge variant={ls.recommendation === "start" ? "default" : "secondary"} className="text-xs shrink-0">
-                          {ls.recommendation === "start" ? "Startelf" : ls.recommendation === "bench" ? "Bank" : "Beobachten"}
-                        </Badge>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium truncate">{ls.player_name}</p>
-                          <p className="text-xs text-muted-foreground truncate">{ls.reasoning}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Set Piece Plan + Risk Factors */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {prep.set_piece_plan && (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-primary" />
-                      Standard-Plan
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-xs text-foreground/80 leading-relaxed">{prep.set_piece_plan}</p>
-                  </CardContent>
-                </Card>
-              )}
-
-              {prep.own_risk_factors?.length > 0 && (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display flex items-center gap-2">
-                      <Shield className="h-4 w-4 text-destructive" />
-                      Eigene Risiken
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      {prep.own_risk_factors.map((rf: any, i: number) => (
-                        <div key={i}>
-                          <p className="text-xs font-medium">{rf.title}</p>
-                          <p className="text-xs text-muted-foreground">{rf.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-
-            {/* Confidence Note */}
-            {prep.confidence_note && (
-              <div className="rounded-xl border border-border/50 bg-muted/20 p-4 text-center">
-                <p className="text-xs text-muted-foreground">
-                  <Brain className="inline h-3 w-3 mr-1" />
-                  {prep.confidence_note}
-                  {prep.match_history_count > 0 && ` (Basierend auf ${prep.match_history_count} bisherigen Spielen)`}
-                </p>
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* Past Preparations */}
-        {!prep && (pastPreps ?? []).length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-display flex items-center gap-2">
-                <ClipboardList className="h-4 w-4 text-primary" />
-                Bisherige Vorbereitungen
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {(pastPreps ?? []).map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setActivePrep(p)}
-                    className="flex items-center justify-between w-full p-3 rounded-lg border border-border/50 hover:bg-muted/30 transition-colors text-left"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">vs. {p.opponent_name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(p.created_at).toLocaleDateString("de-DE")} · Formation: {p.preparation_data?.recommended_formation ?? "?"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setDeleteId(p.id); }}
-                        className="p-1.5 rounded-lg hover:bg-destructive/10 transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive/70" />
-                      </button>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Empty state */}
-        {!prep && (pastPreps ?? []).length === 0 && !generating && (
-          <Card className="py-12 text-center">
-            <CardContent>
-              <Brain className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-              <h2 className="font-semibold font-display text-lg">
-                {(recentOpponents ?? []).length === 0 ? "Noch keine Spieldaten" : "Erste Spielvorbereitung"}
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                {(recentOpponents ?? []).length === 0
-                  ? "Erstelle zuerst mindestens ein Spiel mit Gegner, damit die KI auf Daten zurückgreifen kann. Die Spielvorbereitung basiert auf deiner Spielhistorie und Gegner-Profilen."
-                  : "Gib den nächsten Gegner ein und lass dir einen datenbasierten Matchplan generieren — basierend auf eurer Gegner-Historie und aktueller Teamform."}
-              </p>
-              {(recentOpponents ?? []).length === 0 && (
-                <Link to="/matches/new">
-                  <Button variant="hero" size="sm" className="mt-4 gap-2">
-                    <Swords className="h-4 w-4" /> Erstes Spiel anlegen
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" className="h-11" onClick={() => print(activePrep)}>
+                    <Printer className="mr-2 h-4 w-4" aria-hidden="true" /> Drucken oder als PDF
                   </Button>
-                </Link>
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </AppLayout>
+                  <Button variant="ghost" className="h-11" disabled={generating} onClick={() => void generate(activePrep.opponent_name)}>
+                    {generating && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {generating ? "Wird neu erstellt …" : "Neu erstellen"}
+                  </Button>
+                </div>
+              </header>
+              <PreparationPlan data={activePrep.preparation_data} />
+            </>
+          ) : (
+            <>
+              <header>
+                <h1 className="font-display text-4xl font-bold leading-none">Vorbereitung</h1>
+                <p className="mt-2 max-w-prose text-[15px] text-muted-foreground">
+                  Die KI schlägt einen Matchplan gegen euren nächsten Gegner vor: aus euren letzten Spielen und früheren Duellen mit diesem Gegner.
+                </p>
+              </header>
 
-    <ConfirmDialog
-      open={!!deleteId}
-      onOpenChange={(open) => !open && setDeleteId(null)}
-      title="Vorbereitung löschen"
-      description="Möchtest du diese Spielvorbereitung wirklich löschen? Dies kann nicht rückgängig gemacht werden."
-      confirmLabel="Löschen"
-      onConfirm={handleDelete}
-      destructive
-    />
+              <form
+                className="space-y-3 rounded-md border border-border bg-card p-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void generate(opponentName);
+                }}
+              >
+                <div className="space-y-1.5">
+                  <label htmlFor={inputId} className="text-sm font-medium">
+                    Gegner
+                  </label>
+                  <input
+                    id={inputId}
+                    type="text"
+                    value={opponentName}
+                    onChange={(e) => setOpponentName(e.target.value)}
+                    placeholder="z. B. Kickers Offenbach U19"
+                    aria-describedby={hintId}
+                    autoComplete="off"
+                    className="h-12 w-full rounded-md border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    list="opponents-list"
+                  />
+                  <datalist id="opponents-list">
+                    {(recentOpponents ?? []).map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                  <p id={hintId} className="text-sm text-muted-foreground">
+                    Das dauert meist weniger als eine Minute.
+                  </p>
+                </div>
+                <Button type="submit" className="h-12 w-full text-base font-semibold sm:w-auto" disabled={generating || !opponentName.trim()}>
+                  {generating && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {generating ? "Matchplan wird erstellt …" : "Matchplan erstellen"}
+                </Button>
+              </form>
+
+              <section aria-labelledby="past-heading" className="space-y-3">
+                <h2 id="past-heading" className="font-display text-2xl font-bold">
+                  Frühere Matchpläne
+                </h2>
+                {isLoading ? (
+                  <div className="h-24 animate-pulse rounded-md bg-muted" />
+                ) : (pastPreps ?? []).length === 0 ? (
+                  <div className="rounded-md border border-dashed border-border p-4 text-[15px] text-muted-foreground">
+                    {(recentOpponents ?? []).length === 0 ? (
+                      <>
+                        Noch keine Spiele angelegt. Der Plan wird besser, je mehr Spiele ausgewertet sind.{" "}
+                        <Link to="/matches/new" className="font-medium text-foreground underline underline-offset-4">
+                          Spiel anlegen
+                        </Link>
+                      </>
+                    ) : (
+                      "Noch kein Matchplan. Gib oben den nächsten Gegner ein."
+                    )}
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                    {(pastPreps ?? []).map((p) => {
+                      const data = toPreparationData(p.preparation_data);
+                      const formation = data && typeof data === "object" ? data.recommended_formation : undefined;
+                      return (
+                        <li key={p.id} className="flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => setActivePrep(p)}
+                            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-raised"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-display text-xl font-semibold leading-tight">{p.opponent_name}</span>
+                              <span className="block text-sm text-muted-foreground">
+                                {day(p.created_at)}
+                                {formation && (
+                                  <>
+                                    , Grundordnung <span className="whitespace-nowrap">{formation}</span>
+                                  </>
+                                )}
+                              </span>
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteId(p.id)}
+                            aria-label={`Matchplan gegen ${p.opponent_name} löschen`}
+                            className="flex h-16 w-12 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </AppLayout>
+
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        title="Matchplan löschen?"
+        description="Der Matchplan wird endgültig gelöscht."
+        confirmLabel="Löschen"
+        onConfirm={handleDelete}
+        destructive
+      />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import { useAuth } from "@/components/AuthProvider";
 import { toast } from "sonner";
 import type { CalibrationData } from "@/lib/types";
@@ -55,9 +56,9 @@ export function useCreateField() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fields"] });
-      toast.success("Platz hinzugefügt");
+      toast.success("Platz angelegt");
     },
-    onError: () => toast.error("Fehler beim Erstellen"),
+    onError: () => toast.error("Anlegen hat nicht geklappt. Bitte erneut versuchen."),
   });
 }
 
@@ -67,7 +68,7 @@ export function useUpdateField() {
     mutationFn: async ({ id, ...updates }: { id: string; name?: string; width_m?: number; height_m?: number; calibration?: CalibrationData | null }) => {
       const { data, error } = await supabase
         .from("fields")
-        .update(updates as any)
+        .update(updates as unknown as TablesUpdate<"fields">)
         .eq("id", id)
         .select()
         .single();
@@ -77,9 +78,9 @@ export function useUpdateField() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fields"] });
       qc.invalidateQueries({ queryKey: ["field"] });
-      toast.success("Platz aktualisiert");
+      toast.success("Platz gespeichert");
     },
-    onError: () => toast.error("Fehler beim Aktualisieren"),
+    onError: () => toast.error("Speichern hat nicht geklappt. Bitte erneut versuchen."),
   });
 }
 
@@ -94,7 +95,13 @@ export function useDeleteField() {
       qc.invalidateQueries({ queryKey: ["fields"] });
       toast.success("Platz gelöscht");
     },
-    onError: () => toast.error("Fehler beim Löschen"),
+    onError: (error: { code?: string } | null) =>
+      // 23503: Fremdschlüssel – auf dem Platz gibt es Spiele (matches.field_id ON DELETE RESTRICT).
+      toast.error(
+        error?.code === "23503"
+          ? "Auf diesem Platz gibt es schon Spiele. Er bleibt deshalb erhalten."
+          : "Löschen hat nicht geklappt. Bitte erneut versuchen.",
+      ),
   });
 }
 
@@ -105,17 +112,21 @@ export function useSaveCalibration() {
       // Save to Supabase
       const { error } = await supabase
         .from("fields")
-        .update({ calibration: calibration as any })
+        .update({ calibration: calibration as unknown as Json })
         .eq("id", fieldId);
       if (error) throw error;
-      // Also cache in localStorage
-      localStorage.setItem(`calibration_${fieldId}`, JSON.stringify(calibration));
+      // Zusätzlich lokal merken (z. B. für die Aufnahme ohne Netz); privater Modus kann das verbieten.
+      try {
+        localStorage.setItem(`calibration_${fieldId}`, JSON.stringify(calibration));
+      } catch {
+        /* nicht kritisch */
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fields"] });
       qc.invalidateQueries({ queryKey: ["field"] });
-      toast.success("Kalibrierung gespeichert");
+      toast.success("Einmessung gespeichert");
     },
-    onError: () => toast.error("Fehler beim Speichern"),
+    onError: () => toast.error("Speichern hat nicht geklappt. Bitte erneut versuchen."),
   });
 }

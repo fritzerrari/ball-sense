@@ -12,9 +12,10 @@ export type KpiKey = "possession" | "total_distance" | "avg_distance" | "top_spe
 
 const KPI_META: Record<KpiKey, { label: string; unit: string; field: string }> = {
   possession: { label: "Ballbesitz", unit: "%", field: "possession_pct" },
-  total_distance: { label: "Gesamt-Distanz", unit: "km", field: "total_distance_km" },
-  avg_distance: { label: "Ø Distanz", unit: "km", field: "avg_distance_km" },
-  top_speed: { label: "Topspeed", unit: "km/h", field: "top_speed_kmh" },
+  // Aus Fotos im Abstand von 15–60 s nicht messbar: nur als grobe Schätzung beschriften.
+  total_distance: { label: "Laufstrecke Team, grob geschätzt", unit: "km", field: "total_distance_km" },
+  avg_distance: { label: "Laufstrecke pro Spieler, grob geschätzt", unit: "km", field: "avg_distance_km" },
+  top_speed: { label: "Höchstes Tempo, grob geschätzt", unit: "km/h", field: "top_speed_kmh" },
 };
 
 interface Props {

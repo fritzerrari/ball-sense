@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import AppLayout from "@/components/AppLayout";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { CheckCircle2, Loader2, Upload, Brain, Lightbulb, ClipboardList, ArrowRight, RefreshCw } from "lucide-react";
+import { Check, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const STAGES = [
-  { key: "uploaded", label: "Frames empfangen", icon: Upload },
-  { key: "analyzing", label: "Spielstruktur analysieren", icon: Brain },
-  { key: "interpreting", label: "Coaching-Insights generieren", icon: Lightbulb },
-  { key: "complete", label: "Report erstellen", icon: ClipboardList },
+  { key: "queued", title: "Bilder sind angekommen", text: "Die Fotos aller Handys liegen auf dem Server." },
+  { key: "analyzing", title: "Fotos werden ausgewertet", text: "Spielfeld, Mannschaften, Grundordnung und Zonen." },
+  { key: "interpreting", title: "Bericht wird geschrieben", text: "Stärken, Baustellen und Vorschläge fürs Training." },
+  { key: "complete", title: "Bericht ist fertig", text: "Ergebnis, Spielverlauf und Trainingsvorschläge." },
 ] as const;
 
 type JobStatus = "queued" | "analyzing" | "interpreting" | "complete" | "failed" | "cancelled";
@@ -124,7 +123,7 @@ export default function ProcessingPage() {
         .maybeSingle();
 
       if (activeJob) {
-        toast.info("Analyse läuft bereits…");
+        toast.info("Die Auswertung läuft schon.");
         setStatus(activeJob.status as JobStatus);
         setRetrying(false);
         return;
@@ -150,128 +149,128 @@ export default function ProcessingPage() {
       setStatus("queued");
       setProgress(0);
       setErrorMessage(null);
-      toast.info("Analyse wird erneut gestartet…");
+      toast.info("Auswertung startet neu.");
     } catch {
-      toast.error("Retry fehlgeschlagen");
+      toast.error("Neustart hat nicht geklappt. Bitte gleich noch einmal versuchen.");
     } finally {
       setRetrying(false);
     }
   };
 
-  const currentStageIndex = STAGES.findIndex(s => s.key === status);
   const isComplete = status === "complete";
   const isFailed = status === "failed" || status === "cancelled";
-  const statusHeading = isComplete
-    ? "Analyse abgeschlossen"
-    : isFailed
-      ? "Analyse fehlgeschlagen"
-      : "Analyse läuft";
-  const statusDescription = isComplete
-    ? "Dein Spielbericht ist fertig."
-    : isFailed
-      ? "Es gab ein Problem bei der Analyse."
-      : "Dein Spielbericht wird automatisch erstellt.";
+  // Wartet der Auftrag noch, sind die Bilder trotzdem schon da: Schritt 1 ist dann erledigt.
+  const currentStageIndex = isComplete ? STAGES.length : status === "interpreting" ? 2 : 1;
+  const heading = isComplete ? "Bericht ist fertig" : isFailed ? "Auswertung hat nicht geklappt" : "Auswertung läuft";
+
+  const diagnosis = (() => {
+    if (!frameDiagnostics) return null;
+    const { total, cameras, recordingMin } = frameDiagnostics;
+    if (total === 0) return "Es sind keine Bilder angekommen. Vermutlich hatte das Handy keine Verbindung, oder die Aufnahme wurde nicht gestartet.";
+    if (total < 15) return `Nur ${total} Bilder angekommen. Für eine Auswertung braucht es mindestens 15 pro Halbzeit.`;
+    if (cameras === 0) return "Kein Handy hat während des Spiels aufgenommen.";
+    if (recordingMin != null && recordingMin < 5) return `Die Aufnahme war mit ${recordingMin} Minuten zu kurz.`;
+    return "Die Bilder sind da. Meist war die KI kurz nicht erreichbar, ein Neustart hilft dann.";
+  })();
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-xl py-12">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-display font-bold">{statusHeading}</h1>
-          <p className="text-muted-foreground mt-2">{statusDescription}</p>
-        </div>
+      <div className="mx-auto max-w-xl space-y-6 py-4">
+        <header>
+          <h1 className="font-display text-4xl font-bold leading-none">{heading}</h1>
+          <p className="mt-3 text-[15px] text-muted-foreground" aria-live="polite">
+            {isComplete
+              ? "Ergebnis, Spielverlauf, Stärken, Baustellen und Vorschläge fürs Training stehen bereit."
+              : isFailed
+                ? errorMessage || "Beim Auswerten ist etwas schiefgegangen."
+                : "Du kannst die Seite schließen. Der Bericht erscheint unter Spiele, sobald er fertig ist."}
+          </p>
+        </header>
 
-        <Card className="border-border bg-card">
-          <CardContent className="pt-6 space-y-6">
+        {!isFailed && (
+          <ol className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
             {STAGES.map((stage, i) => {
-              const done = i < currentStageIndex || isComplete;
-              const active = i === currentStageIndex && !isComplete && !isFailed;
-              const Icon = stage.icon;
+              const done = i < currentStageIndex;
+              const active = i === currentStageIndex && !isComplete;
               return (
-                <div key={stage.key} className="flex items-center gap-4">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
-                    done ? "border-primary bg-primary text-primary-foreground" :
-                    active ? "border-primary bg-primary/10 text-primary" :
-                    "border-muted bg-muted/30 text-muted-foreground"
-                  }`}>
-                    {done ? <CheckCircle2 className="h-5 w-5" /> :
-                     active ? <Loader2 className="h-5 w-5 animate-spin" /> :
-                     <Icon className="h-5 w-5" />}
-                  </div>
-                  <span className={`text-sm font-medium ${done ? "text-foreground" : active ? "text-primary" : "text-muted-foreground"}`}>
-                    {stage.label}
+                <li key={stage.key} aria-current={active ? "step" : undefined} className="flex items-start gap-4 px-4 py-4">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${
+                      done ? "bg-foreground text-background" : active ? "border-2 border-foreground text-foreground" : "border border-border text-muted-foreground"
+                    }`}
+                  >
+                    {done ? <Check className="h-4 w-4" /> : active ? <Loader2 className="h-4 w-4 animate-spin" /> : i + 1}
                   </span>
-                </div>
+                  <span className="min-w-0">
+                    <span className={`block font-display text-xl font-semibold leading-tight ${done || active ? "text-foreground" : "text-muted-foreground"}`}>
+                      {stage.title}
+                      <span className="sr-only">{done ? ", erledigt" : active ? ", läuft" : ", noch offen"}</span>
+                    </span>
+                    <span className="mt-0.5 block text-[15px] text-muted-foreground">{stage.text}</span>
+                  </span>
+                </li>
               );
             })}
+          </ol>
+        )}
 
-            {!isComplete && !isFailed && (
-              <Progress value={progress} className="mt-4" />
-            )}
+        {!isComplete && !isFailed && (
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between text-sm text-muted-foreground">
+              <span>Fortschritt</span>
+              <span className="tabular-nums">{Math.round(progress)} %</span>
+            </div>
+            <Progress value={progress} aria-label="Fortschritt der Auswertung" />
+          </div>
+        )}
 
-            {showSlowBanner && !isFailed && (
-              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                <p className="font-semibold text-warning dark:text-warning">⏱ Etwas dauert länger als gewohnt…</p>
-                <p className="mt-1 text-muted-foreground">
-                  Die Analyse läuft seit über 5 Minuten ohne sichtbaren Fortschritt. Falls nach 30 Minuten nichts passiert ist, markiert das System den Job automatisch als fehlgeschlagen und du kannst neu starten.
-                </p>
-              </div>
-            )}
+        {showSlowBanner && !isFailed && (
+          <aside className="flex items-start gap-3 rounded-md border border-border bg-raised p-4">
+            <span aria-hidden="true" className="mt-0.5 inline-block h-5 w-3.5 shrink-0 -rotate-6 rounded-[2px] bg-yellow-card" />
+            <p className="text-[15px]">
+              Das dauert länger als üblich. Tut sich 30 Minuten lang nichts, bricht das System ab, und du kannst die Auswertung hier neu starten.
+            </p>
+          </aside>
+        )}
 
-            {isFailed && (
-              <div className="space-y-3">
-                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
-                  <p className="text-sm text-destructive font-medium text-center">
-                    {errorMessage || "Analyse fehlgeschlagen. Bitte versuche es erneut."}
-                  </p>
-                </div>
-
-                {frameDiagnostics && (
-                  <div className="rounded-lg bg-muted/40 border border-border p-4 space-y-2">
-                    <p className="text-xs font-semibold text-foreground">Diagnose</p>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <div className="text-muted-foreground">Frames</div>
-                        <div className="font-semibold">{frameDiagnostics.total}</div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground">Kameras</div>
-                        <div className="font-semibold">{frameDiagnostics.cameras}</div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground">Aufnahme</div>
-                        <div className="font-semibold">{frameDiagnostics.recordingMin != null ? `${frameDiagnostics.recordingMin} min` : "—"}</div>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground pt-1 border-t border-border">
-                      {(() => {
-                        const { total, cameras, recordingMin } = frameDiagnostics;
-                        if (total === 0) return "Keine Frames empfangen — die Kamera hat vermutlich keine Daten hochgeladen. Prüfe Internetverbindung & Kamera-Setup.";
-                        if (total < 15) return `Zu wenige Frames (${total}) für eine zuverlässige Analyse. Empfohlen: mindestens 15 Frames pro Halbzeit. Bitte länger aufnehmen oder Kamera-Setup prüfen.`;
-                        if (cameras === 0) return "Keine aktive Kamera erkannt. Stelle sicher, dass mindestens ein Gerät während des Spiels aufgenommen hat.";
-                        if (recordingMin != null && recordingMin < 5) return `Aufnahmedauer (${recordingMin} min) zu kurz für eine vollständige Spielanalyse.`;
-                        return "Daten sind vorhanden — der Fehler liegt wahrscheinlich an einem temporären KI-Gateway-Problem. Erneut versuchen sollte funktionieren.";
-                      })()}
-                    </p>
+        {isFailed && (
+          <div className="space-y-4">
+            {frameDiagnostics && (
+              <section aria-labelledby="diagnose-title" className="rounded-md border border-border bg-card">
+                <h2 id="diagnose-title" className="border-b border-border px-4 py-3 font-display text-xl font-semibold">Was angekommen ist</h2>
+                <dl className="grid grid-cols-3 divide-x divide-border">
+                  <div className="px-4 py-3">
+                    <dt className="text-sm text-muted-foreground">Bilder</dt>
+                    <dd className="font-display text-2xl font-bold tabular-nums">{frameDiagnostics.total}</dd>
                   </div>
-                )}
-
-                <Button onClick={handleRetry} disabled={retrying} variant="outline" className="w-full gap-2">
-                  {retrying ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                  Erneut versuchen
-                </Button>
-                <Button onClick={() => navigate(`/matches/${id}`)} variant="ghost" className="w-full text-xs">
-                  Zum Match-Bericht (manuell prüfen)
-                </Button>
-              </div>
+                  <div className="px-4 py-3">
+                    <dt className="text-sm text-muted-foreground">Handys</dt>
+                    <dd className="font-display text-2xl font-bold tabular-nums">{frameDiagnostics.cameras}</dd>
+                  </div>
+                  <div className="px-4 py-3">
+                    <dt className="text-sm text-muted-foreground">Aufnahme</dt>
+                    <dd className="font-display text-2xl font-bold tabular-nums">{frameDiagnostics.recordingMin != null ? `${frameDiagnostics.recordingMin} Min` : "–"}</dd>
+                  </div>
+                </dl>
+                {diagnosis && <p className="border-t border-border px-4 py-3 text-[15px] text-muted-foreground">{diagnosis}</p>}
+              </section>
             )}
+            <Button onClick={handleRetry} disabled={retrying} className="h-12 w-full text-base">
+              {retrying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />}
+              Auswertung neu starten
+            </Button>
+            <Button onClick={() => navigate(`/matches/${id}`)} variant="outline" className="h-12 w-full text-base">
+              Zum Spiel
+            </Button>
+          </div>
+        )}
 
-            {isComplete && (
-              <Button onClick={() => navigate(`/matches/${id}`)} className="w-full gap-2">
-                Report ansehen <ArrowRight className="h-4 w-4" />
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        {isComplete && (
+          <Button onClick={() => navigate(`/matches/${id}`)} className="h-12 w-full text-base">
+            Bericht ansehen
+          </Button>
+        )}
       </div>
     </AppLayout>
   );

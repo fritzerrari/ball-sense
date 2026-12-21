@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useSearchParams, Navigate } from "react-router-dom";
-import { useState, useRef, useMemo } from "react";
-import { ArrowLeft, Mail, Lock, Eye, EyeOff, Building2, Loader2, ShieldCheck, Camera, Download, Share, Smartphone, ChevronRight } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Camera, Download, Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Checkbox } from "@/components/ui/checkbox";
 import { safeRedirectPath } from "@/lib/safe-redirect";
+import { cn } from "@/lib/utils";
 
 function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
   let score = 0;
@@ -19,67 +20,138 @@ function getPasswordStrength(pw: string): { score: number; label: string; color:
   if (/[0-9]/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
 
-  if (score <= 1) return { score: 20, label: "Sehr schwach", color: "bg-destructive" };
-  if (score === 2) return { score: 40, label: "Schwach", color: "bg-destructive/70" };
-  if (score === 3) return { score: 60, label: "Mittel", color: "bg-warning" };
-  if (score === 4) return { score: 80, label: "Stark", color: "bg-primary/70" };
-  return { score: 100, label: "Sehr stark", color: "bg-primary" };
+  if (score <= 1) return { score: 20, label: "Sehr schwach", color: "bg-red-card" };
+  if (score === 2) return { score: 40, label: "Schwach", color: "bg-red-card" };
+  if (score === 3) return { score: 60, label: "Mittel", color: "bg-yellow-card" };
+  if (score === 4) return { score: 80, label: "Stark", color: "bg-win" };
+  return { score: 100, label: "Sehr stark", color: "bg-win" };
 }
 
-type LoginMode = "login" | "register";
+/** login/register: Formular · reset: Link anfordern · update: neues Passwort nach dem Link aus der Mail */
+type LoginMode = "login" | "register" | "reset" | "update";
+
+const INPUT =
+  "h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function Wordmark() {
+  return (
+    <Link to="/" className="inline-flex h-11 items-center font-display text-2xl font-bold leading-none">
+      FieldIQ
+    </Link>
+  );
+}
+
+function PasswordField({
+  id,
+  value,
+  onChange,
+  autoComplete,
+  showStrength,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+  showStrength?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  const strength = getPasswordStrength(value);
+  return (
+    <div>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          minLength={6}
+          required
+          className={cn(INPUT, "pr-12")}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+          aria-label={visible ? "Passwort verbergen" : "Passwort anzeigen"}
+        >
+          {visible ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+        </button>
+      </div>
+      {showStrength && value.length > 0 && (
+        <div className="mt-2 flex items-center gap-3">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full transition-all", strength.color)} style={{ width: `${strength.score}%` }} />
+          </div>
+          <span className="text-sm text-muted-foreground">{strength.label}</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Login() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
-  const { isStandalone, isIos, install, deferredPrompt } = usePwaInstall();
+  const { isStandalone, install, deferredPrompt } = usePwaInstall();
   const redirectTarget = safeRedirectPath(searchParams.get("redirect"));
+  const ids = { club: useId(), email: useId(), password: useId(), tos: useId() };
 
   const [installSkipped, setInstallSkipped] = useState(() => {
-    const skippedAt = Number(localStorage.getItem("pwa-install-skipped-at") ?? "0");
-    return skippedAt > 0 && Date.now() - skippedAt < 1000 * 60 * 60 * 24 * 30; // 30 days
+    try {
+      const skippedAt = Number(localStorage.getItem("pwa-install-skipped-at") ?? "0");
+      return skippedAt > 0 && Date.now() - skippedAt < 1000 * 60 * 60 * 24 * 30; // 30 Tage
+    } catch {
+      return false;
+    }
   });
 
-  // If standalone (installed PWA), skip install screen entirely
-  const showInstallScreen = isMobile && !isStandalone && !installSkipped;
-
-  const handleSkipInstall = () => {
-    setInstallSkipped(true);
-    localStorage.setItem("pwa-install-skipped-at", String(Date.now()));
-  };
-
-  const handleInstallClick = async () => {
-    const result = await install();
-    if (result === "accepted") {
-      // PWA installed
-    }
-  };
-
-  const initialMode = useMemo(() => {
+  const initialMode = useMemo<LoginMode>(() => {
     const paramMode = searchParams.get("mode");
-    if (paramMode === "login" || paramMode === "register") return paramMode as LoginMode;
-    return "login" as LoginMode;
+    if (paramMode === "login" || paramMode === "register" || paramMode === "reset" || paramMode === "update") return paramMode;
+    // Link aus der Passwort-Mail ohne mode-Parameter
+    if (typeof window !== "undefined" && /(^#|&)type=recovery(&|$)/.test(window.location.hash)) return "update";
+    return "login";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [mode, setMode] = useState<LoginMode>(initialMode);
-  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [clubName, setClubName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [acceptedTos, setAcceptedTos] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   const failCountRef = useRef(0);
   const lockedUntilRef = useRef<number>(0);
 
-  if (!loading && user) {
+  // Wer gezielt kommt (Anmelden/Registrieren/Rücksprung/Passwort), sieht kein Start-Menü dazwischen.
+  const cameWithIntent = !!(searchParams.get("mode") || searchParams.get("redirect") || initialMode === "update");
+  const showInstallScreen = isMobile && !isStandalone && !installSkipped && !cameWithIntent;
+
+  if (!loading && user && mode !== "update") {
     return <Navigate to={redirectTarget} replace />;
   }
 
-  const pwStrength = getPasswordStrength(password);
   const isLogin = mode === "login";
   const isRegister = mode === "register";
+
+  const handleSkipInstall = () => {
+    setInstallSkipped(true);
+    try {
+      localStorage.setItem("pwa-install-skipped-at", String(Date.now()));
+    } catch {
+      // privater Modus: Auswahl gilt nur für diese Sitzung
+    }
+  };
+
+  const createClubForUser = async () => {
+    const { error } = await supabase.rpc("create_user_club", { _name: clubName.trim() });
+    if (error) throw error;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,29 +162,24 @@ export default function Login() {
       toast.error(`Zu viele Versuche. Bitte warte ${secs} Sekunden.`);
       return;
     }
-
     if (!email.trim() || !password.trim()) {
       toast.error("Bitte E-Mail und Passwort eingeben.");
       return;
     }
-
     if (isRegister && !clubName.trim()) {
-      toast.error("Bitte Vereinsnamen eingeben.");
+      toast.error("Bitte den Vereinsnamen eingeben.");
       return;
     }
-
     if (password.length < 6) {
-      toast.error("Passwort muss mindestens 6 Zeichen lang sein.");
+      toast.error("Das Passwort braucht mindestens 6 Zeichen.");
       return;
     }
-
     if (isRegister && !acceptedTos) {
-      toast.error("Bitte akzeptiere die AGB und Datenschutzrichtlinie.");
+      toast.error("Bitte AGB und Datenschutzerklärung bestätigen.");
       return;
     }
 
     setSubmitting(true);
-
     try {
       if (isLogin) {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -121,20 +188,16 @@ export default function Login() {
           if (failCountRef.current >= 5) {
             lockedUntilRef.current = Date.now() + 60000;
             failCountRef.current = 0;
-            toast.error("Zu viele fehlgeschlagene Versuche. 60 Sekunden Sperre.");
+            toast.error("Zu viele Fehlversuche. Anmeldung für 60 Sekunden gesperrt.");
             return;
           }
-          if (error.message.includes("Invalid login")) {
-            toast.error("Ungültige E-Mail oder Passwort.");
-          } else if (error.message.includes("Email not confirmed")) {
-            toast.error("Bitte bestätige zuerst deine E-Mail-Adresse.");
-          } else {
-            toast.error(error.message);
-          }
+          if (error.message.includes("Invalid login")) toast.error("E-Mail oder Passwort stimmt nicht.");
+          else if (error.message.includes("Email not confirmed")) toast.error("Bitte bestätige zuerst deine E-Mail-Adresse.");
+          else toast.error(error.message);
           return;
         }
         failCountRef.current = 0;
-        toast.success("Erfolgreich angemeldet!");
+        toast.success("Angemeldet");
         navigate(redirectTarget);
       } else {
         const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
@@ -142,23 +205,20 @@ export default function Login() {
           password,
           options: { emailRedirectTo: window.location.origin },
         });
-
         if (signUpError) {
           toast.error(signUpError.message);
           return;
         }
-
         if (!signUpData.user) {
-          toast.error("Registrierung fehlgeschlagen.");
+          toast.error("Registrierung hat nicht geklappt.");
           return;
         }
-
         if (signUpData.session) {
           await createClubForUser();
-          toast.success("Konto erstellt! Willkommen bei FieldIQ.");
+          toast.success("Konto angelegt. Willkommen bei FieldIQ.");
           navigate("/onboarding");
         } else {
-          toast.success("Registrierung erfolgreich! Bitte bestätige deine E-Mail-Adresse.");
+          toast.success("Fast geschafft: Bitte bestätige deine E-Mail-Adresse über den Link in der Mail.");
         }
       }
     } catch {
@@ -168,66 +228,91 @@ export default function Login() {
     }
   };
 
-  const createClubForUser = async () => {
-    const { error } = await supabase.rpc("create_user_club", { _name: clubName.trim() });
-    if (error) throw error;
+  const handleResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || !email.trim()) return;
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/login?mode=update`,
+      });
+      if (error) throw error;
+      setResetSent(true);
+    } catch {
+      toast.error("Der Link konnte nicht verschickt werden. Bitte später erneut versuchen.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePasswordUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (password.length < 6) {
+      toast.error("Das Passwort braucht mindestens 6 Zeichen.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      toast.success("Neues Passwort gespeichert");
+      navigate(redirectTarget, { replace: true });
+    } catch {
+      toast.error("Das Passwort konnte nicht gespeichert werden. Fordere bitte einen neuen Link an.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (showInstallScreen) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-        <div className="absolute inset-0 field-grid opacity-20" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-primary/5 rounded-full blur-[100px]" />
-
-        <div className="w-full max-w-sm relative z-10 space-y-8 text-center">
-          {/* Logo */}
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground text-2xl font-black font-display shadow-lg">
-              F
-            </div>
-            <div className="font-display text-2xl font-bold flex items-center gap-1.5">
-              <span className="text-foreground">Field</span>
-              <span className="gradient-text">IQ</span>
-            </div>
-          </div>
-
-          {/* 3 main action buttons */}
-          <div className="space-y-3">
-            <Link to="/camera" className="block">
-              <Button variant="hero" size="lg" className="w-full text-base gap-2">
-                <Camera className="h-5 w-5" />
-                Kamera
-              </Button>
-            </Link>
-            <Link to="/login?mode=login" className="block" onClick={handleSkipInstall}>
-              <Button variant="heroOutline" size="lg" className="w-full text-base gap-2">
-                <Lock className="h-5 w-5" />
-                Login
-              </Button>
-            </Link>
-            <Link to="/login?mode=register" className="block" onClick={handleSkipInstall}>
-              <Button variant="outline" size="lg" className="w-full text-base gap-2">
-                <Building2 className="h-5 w-5" />
-                Registrierung
-              </Button>
-            </Link>
-          </div>
-
-          {/* Install hint (subtle, not blocking) */}
+      <div className="flex min-h-screen flex-col bg-background px-4 pb-8 pt-3">
+        <div className="flex items-center justify-between">
+          <Wordmark />
+          <ThemeToggle />
+        </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-8">
+          <h1 className="font-display text-5xl font-bold leading-[0.95]">Was möchtest du tun?</h1>
+          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+            <li>
+              <Link to="/camera" className="flex min-h-[4.5rem] items-center gap-4 px-4 py-3 hover:bg-raised">
+                <Camera className="h-6 w-6 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-display text-xl font-semibold leading-tight">Als Helfer filmen</span>
+                  <span className="block text-sm text-muted-foreground">Mit dem Kamera-Code vom Trainer</span>
+                </span>
+              </Link>
+            </li>
+            <li>
+              <Link to="/login?mode=login" onClick={handleSkipInstall} className="flex min-h-[4.5rem] items-center gap-4 px-4 py-3 hover:bg-raised">
+                <span aria-hidden="true" className="w-6 shrink-0 text-center font-display text-xl font-bold">→</span>
+                <span>
+                  <span className="block font-display text-xl font-semibold leading-tight">Anmelden</span>
+                  <span className="block text-sm text-muted-foreground">Du hast schon ein Konto</span>
+                </span>
+              </Link>
+            </li>
+            <li>
+              <Link to="/login?mode=register" onClick={handleSkipInstall} className="flex min-h-[4.5rem] items-center gap-4 px-4 py-3 hover:bg-raised">
+                <span aria-hidden="true" className="w-6 shrink-0 text-center font-display text-xl font-bold">+</span>
+                <span>
+                  <span className="block font-display text-xl font-semibold leading-tight">Konto anlegen</span>
+                  <span className="block text-sm text-muted-foreground">Für Trainerinnen und Trainer</span>
+                </span>
+              </Link>
+            </li>
+          </ul>
           {!isStandalone && (
-            <div className="glass-card p-4 space-y-3">
-              <p className="text-xs text-muted-foreground">
-                💡 Tipp: Installiere FieldIQ als App für Vollbild und schnelleren Start.
-              </p>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>Tipp: Als App auf dem Startbildschirm startet FieldIQ schneller und im Vollbild.</p>
               {deferredPrompt ? (
-                <Button variant="ghost" size="sm" className="w-full gap-2" onClick={handleInstallClick}>
-                  <Download className="h-4 w-4" /> App installieren
+                <Button variant="outline" className="h-11" onClick={() => void install()}>
+                  <Download className="mr-2 h-4 w-4" aria-hidden="true" /> App installieren
                 </Button>
               ) : (
-                <Link to="/install">
-                  <Button variant="ghost" size="sm" className="w-full gap-2">
-                    <Download className="h-4 w-4" /> Anleitung
-                  </Button>
+                <Link to="/install" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
+                  So installierst du die App
                 </Link>
               )}
             </div>
@@ -238,146 +323,140 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="absolute inset-0 field-grid opacity-20" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-primary/5 rounded-full blur-[100px]" />
-
-      <div className="absolute top-4 right-4 z-20">
+    <div className="flex min-h-screen flex-col bg-background px-4 pb-10 pt-3">
+      <div className="flex items-center justify-between">
+        <Wordmark />
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-sm relative z-10 space-y-6">
-        <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Zurück
+      <main className="mx-auto w-full max-w-sm flex-1 space-y-6 pt-6 sm:pt-12">
+        <Link to="/" className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Zur Startseite
         </Link>
 
-        <div>
-          <Link to="/" className="font-display text-2xl font-bold flex items-center gap-1.5">
-            <span className="w-7 h-7 rounded bg-primary flex items-center justify-center text-primary-foreground text-sm font-black">F</span>
-            <span className="text-foreground">Field</span>
-            <span className="gradient-text">IQ</span>
-          </Link>
-
-          {/* Mode toggle tabs — Login / Register only */}
-          <div className="flex mt-4 rounded-lg bg-muted p-1 gap-1">
-            <button
-              onClick={() => setMode("login")}
-              className={`flex-1 text-sm font-medium py-2 px-3 rounded-md transition-colors ${
-                isLogin ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Anmelden
-            </button>
-            <button
-              onClick={() => setMode("register")}
-              className={`flex-1 text-sm font-medium py-2 px-3 rounded-md transition-colors ${
-                isRegister ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Registrieren
-            </button>
-          </div>
-        </div>
-
-        {/* ── Login / Register Form ── */}
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold font-display">
-            {isLogin ? "Willkommen zurück" : "Konto erstellen"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isLogin ? "Melde dich an, um fortzufahren." : "Starte jetzt mit FieldIQ."}
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="glass-card p-6 space-y-4">
-          {isRegister && (
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">Vereinsname</label>
-              <div className="relative">
-                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={clubName}
-                  onChange={(e) => setClubName(e.target.value)}
-                  placeholder="FC Musterstadt"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-          )}
-          <div>
-            <label className="text-sm text-muted-foreground block mb-1">E-Mail</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="trainer@verein.de"
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm text-muted-foreground block mb-1">Passwort</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-10 py-2.5 rounded-lg bg-muted border border-border text-foreground text-sm placeholder:text-muted-foreground"
-              />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            {isRegister && password.length > 0 && (
-              <div className="mt-2 space-y-1">
-                <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${pwStrength.color}`}
-                    style={{ width: `${pwStrength.score}%` }}
-                  />
+        {mode === "update" ? (
+          <section className="space-y-5">
+            <h1 className="font-display text-4xl font-bold leading-none">Neues Passwort</h1>
+            {loading ? (
+              <p className="flex items-center gap-2 text-[15px] text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Link wird geprüft …
+              </p>
+            ) : user ? (
+              <form onSubmit={handlePasswordUpdate} className="space-y-4">
+                <p className="text-[15px] text-muted-foreground">Für {user.email}. Mindestens 6 Zeichen.</p>
+                <div>
+                  <label htmlFor={ids.password} className="mb-1.5 block text-sm font-medium">Neues Passwort</label>
+                  <PasswordField id={ids.password} value={password} onChange={setPassword} autoComplete="new-password" showStrength />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">{pwStrength.label}</span>
-                </div>
+                <Button type="submit" className="h-12 w-full text-base" disabled={submitting}>
+                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Passwort speichern
+                </Button>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-[15px] text-muted-foreground">Der Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.</p>
+                <Button className="h-12 w-full text-base" onClick={() => setMode("reset")}>Neuen Link anfordern</Button>
               </div>
             )}
-          </div>
+          </section>
+        ) : mode === "reset" ? (
+          <section className="space-y-5">
+            <h1 className="font-display text-4xl font-bold leading-none">Passwort vergessen</h1>
+            {resetSent ? (
+              <div className="space-y-4" aria-live="polite">
+                <p className="text-[15px]">
+                  Wenn es ein Konto für <span className="font-medium">{email.trim()}</span> gibt, ist der Link unterwegs. Schau auch im Spam-Ordner nach.
+                </p>
+                <Button variant="outline" className="h-12 w-full text-base" onClick={() => { setResetSent(false); setMode("login"); }}>
+                  Zurück zur Anmeldung
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleResetRequest} className="space-y-4">
+                <p className="text-[15px] text-muted-foreground">Wir schicken dir einen Link. Damit legst du ein neues Passwort fest.</p>
+                <div>
+                  <label htmlFor={ids.email} className="mb-1.5 block text-sm font-medium">E-Mail</label>
+                  <input id={ids.email} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="trainer@verein.de" className={INPUT} />
+                </div>
+                <Button type="submit" className="h-12 w-full text-base" disabled={submitting || !email.trim()}>
+                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Link schicken
+                </Button>
+                <button type="button" onClick={() => setMode("login")} className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground">
+                  Zurück zur Anmeldung
+                </button>
+              </form>
+            )}
+          </section>
+        ) : (
+          <section className="space-y-5">
+            <h1 className="font-display text-4xl font-bold leading-none">{isLogin ? "Anmelden" : "Konto anlegen"}</h1>
 
-          {isRegister && (
-            <div className="flex items-start gap-2.5">
-              <Checkbox
-                id="tos"
-                checked={acceptedTos}
-                onCheckedChange={(v) => setAcceptedTos(v === true)}
-                className="mt-0.5"
-              />
-              <label htmlFor="tos" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
-                Ich akzeptiere die <Link to="/legal/agb" target="_blank" className="text-primary hover:underline">AGB</Link> und die <Link to="/legal/datenschutz" target="_blank" className="text-primary hover:underline">Datenschutzrichtlinie</Link>.
-              </label>
+            <div role="group" aria-label="Anmelden oder Konto anlegen" className="grid grid-cols-2 overflow-hidden rounded-md border border-border bg-card">
+              {(["login", "register"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                  className={cn("h-11 text-sm font-medium transition-colors", mode === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {m === "login" ? "Anmelden" : "Konto anlegen"}
+                </button>
+              ))}
             </div>
-          )}
 
-          <Button variant="hero" className="w-full" type="submit" disabled={submitting || (isRegister && !acceptedTos)}>
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isLogin ? "Anmelden" : "Konto erstellen"}
-          </Button>
-        </form>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {isRegister && (
+                <div>
+                  <label htmlFor={ids.club} className="mb-1.5 block text-sm font-medium">Verein</label>
+                  <input id={ids.club} type="text" required autoComplete="organization" value={clubName} onChange={(e) => setClubName(e.target.value)} placeholder="z. B. FC Musterstadt" className={INPUT} />
+                </div>
+              )}
+              <div>
+                <label htmlFor={ids.email} className="mb-1.5 block text-sm font-medium">E-Mail</label>
+                <input id={ids.email} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="trainer@verein.de" className={INPUT} />
+              </div>
+              <div>
+                <div className="mb-1.5 flex items-baseline justify-between">
+                  <label htmlFor={ids.password} className="block text-sm font-medium">Passwort</label>
+                  {isLogin && (
+                    <button type="button" onClick={() => setMode("reset")} className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                      Vergessen?
+                    </button>
+                  )}
+                </div>
+                <PasswordField id={ids.password} value={password} onChange={setPassword} autoComplete={isLogin ? "current-password" : "new-password"} showStrength={isRegister} />
+              </div>
 
-        {/* Camera helper link */}
-        <Link
-          to="/camera"
-          className="flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-muted/30 p-3.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all"
-        >
-          <Camera className="h-4 w-4 text-primary" />
-          <span>Kamera-Helfer? <span className="font-medium text-foreground">Code eingeben</span></span>
-        </Link>
-      </div>
+              {isRegister && (
+                <div className="flex items-start gap-3">
+                  <Checkbox id={ids.tos} checked={acceptedTos} onCheckedChange={(v) => setAcceptedTos(v === true)} className="mt-0.5 h-5 w-5" />
+                  <label htmlFor={ids.tos} className="cursor-pointer text-sm leading-relaxed text-muted-foreground">
+                    Ich akzeptiere die{" "}
+                    <Link to="/legal/agb" target="_blank" className="font-medium text-foreground underline underline-offset-4">AGB</Link> und die{" "}
+                    <Link to="/legal/datenschutz" target="_blank" className="font-medium text-foreground underline underline-offset-4">Datenschutzerklärung</Link>.
+                  </label>
+                </div>
+              )}
+
+              <Button type="submit" className="h-12 w-full text-base" disabled={submitting || (isRegister && !acceptedTos)}>
+                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                {isLogin ? "Anmelden" : "Konto anlegen"}
+              </Button>
+              {isRegister && <p className="text-sm text-muted-foreground">Early Access: kostenlos, ohne Zahlungsdaten.</p>}
+            </form>
+
+            <Link to="/camera" className="flex min-h-14 items-center gap-3 border-t border-border pt-4 text-[15px] text-muted-foreground hover:text-foreground">
+              <Camera className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>
+                Du filmst als Helfer? <span className="font-medium text-foreground">Kamera-Code eingeben</span>
+              </span>
+            </Link>
+          </section>
+        )}
+      </main>
     </div>
   );
 }

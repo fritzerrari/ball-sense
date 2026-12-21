@@ -1,118 +1,80 @@
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Camera, Loader2, Trash2 } from "lucide-react";
+import { ClubCrest } from "@/components/matchday/primitives";
 import { toast } from "sonner";
 
+const MAX_BYTES = 2 * 1024 * 1024;
+
+/** Vereinslogo hochladen oder entfernen; die App übernimmt es sofort, ohne Neuladen. */
 export function ClubLogoUpload() {
-  const { clubId, clubLogoUrl } = useAuth();
-  const [uploading, setUploading] = useState(false);
-  const [preview, setPreview] = useState<string | null>(clubLogoUrl);
+  const { clubId, clubLogoUrl, clubName, refreshClubData } = useAuth();
+  const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file || !clubId) return;
-
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Datei zu groß (max. 2 MB)");
-      return;
-    }
-
     if (!file.type.startsWith("image/")) {
-      toast.error("Nur Bilder erlaubt");
+      toast.error("Bitte ein Bild wählen (JPG, PNG oder SVG).");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      toast.error("Das Bild ist größer als 2 MB.");
       return;
     }
 
-    setUploading(true);
+    setBusy(true);
     try {
-      const ext = file.name.split(".").pop();
+      const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
       const path = `${clubId}/logo.${ext}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from("club-logos")
-        .upload(path, file, { upsert: true });
-
+      const { error: uploadErr } = await supabase.storage.from("club-logos").upload(path, file, { upsert: true });
       if (uploadErr) throw uploadErr;
-
-      const { data: urlData } = supabase.storage
-        .from("club-logos")
-        .getPublicUrl(path);
-
-      const logoUrl = urlData.publicUrl + "?t=" + Date.now();
-
-      const { error: updateErr } = await supabase
-        .from("clubs")
-        .update({ logo_url: logoUrl })
-        .eq("id", clubId);
-
+      const { data } = supabase.storage.from("club-logos").getPublicUrl(path);
+      const { error: updateErr } = await supabase.from("clubs").update({ logo_url: `${data.publicUrl}?t=${Date.now()}` }).eq("id", clubId);
       if (updateErr) throw updateErr;
-
-      setPreview(logoUrl);
-      toast.success("Logo hochgeladen!");
-      // Reload to refresh AuthProvider
-      setTimeout(() => window.location.reload(), 800);
-    } catch (err) {
-      toast.error("Upload fehlgeschlagen");
+      await refreshClubData();
+      toast.success("Logo gespeichert");
+    } catch {
+      toast.error("Hochladen hat nicht geklappt. Bitte erneut versuchen.");
     } finally {
-      setUploading(false);
+      setBusy(false);
     }
   };
 
   const handleRemove = async () => {
     if (!clubId) return;
-    setUploading(true);
-    try {
-      await supabase.from("clubs").update({ logo_url: null }).eq("id", clubId);
-      setPreview(null);
+    setBusy(true);
+    const { error } = await supabase.from("clubs").update({ logo_url: null }).eq("id", clubId);
+    if (error) toast.error("Entfernen hat nicht geklappt. Bitte erneut versuchen.");
+    else {
+      await refreshClubData();
       toast.success("Logo entfernt");
-      setTimeout(() => window.location.reload(), 800);
-    } catch {
-      toast.error("Fehler beim Entfernen");
-    } finally {
-      setUploading(false);
     }
+    setBusy(false);
   };
 
   return (
     <div className="flex items-center gap-4">
-      <div
-        className="w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden hover:border-primary/50 transition-colors"
-        onClick={() => inputRef.current?.click()}
-      >
-        {preview ? (
-          <img src={preview} alt="Logo" className="w-full h-full object-cover" />
-        ) : (
-          <Camera className="h-6 w-6 text-muted-foreground" />
-        )}
-      </div>
+      <ClubCrest name={clubName} logoUrl={clubLogoUrl} size="lg" />
       <div className="space-y-1">
-        <div className="flex gap-2">
-          <Button
-            variant="heroOutline"
-            size="sm"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-          >
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-            {preview ? "Ändern" : "Logo hochladen"}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="h-11" onClick={() => inputRef.current?.click()} disabled={busy}>
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            {clubLogoUrl ? "Logo ändern" : "Logo hochladen"}
           </Button>
-          {preview && (
-            <Button variant="ghost" size="sm" onClick={handleRemove} disabled={uploading}>
-              <Trash2 className="h-4 w-4" />
+          {clubLogoUrl && (
+            <Button variant="ghost" className="h-11" onClick={() => void handleRemove()} disabled={busy}>
+              Entfernen
             </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">JPG, PNG · max. 2 MB</p>
+        <p className="text-sm text-muted-foreground">JPG, PNG oder SVG, höchstens 2 MB.</p>
       </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleUpload}
-      />
+      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} aria-hidden="true" tabIndex={-1} />
     </div>
   );
 }

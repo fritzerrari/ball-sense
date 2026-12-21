@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Smartphone } from "lucide-react";
 
 interface GuideChapter {
   title: string;
@@ -64,50 +63,51 @@ export function DeviceSelector() {
   if (brands.length === 0) return null;
 
   return (
-    <div className="glass-card p-5 space-y-4">
-      <h2 className="text-sm font-semibold flex items-center gap-2">
-        <Smartphone className="h-4 w-4 text-primary" />
-        Gerätespezifische Tipps
-      </h2>
-      <p className="text-xs text-muted-foreground">
-        Optional: Wähle dein Gerät für zusätzliche Hinweise.
-      </p>
-      <div className="grid grid-cols-2 gap-3">
+    <section aria-labelledby="device-heading" className="space-y-3">
+      <div>
+        <h2 id="device-heading" className="font-display text-3xl font-bold">
+          Tipps für dein Handy
+        </h2>
+        <p className="mt-1 text-[15px] text-muted-foreground">Für einige Geräte gibt es zusätzliche Hinweise, etwa zur Weitwinkel-Kamera.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <Select value={selectedBrand} onValueChange={setSelectedBrand}>
-          <SelectTrigger className="text-sm">
+          <SelectTrigger className="h-12 text-base" aria-label="Marke">
             <SelectValue placeholder="Marke wählen" />
           </SelectTrigger>
           <SelectContent>
             {brands.map((b) => (
-              <SelectItem key={b} value={b}>{b}</SelectItem>
+              <SelectItem key={b} value={b}>
+                {b}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={selectedModel} onValueChange={setSelectedModel} disabled={!selectedBrand}>
-          <SelectTrigger className="text-sm">
+          <SelectTrigger className="h-12 text-base" aria-label="Modell">
             <SelectValue placeholder="Modell wählen" />
           </SelectTrigger>
           <SelectContent>
             {models.map((m) => (
-              <SelectItem key={m} value={m}>{m}</SelectItem>
+              <SelectItem key={m} value={m}>
+                {m}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
       {activeChapters.length > 0 && (
-        <div className="space-y-3 pt-2">
+        <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
           {activeChapters.map((ch, i) => (
-            <div key={i} className="p-4 rounded-lg bg-muted/50 space-y-1">
-              <h4 className="text-sm font-semibold">{ch.title}</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{ch.text}</p>
-              {ch.image_url && (
-                <img src={ch.image_url} alt={ch.title} className="mt-2 rounded-lg border border-border max-w-full" loading="lazy" />
-              )}
-            </div>
+            <li key={i} className="px-4 py-3">
+              <h3 className="font-medium">{ch.title}</h3>
+              <p className="mt-0.5 whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground">{ch.text}</p>
+              {ch.image_url && <img src={ch.image_url} alt={ch.title} className="mt-2 max-w-full rounded-md border border-border" loading="lazy" />}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   );
 }

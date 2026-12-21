@@ -105,13 +105,18 @@ serve(async (req) => {
       ? `\n\nKAMERA-QUALITÄT: ${camPersp.coverage_description ?? "eingeschränkte Sicht"} (Pitch-Coverage ~${camPersp.estimated_pitch_coverage_pct}%). VISION-BASIERTE AUSSAGEN sind dadurch unsicher — VERLASSE DICH PRIMÄR auf manuell erfasste Events (Tore, Schüsse, Karten, Eckbälle) und das Endergebnis. Schreibe NIEMALS "schlechte Sicht macht Bewertung unmöglich" — interpretiere stattdessen die EVENTS und ziehe daraus konkrete taktische Schlüsse.`
       : "";
 
-    const analysisContext = relevantResults.map(r => `${r.result_type}: ${JSON.stringify(r.data)}`).join("\n\n");
+    // Simulierte Werte älterer Analysen nie an die KI geben.
+    const analysisContext = relevantResults
+      .filter((r: { result_type: string }) => r.result_type !== "h2_simulated")
+      .map(r => `${r.result_type}: ${JSON.stringify(r.data)}`)
+      .join("\n\n");
     const matchInfo = `${match?.away_club_name ? `Heim vs ${match.away_club_name}` : "Spiel"} am ${match?.date ?? "?"}`;
 
-    // Detect simulated H2 — produced by analyze-match when no H2 frames available
-    const h2Sim = relevantResults.find((r: any) => r.result_type === "h2_simulated")?.data;
-    const h2SimNote = h2Sim
-      ? `\n\nWICHTIG — H2 SIMULIERT: Es gibt KEINE realen Aufnahmen der 2. Halbzeit. Die folgenden H2-Werte wurden auf Basis der H1-Muster synthetisiert (Intensitätsdämpfung ~${h2Sim.intensity_drop_pct ?? 18}%, beide Teams etwas schwächer).\n\nH2-SIMULATIONS-DATEN:\n${JSON.stringify(h2Sim, null, 2)}\n\nFüge im executive_summary und in den key_insights MINDESTENS EINEN klaren Hinweis ein, dass H2 simuliert wurde und die Aussagen für die zweite Halbzeit Hochrechnungen sind. Confidence für H2-Aussagen MUSS "estimated" sein.`
+    // 2. Halbzeit nicht aufgezeichnet (analyze-match: h2_missing). Ältere Analysen hatten eine
+    // simulierte 2. Halbzeit (h2_simulated): deren Werte werden ignoriert und gleich behandelt.
+    const h2Missing = relevantResults.some((r: { result_type: string }) => r.result_type === "h2_missing" || r.result_type === "h2_simulated");
+    const h2SimNote = h2Missing
+      ? `\n\nWICHTIG — 2. HALBZEIT NICHT AUFGEZEICHNET: Es gibt KEINE Bilder der 2. Halbzeit. Triff KEINE Aussagen zu Taktik, Pressing, Formation, Kompaktheit oder Intensität in der 2. Halbzeit und rechne nichts aus der 1. Halbzeit hoch. Für die 2. Halbzeit dürfen nur erfasste Ereignisse (Tore, Karten, Wechsel) genannt werden. Sage im executive_summary in einem kurzen Satz, dass die 2. Halbzeit nicht aufgezeichnet wurde.`
       : "";
 
     // Build match events context

@@ -1,10 +1,7 @@
 import AppLayout from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect, useRef, useCallback } from "react";
-import {
-  ArrowLeft, Calendar, Upload, Video, Loader2,
-  Swords, ArrowRight, Sparkles, FileVideo, ImageIcon, Search, CheckCircle2,
-} from "lucide-react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { ArrowLeft, Check, Loader2, Search, Upload } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useFields } from "@/hooks/use-fields";
 import { useAuth } from "@/components/AuthProvider";
@@ -133,8 +130,7 @@ export default function NewMatch() {
           home_club_id: clubId,
           match_type: "match",
           status: "setup",
-          consent_players_confirmed: true,
-          consent_minors_confirmed: true,
+          // Keine pauschale Einwilligungs-Bestätigung mehr ohne Nachfrage: Einwilligung gilt je Spieler im Kader.
           team_identity: teamIdentity || null,
           home_jersey_color: homeJerseyColor || null,
           away_jersey_color: awayJerseyColor || null,
@@ -149,7 +145,7 @@ export default function NewMatch() {
         await supabase.from("team_fixtures").update({ used_for_match_id: newMatch.id }).eq("id", nextFixture.id);
       }
       setStep("choice");
-      toast.success("Spiel angelegt! Die Feldkalibrierung läuft automatisch beim Aufnahmestart.");
+      toast.success("Spiel angelegt");
     } catch (err: any) {
       toast.error(err.message ?? "Fehler beim Erstellen");
     } finally {
@@ -160,7 +156,7 @@ export default function NewMatch() {
   const analyzeFrames = useCallback(async (captureResult: FrameCaptureResult) => {
     if (!matchId || !clubId) return;
 
-    setStatusText("Frames werden gespeichert…");
+    setStatusText("Bilder werden gespeichert …");
     setUploadProgress(75);
 
     try {
@@ -173,7 +169,7 @@ export default function NewMatch() {
         .from("match-frames")
         .upload(`${matchId}.json`, new Blob([framesJson], { type: "application/json" }), { upsert: true });
 
-      setStatusText("Analyse wird gestartet…");
+      setStatusText("Auswertung wird gestartet …");
       setUploadProgress(85);
 
       const { data: job, error: jobError } = await supabase.from("analysis_jobs").insert({
@@ -198,10 +194,10 @@ export default function NewMatch() {
 
       setUploadProgress(100);
       setStep("processing");
-      toast.success("Analyse gestartet!");
+      toast.success("Auswertung gestartet");
       setTimeout(() => navigate(`/matches/${matchId}/processing`), 1000);
     } catch (err: any) {
-      toast.error(err.message ?? "Analyse konnte nicht gestartet werden");
+      toast.error(err.message ?? "Auswertung konnte nicht gestartet werden");
       setUploading(false);
     }
   }, [matchId, clubId, navigate]);
@@ -212,20 +208,20 @@ export default function NewMatch() {
 
     setUploading(true);
     setUploadProgress(0);
-    setStatusText("Frames werden extrahiert…");
+    setStatusText("Bilder werden aus dem Video genommen …");
 
     try {
       const result = await captureFramesFromFile(file, (pct) => {
         setUploadProgress(Math.round(pct * 0.7));
-        setStatusText(`Frame ${Math.round(pct)}% extrahiert…`);
+        setStatusText(`Bilder werden aus dem Video genommen … ${Math.round(pct)} %`);
       });
 
-      if (result.frames.length === 0) throw new Error("Keine Frames konnten extrahiert werden");
+      if (result.frames.length === 0) throw new Error("Aus dem Video ließen sich keine brauchbaren Bilder nehmen.");
 
-      setStatusText(`${result.frames.length} Frames extrahiert`);
+      setStatusText(`${result.frames.length} Bilder aus dem Video`);
       await analyzeFrames(result);
     } catch (err: any) {
-      toast.error(err.message ?? "Frame-Extraktion fehlgeschlagen");
+      toast.error(err.message ?? "Das Video konnte nicht gelesen werden.");
       setUploading(false);
     }
   };
@@ -242,290 +238,222 @@ export default function NewMatch() {
     }
   };
 
-  const steps: Step[] = ["info", "choice", step === "code" ? "code" : "upload", "processing"];
-  const currentIndex = steps.indexOf(step);
+  const flowSteps = ["Spieldaten", "Aufnahme", step === "upload" ? "Video" : "Los geht's"];
+  const currentIndex = step === "info" ? 0 : step === "choice" ? 1 : 2;
   const canProceed = Boolean(date && fieldId);
+  const ids = { team: useId(), opponent: useId(), date: useId(), field: useId() };
+  const inputClass =
+    "h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <AppLayout>
       <div className="mx-auto max-w-xl space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <Link to="/matches" className="rounded-lg p-2 transition-colors hover:bg-muted">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold font-display">Neues Spiel</h1>
-            <p className="text-xs text-muted-foreground">
-              {step === "info" && "In 30 Sekunden startklar"}
-              {step === "choice" && "Wähle die Aufnahme-Methode"}
-              {step === "code" && "Code an deinen Helfer senden"}
-              {step === "upload" && "Video hochladen"}
-              {step === "processing" && "Analyse läuft automatisch"}
-            </p>
-          </div>
-        </div>
+        <Link to="/matches" className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Spiele
+        </Link>
 
-        {/* Progress indicator */}
-        <div className="flex gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${
-              i === currentIndex ? "bg-primary" :
-              i < currentIndex ? "bg-primary/40" : "bg-muted"
-            }`} />
-          ))}
-        </div>
+        <header className="space-y-4">
+          <h1 className="font-display text-4xl font-bold leading-none">Spiel anlegen</h1>
+          <ol className="grid grid-cols-3 gap-2" aria-label="Fortschritt">
+            {flowSteps.map((label, i) => (
+              <li key={label} aria-current={i === currentIndex ? "step" : undefined} className="space-y-1.5">
+                <span aria-hidden="true" className={`block h-1.5 rounded-full ${i <= currentIndex ? "bg-foreground" : "bg-border"}`} />
+                <span className={`block text-sm ${i === currentIndex ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</span>
+              </li>
+            ))}
+          </ol>
+        </header>
 
-        {/* Step 1: Match Info */}
         {step === "info" && (
-          <div className="glass-card space-y-5 p-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Swords className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="font-semibold font-display">Matchdaten</h2>
-                <p className="text-xs text-muted-foreground">Nur das Wichtigste</p>
-              </div>
-            </div>
-
-            {/* 🆕 Mannschaft auswählen */}
+          <form
+            className="space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!canProceed || creating) return;
+              if (navigator.vibrate) navigator.vibrate(20);
+              handleCreateMatch();
+            }}
+          >
             {clubTeams.length > 0 && (
               <div>
-                <label className="mb-1 block text-sm text-muted-foreground flex items-center gap-2">
-                  Mannschaft
-                  <span className="rounded-full bg-primary/15 text-primary text-xs px-1.5 py-0.5 font-semibold">NEU</span>
-                </label>
-                <select
-                  value={selectedTeamId}
-                  onChange={(e) => setSelectedTeamId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 text-sm text-foreground"
-                >
+                <label htmlFor={ids.team} className="mb-1.5 block text-sm font-medium">Mannschaft</label>
+                <select id={ids.team} value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)} className={inputClass}>
                   {clubTeams.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name}{t.age_group ? ` · ${t.age_group}` : ""}{t.is_default ? " ⭐" : ""}
+                      {t.name}{t.age_group ? `, ${t.age_group}` : ""}
                     </option>
                   ))}
                 </select>
                 {nextFixture && (
-                  <p className="text-xs text-primary mt-1.5 flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Nächstes Spiel: {new Date(nextFixture.match_date).toLocaleDateString("de-DE")} ·{" "}
-                    {nextFixture.is_home ? "Heim" : "Auswärts"} vs {nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}
+                  <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-win" aria-hidden="true" />
+                    <span>
+                      Nächstes Spiel laut Spielplan: {new Date(`${nextFixture.match_date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" })},{" "}
+                      {nextFixture.is_home ? "zu Hause" : "auswärts"} gegen {nextFixture.is_home ? nextFixture.away_team_name : nextFixture.home_team_name}. Datum und Gegner sind übernommen.
+                    </span>
                   </p>
                 )}
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-sm text-muted-foreground">Gegner (optional)</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={awayName}
-                    onChange={(e) => { setAwayName(e.target.value); setSelectedOpp(null); }}
-                    onBlur={() => awayName.length >= 3 && !selectedOpp && searchOpponent()}
-                    placeholder="z.B. FC Musterstadt"
-                    className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 pr-10 text-sm text-foreground placeholder:text-muted-foreground"
-                  />
-                  <button
-                    type="button"
-                    onClick={searchOpponent}
-                    disabled={oppSuggesting || awayName.length < 3}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 hover:bg-primary/10 disabled:opacity-30"
-                    aria-label="Gegner suchen"
-                  >
-                    {oppSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  </button>
-                </div>
-                {selectedOpp && (
-                  <div className="mt-2 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-2 py-1.5 text-xs">
-                    {selectedOpp.logo && <img src={selectedOpp.logo} alt="" className="h-5 w-5 object-contain" />}
-                    <span className="font-medium">{selectedOpp.name}</span>
-                    <CheckCircle2 className="h-3.5 w-3.5 ml-auto text-primary" />
-                  </div>
-                )}
-                {oppSuggestions.length > 0 && !selectedOpp && (
-                  <div className="mt-2 space-y-1 rounded-lg border border-border bg-card p-1 max-h-44 overflow-auto">
-                    {oppSuggestions.map((t: any) => (
-                      <button
-                        key={t.team?.id}
-                        type="button"
-                        onClick={() => pickOpponent(t)}
-                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-primary/10"
-                      >
-                        {t.team?.logo && <img src={t.team.logo} alt="" className="h-5 w-5 object-contain" />}
-                        <span className="font-medium">{t.team?.name}</span>
-                        <span className="ml-auto text-muted-foreground">{t.team?.country}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div>
-                <label className="mb-1 block text-sm text-muted-foreground">Datum *</label>
+            <div>
+              <label htmlFor={ids.opponent} className="mb-1.5 block text-sm font-medium">
+                Gegner <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <div className="relative">
                 <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 text-sm text-foreground"
+                  id={ids.opponent}
+                  type="text"
+                  autoComplete="off"
+                  value={awayName}
+                  onChange={(e) => { setAwayName(e.target.value); setSelectedOpp(null); }}
+                  onBlur={() => awayName.length >= 3 && !selectedOpp && searchOpponent()}
+                  placeholder="z. B. FC Musterstadt"
+                  className={`${inputClass} pr-12`}
                 />
+                <button
+                  type="button"
+                  onClick={searchOpponent}
+                  disabled={oppSuggesting || awayName.length < 3}
+                  className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-40"
+                  aria-label="Gegner in der Vereinsliste suchen"
+                >
+                  {oppSuggesting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+                </button>
+              </div>
+              {selectedOpp && (
+                <p className="mt-2 flex items-center gap-2 text-sm">
+                  {selectedOpp.logo && <img src={selectedOpp.logo} alt="" className="h-6 w-6 object-contain" />}
+                  <span className="font-medium">{selectedOpp.name}</span>
+                  <Check className="h-4 w-4 text-win" aria-hidden="true" />
+                </p>
+              )}
+              {oppSuggestions.length > 0 && !selectedOpp && (
+                <ul className="mt-2 max-h-56 divide-y divide-border overflow-auto rounded-md border border-border bg-card" aria-label="Vorschläge">
+                  {oppSuggestions.map((t: any) => (
+                    <li key={t.team?.id}>
+                      <button type="button" onClick={() => pickOpponent(t)} className="flex min-h-12 w-full items-center gap-3 px-3 text-left text-[15px] hover:bg-raised">
+                        {t.team?.logo && <img src={t.team.logo} alt="" className="h-6 w-6 object-contain" />}
+                        <span className="font-medium">{t.team?.name}</span>
+                        <span className="ml-auto text-sm text-muted-foreground">{t.team?.country}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={ids.date} className="mb-1.5 block text-sm font-medium">Datum</label>
+                <input id={ids.date} type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+              </div>
+              <div>
+                <label htmlFor={ids.field} className="mb-1.5 block text-sm font-medium">Platz</label>
+                <select id={ids.field} required value={fieldId} onChange={(e) => setFieldId(e.target.value)} className={inputClass}>
+                  {!fields?.length && <option value="">Noch kein Platz</option>}
+                  {(fields ?? []).map((f) => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
               </div>
             </div>
+            {fields && fields.length === 0 && (
+              <p className="-mt-3 text-sm text-muted-foreground">
+                Ohne Platz geht es nicht weiter.{" "}
+                <Link to="/fields" className="font-medium text-foreground underline underline-offset-4">Platz anlegen</Link>
+              </p>
+            )}
 
-            <div>
-              <label className="mb-1 block text-sm text-muted-foreground">Platz *</label>
-              <select
-                value={fieldId}
-                onChange={(e) => setFieldId(e.target.value)}
-                className="w-full rounded-lg border border-border bg-muted px-3 py-2.5 h-12 text-sm text-foreground"
-              >
-                {!fields?.length && <option value="">Kein Platz</option>}
-                {(fields ?? []).map((f) => (
-                  <option key={f.id} value={f.id}>{f.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Trikotfarben — hilft der KI, beide Teams sicher zu unterscheiden */}
-            <div>
-              <label className="mb-1 block text-sm text-muted-foreground">
-                Trikotfarben
-                <span className="text-xs text-muted-foreground ml-1">— hilft der KI bei der Team-Zuordnung</span>
-              </label>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">Trikotfarben</legend>
+              <p className="mb-2 text-sm text-muted-foreground">Damit die KI beide Teams auf den Fotos auseinanderhält.</p>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-3 py-2.5 h-12">
-                  <input
-                    type="color"
-                    value={homeJerseyColor}
-                    onChange={(e) => setHomeJerseyColor(e.target.value)}
-                    className="h-7 w-10 rounded cursor-pointer border-0 bg-transparent"
-                    aria-label="Heim-Trikotfarbe"
-                  />
-                  <span className="text-sm text-foreground">Heim</span>
-                </div>
-                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-3 py-2.5 h-12">
-                  <input
-                    type="color"
-                    value={awayJerseyColor}
-                    onChange={(e) => setAwayJerseyColor(e.target.value)}
-                    className="h-7 w-10 rounded cursor-pointer border-0 bg-transparent"
-                    aria-label="Auswärts-Trikotfarbe"
-                  />
-                  <span className="text-sm text-foreground">Gast</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm text-muted-foreground">
-                Spielidentität (Team-DNA)
-                <span className="text-xs text-muted-foreground ml-1">— wie wollt ihr spielen?</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
                 {[
-                  { key: "pressing", label: "Pressing", emoji: "🔥" },
-                  { key: "ballbesitz", label: "Ballbesitz", emoji: "⚙️" },
-                  { key: "umschalt", label: "Umschalten", emoji: "⚡" },
-                  { key: "defensiv", label: "Defensiv-kompakt", emoji: "🛡️" },
+                  { label: "Wir", value: homeJerseyColor, set: setHomeJerseyColor },
+                  { label: "Gegner", value: awayJerseyColor, set: setAwayJerseyColor },
+                ].map((jersey) => (
+                  <label key={jersey.label} className="flex h-12 cursor-pointer items-center gap-3 rounded-md border border-input bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
+                    <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-full ring-1 ring-inset ring-foreground/20" style={{ backgroundColor: jersey.value }} />
+                    <span className="text-base">{jersey.label}</span>
+                    <input type="color" value={jersey.value} onChange={(e) => jersey.set(e.target.value)} className="sr-only" aria-label={`Trikotfarbe ${jersey.label}`} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">
+                Wie wollt ihr spielen? <span className="font-normal text-muted-foreground">(optional)</span>
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: "pressing", label: "Pressing" },
+                  { key: "ballbesitz", label: "Ballbesitz" },
+                  { key: "umschalt", label: "Umschalten" },
+                  { key: "defensiv", label: "Kompakt verteidigen" },
                 ].map((opt) => (
                   <button
                     key={opt.key}
                     type="button"
+                    aria-pressed={teamIdentity === opt.key}
                     onClick={() => setTeamIdentity(teamIdentity === opt.key ? "" : opt.key)}
-                    className={`rounded-lg border px-3 py-2.5 text-sm text-left transition-all ${
-                      teamIdentity === opt.key
-                        ? "border-primary bg-primary/10 text-primary font-semibold"
-                        : "border-border bg-muted hover:border-primary/40"
+                    className={`h-11 rounded-full border px-4 text-sm font-medium transition-colors ${
+                      teamIdentity === opt.key ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <span className="mr-1.5">{opt.emoji}</span>
                     {opt.label}
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                Optional — das Cockpit bewertet dann, wie nah ihr an eurer DNA gespielt habt.
-              </p>
-            </div>
+              <p className="mt-2 text-sm text-muted-foreground">Das Entscheidungs-Cockpit im Bericht misst das Spiel dann an eurem Plan.</p>
+            </fieldset>
 
-            <Button
-              onClick={() => { if (navigator.vibrate) navigator.vibrate(20); handleCreateMatch(); }}
-              disabled={!canProceed || creating}
-              className="w-full gap-2 h-12 md:h-14 text-base sticky bottom-20 md:static z-10 shadow-lg md:shadow-none active:scale-[0.98] transition-transform"
-            >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-              Weiter
-            </Button>
-          </div>
-        )}
-
-        {/* Step 2: Recording Choice */}
-        {step === "choice" && (
-          <MatchRecordingChoice onSelect={handleRecordingChoice} />
-        )}
-
-        {/* Step 3: Camera Code Share */}
-        {step === "code" && matchId && (
-          <CameraCodeShare
-            matchId={matchId}
-            onDone={() => navigate(`/matches/${matchId}`)}
-          />
-        )}
-
-        {/* Step 3 alt: File Upload */}
-        {step === "upload" && !uploading && (
-          <div className="glass-card p-8 text-center space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-              <FileVideo className="h-8 w-8 text-primary" />
-            </div>
-            <div>
-              <h3 className="font-semibold font-display">Spielvideo hochladen</h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                MP4, MOV oder WebM — es werden nur Standbilder extrahiert
-              </p>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="video/*"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <Button onClick={() => fileInputRef.current?.click()} size="lg" className="w-full gap-2 h-14 text-base">
-              <Upload className="h-5 w-5" /> Datei auswählen
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              <ImageIcon className="inline h-3 w-3 mr-1" />
-              Das Video wird nicht hochgeladen — nur Einzelbilder alle 30 Sek.
+            <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+              Einzelwerte aus den Fotos gibt es nur für Spieler mit Einwilligung im{" "}
+              <Link to="/players" className="font-medium text-foreground underline underline-offset-4">Kader</Link>.
             </p>
-          </div>
+
+            <Button type="submit" disabled={!canProceed || creating} className="h-12 w-full text-base">
+              {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+              {creating ? "Wird angelegt …" : "Spiel anlegen"}
+            </Button>
+          </form>
         )}
 
-        {/* Uploading state */}
+        {step === "choice" && <MatchRecordingChoice onSelect={handleRecordingChoice} />}
+
+        {step === "code" && matchId && <CameraCodeShare matchId={matchId} onDone={() => navigate(`/matches/${matchId}`)} />}
+
+        {step === "upload" && !uploading && (
+          <section aria-labelledby="upload-title" className="space-y-4 rounded-md border border-border bg-card p-5">
+            <h2 id="upload-title" className="font-display text-2xl font-bold">Video hochladen</h2>
+            <p className="text-[15px] text-muted-foreground">
+              MP4, MOV oder WebM. Die App nimmt daraus alle 30 Sekunden ein Bild. Das Video selbst wird nicht hochgeladen.
+            </p>
+            <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileUpload} className="hidden" />
+            <Button onClick={() => fileInputRef.current?.click()} className="h-12 w-full text-base">
+              <Upload className="mr-2 h-5 w-5" aria-hidden="true" /> Video auswählen
+            </Button>
+            <button type="button" onClick={() => setStep("choice")} className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground">
+              Andere Aufnahme wählen
+            </button>
+          </section>
+        )}
+
         {uploading && (
-          <div className="glass-card p-8 space-y-4 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
-            <div>
-              <h3 className="font-semibold font-display">{statusText || "Verarbeitung…"}</h3>
-              <p className="text-sm text-muted-foreground mt-1">Bitte nicht schließen.</p>
-            </div>
-            <Progress value={uploadProgress} />
-          </div>
+          <section aria-live="polite" className="space-y-4 rounded-md border border-border bg-card p-5">
+            <p className="font-display text-2xl font-bold">{statusText || "Wird verarbeitet …"}</p>
+            <Progress value={uploadProgress} aria-label="Fortschritt" />
+            <p className="text-sm text-muted-foreground">Bitte die Seite offen lassen, bis die Auswertung gestartet ist.</p>
+          </section>
         )}
 
-        {/* Step 4: Processing redirect */}
         {step === "processing" && (
-          <div className="glass-card p-8 text-center space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-              <Sparkles className="h-8 w-8 text-primary animate-pulse" />
-            </div>
-            <div>
-              <h3 className="font-semibold font-display text-lg">Analyse gestartet!</h3>
-              <p className="text-sm text-muted-foreground mt-1">Du wirst zum Fortschritt weitergeleitet…</p>
-            </div>
-          </div>
+          <section aria-live="polite" className="space-y-2 rounded-md border border-border bg-card p-5">
+            <p className="font-display text-2xl font-bold">Auswertung gestartet</p>
+            <p className="text-[15px] text-muted-foreground">Du wirst gleich zum Fortschritt weitergeleitet.</p>
+          </section>
         )}
       </div>
     </AppLayout>

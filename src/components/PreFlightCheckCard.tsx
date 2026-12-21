@@ -91,7 +91,7 @@ export default function PreFlightCheckCard({ matchId, homeClubId, fieldId, awayC
         data.lineupCount === 0
           ? "Erst Aufstellung hinzufügen"
           : data.consentMissing > 0
-          ? `${data.consentMissing} Spieler ohne Freigabe — vor dem Spiel klären oder aus der Aufstellung nehmen`
+          ? `${data.consentMissing} Spieler ohne Freigabe — sie bekommen keine Einzelwerte aus den Fotos`
           : `Alle ${data.consentOk} Spieler freigegeben`,
       href: "/players",
       cta: "Spieler",

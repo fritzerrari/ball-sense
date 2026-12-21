@@ -98,7 +98,7 @@ function useCoachInboxToasts(clubId: string | null) {
             const icons: Record<string, string> = { warning: "⚠️", praise: "🏆", tactic: "♟️", fitness: "💪", development: "📈", admin: "📋" };
             toast(`${icons[item.category ?? ""] ?? "💡"} ${item.title ?? "Neuer Hinweis"}`, {
               description: item.body?.slice(0, 120),
-              action: { label: "Ansehen", onClick: () => navigateRef.current("/inbox") },
+              action: { label: "Ansehen", onClick: () => navigateRef.current("/dashboard#hinweise") },
               duration: 8000,
             });
           },
@@ -193,7 +193,7 @@ function AppFrame({ children }: { children: ReactNode }) {
     );
   };
 
-  const moreActive = currentArea?.key === "saison" || currentArea?.key === "verein";
+  const moreActive = currentArea?.key === "saison" || currentArea?.key === "verein" || currentArea?.key === "labs";
   const tabsArea = currentArea && showsAreaTabs(currentArea, pathname, isAdmin) ? currentArea : null;
   const tabsCurrent = tabsArea ? activeItem(tabsArea, pathname) : null;
 
@@ -305,7 +305,7 @@ function AppFrame({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      {/* Mehr: Saison, Verein und Hilfe – nach Bereichen gegliedert */}
+      {/* Mehr: Saison, Verein, Labs und Hilfe – nach Bereichen gegliedert */}
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-xl border-border bg-background pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <SheetHeader>
@@ -314,7 +314,7 @@ function AppFrame({ children }: { children: ReactNode }) {
           </SheetHeader>
 
           <div className="mt-2 space-y-5">
-            {NAV_AREAS.filter((a) => a.key === "saison" || a.key === "verein").map((area) => (
+            {NAV_AREAS.filter((a) => a.key === "saison" || a.key === "verein" || a.key === "labs").map((area) => (
               <section key={area.key} aria-label={area.label}>
                 <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                   <area.icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />

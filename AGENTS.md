@@ -6,10 +6,13 @@
 - Parallel cameras use the maximum camera duration as match duration; only sequential halves within one camera add duration.
 - Live previews use a bounded recent-chunk window with limited concurrency and persist raw observations only; complete final analyses retain all frames and own aggregate totals.
 - Global frame documents serialize frames, timestamps and camera IDs from the same sorted entries; analysis samples synchronous cross-camera pairs over the full timeline with least-used-camera balancing and shared source indices, while single/legacy sampling stays unchanged.
-- Second-half simulation must exclude H1 phases and intermediate H1 job kinds, including requests without a phase, to keep halftime results factual.
+- A missing second half is reported as not recorded (result type h2_missing, coverage gap), never simulated; the detection excludes H1 phases and intermediate H1 job kinds, including requests without a phase.
+- Photo-based per-player values are stored only for lineup players with tracking consent granted and not excluded_from_tracking (analyze-match/consent.ts); team-level values are unaffected.
 - Keep analysis storage loading and frame selection in side-effect-free modules inside the analyze-match function directory so regression tests exercise production logic without starting the HTTP server.
 - Helper phones never start an analysis job of their own during a match: halftime, remote stop and "Ich muss los" flush through append-frames, and helper upload-frames before the trainer's recording_ended_at create only h1_intermediate jobs, because final cleanup deletes every camera's frames and sessions.
 - Helpers may only fill empty start times; end times are written by the trainer. Helper camera indexes are 1–3, camera 0 is the trainer.
 - Camera restarts reuse the same video element and live capture; helper commands are a timestamped queue so later commands never overwrite pending ones.
 - Marketing and UI copy only promise what still photos (15–60 s apart) support: no running distance, top speed, sprints or video clips; no invented testimonials or prices without checkout. Photo-based running values appear only as collapsed, labelled estimates.
 - Keep Supabase and framer-motion out of the start bundle: ProtectedRoute lives in the AuthAppShell module, LandingPage stays dependency-light, and manualChunks only groups react (with tslib) and supabase.
+- The AI co-trainer and match preparation never receive photo-based running values (distance, sprints, speed); their context is results, lineups and logged events (ai-assistant/context.ts). No mock or sample values in the UI.
+- Season review is computed client-side from results, goal events and lineups (src/lib/season-review.ts); multi-row reads that can exceed 1000 rows page with fetchAllRows (src/lib/fetch-all.ts).

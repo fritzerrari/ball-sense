@@ -6,6 +6,14 @@
  * on <html> so the design system reacts to the club's colors.
  */
 
+/** Hex-Farbe vereinheitlichen: "#ABC" → "#aabbcc", "1F6F43" → "#1f6f43"; alles andere → null. */
+export function normalizeHexColor(value: string | null | undefined): string | null {
+  const m = String(value ?? "").trim().replace(/^#/, "").match(/^([0-9a-f]{6}|[0-9a-f]{3})$/i);
+  if (!m) return null;
+  const raw = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  return `#${raw.toLowerCase()}`;
+}
+
 function hexToHslTriplet(hex: string): string | null {
   const m = hex.replace("#", "").match(/^([0-9a-f]{6}|[0-9a-f]{3})$/i);
   if (!m) return null;

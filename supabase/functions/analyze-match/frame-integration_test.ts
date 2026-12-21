@@ -2,7 +2,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asse
 // Test-only cross-function import: production entrypoints remain self-contained.
 import { updateCanonicalFrameFile } from "../camera-ops/frame-storage.ts";
 import { loadFramesFromStorage, detectSyncBursts } from "./frame-loader.ts";
-import { selectAnalysisFrames, shouldSimulateSecondHalf } from "./frame-selection.ts";
+import { selectAnalysisFrames, isSecondHalfMissing } from "./frame-selection.ts";
 
 class TestBucket {
   files = new Map<string, string>();
@@ -80,17 +80,17 @@ Deno.test("Legacy-Subsampling verwendet dieselben Quellindizes für Bilder und M
   assertEquals(selected.meta, Array.from({ length: 20 }, (_, index) => ({ cam: -1, ts: index * 60_000 })));
 });
 
-Deno.test("Phase h1 verbietet H2-Simulation unabhängig von der Jobart", () => {
-  assertEquals(shouldSimulateSecondHalf("h1", "final", false), false);
+Deno.test("Phase h1 meldet nie eine fehlende 2. Halbzeit, unabhängig von der Jobart", () => {
+  assertEquals(isSecondHalfMissing("h1", "final", false), false);
 });
 
-Deno.test("Jobart h1_intermediate verbietet H2-Simulation auch ohne Phase", () => {
-  assertEquals(shouldSimulateSecondHalf(undefined, "h1_intermediate", false), false);
-  assertEquals(shouldSimulateSecondHalf("full", "h1_intermediate", false), false);
+Deno.test("Jobart h1_intermediate meldet nie eine fehlende 2. Halbzeit, auch ohne Phase", () => {
+  assertEquals(isSecondHalfMissing(undefined, "h1_intermediate", false), false);
+  assertEquals(isSecondHalfMissing("full", "h1_intermediate", false), false);
 });
 
-Deno.test("Live und echte H2 bleiben ohne Simulation; finaler Legacy-Fallback bleibt erhalten", () => {
-  assertEquals(shouldSimulateSecondHalf("live_partial", "live_partial", false), false);
-  assertEquals(shouldSimulateSecondHalf("full", "final", true), false);
-  assertEquals(shouldSimulateSecondHalf("full", "final", false), true);
+Deno.test("Live und echte 2. Halbzeit: nichts fehlt; Abschluss ohne 2. Halbzeit: fehlt", () => {
+  assertEquals(isSecondHalfMissing("live_partial", "live_partial", false), false);
+  assertEquals(isSecondHalfMissing("full", "final", true), false);
+  assertEquals(isSecondHalfMissing("full", "final", false), true);
 });

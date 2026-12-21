@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -150,6 +151,15 @@ function ReportSample() {
 }
 
 export default function LandingPage() {
+  // Links aus Bestätigungs- oder Passwort-Mails landen ohne erlaubte Weiterleitung hier (Site-URL).
+  // Die Startseite lädt bewusst kein Supabase: Token-Fragment an die Anmeldung weiterreichen.
+  useEffect(() => {
+    const { hash } = window.location;
+    if (!/(^#|&)(access_token|error_code)=/.test(hash)) return;
+    const recovery = /(^#|&)type=recovery(&|$)/.test(hash);
+    window.location.replace(`/login${recovery ? "?mode=update" : ""}${hash}`);
+  }, []);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <a href="#inhalt" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2">
@@ -285,7 +295,7 @@ export default function LandingPage() {
               <li className="border-t-2 border-foreground pt-4">
                 <h3 className="font-display text-2xl font-bold">Einwilligungen im Blick</h3>
                 <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">
-                  Im Kader hältst du je Spieler fest, ob die Einwilligung vorliegt. Offene Fälle zeigt die App vor dem Spiel an.
+                  Im Kader hältst du je Spieler fest, ob die Einwilligung vorliegt. Ohne Einwilligung gibt es für ihn keine Einzelwerte aus den Fotos.
                 </p>
               </li>
             </ul>
@@ -324,7 +334,7 @@ export default function LandingPage() {
                 <Link to={REGISTER}>Kostenlos testen</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
-                <Link to="/tutorial">Anleitung ansehen</Link>
+                <Link to="/guide">Anleitung ansehen</Link>
               </Button>
             </div>
           </div>

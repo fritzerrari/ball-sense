@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { normalizeCoverageResult, windowLabel, type CoverageView, type CoverageWindowView } from "@/lib/coverage-view";
 
 /**
- * Ehrliche Datengrundlage der Videoanalyse: je Viertelstunde, ob das ganze Feld
+ * Ehrliche Datengrundlage der Fotoauswertung: je Viertelstunde, ob das ganze Feld
  * im Bild war, nur ein Ausschnitt einer Eltern-Kamera oder gar nichts.
  * Quelle: Ergebnis „coverage“ der Analyse (analyze-match/coverage.ts).
  */
@@ -61,7 +61,7 @@ export function MatchCoverageCard({ data }: { data: unknown }) {
         </div>
         <p className="text-sm text-muted-foreground">
           {summary.text}
-          {summary.positions_basis === "partial" ? " Laufwege und Heatmaps stammen aus Ausschnitten und sind nur grob." : ""}
+          {summary.positions_basis === "partial" ? " Positionen und Heatmaps stammen aus Ausschnitten und sind nur grob." : ""}
         </p>
       </header>
 

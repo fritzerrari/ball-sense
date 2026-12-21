@@ -60,7 +60,8 @@ serve(async (req) => {
     // 4. Fetch player form (last 5 matches stats)
     const { data: playerStats } = await supabase
       .from("player_match_stats")
-      .select("match_id, player_id, distance_km, top_speed_kmh, sprint_count, rating, goals, assists, passes_total, pass_accuracy, duels_won, duels_total, tackles, interceptions, ball_recoveries, minutes_played")
+      // Keine Laufwerte: Einzelfotos im Abstand von 15–60 s messen weder Strecke noch Tempo.
+      .select("match_id, player_id, rating, goals, assists, passes_total, pass_accuracy, duels_won, duels_total, tackles, interceptions, ball_recoveries, minutes_played")
       .in("match_id", recentMatchIds.length ? recentMatchIds : ["__none__"])
       .eq("team", "home");
 
@@ -113,13 +114,11 @@ serve(async (req) => {
       const stats = playerFormMap[p.id] ?? [];
       if (stats.length === 0) return { name: p.name, number: p.number, position: p.position, games: 0 };
       const avgRating = stats.filter((s: any) => s.rating).reduce((sum: number, s: any) => sum + s.rating, 0) / (stats.filter((s: any) => s.rating).length || 1);
-      const avgDistance = stats.reduce((sum: number, s: any) => sum + (s.distance_km ?? 0), 0) / stats.length;
       const totalGoals = stats.reduce((sum: number, s: any) => sum + (s.goals ?? 0), 0);
       const totalAssists = stats.reduce((sum: number, s: any) => sum + (s.assists ?? 0), 0);
       return {
         name: p.name, number: p.number, position: p.position,
         games: stats.length, avg_rating: Math.round(avgRating * 10) / 10,
-        avg_distance_km: Math.round(avgDistance * 10) / 10,
         goals: totalGoals, assists: totalAssists,
       };
     }).filter((p: any) => p.games > 0);
@@ -144,7 +143,7 @@ serve(async (req) => {
 Du erhältst:
 - Bisherige Spiele gegen diesen Gegner (Tactical Grades, Risk Matrix, Opponent DNA, Momentum)
 - Eigene Formkurve der letzten 5 Spiele (Tactical Grades, Risk Matrix)
-- Spieler-Formkurven (Rating, Distanz, Tore, Assists)
+- Spieler-Formkurven (Note, Tore, Vorlagen)
 
 ERSTELLE:
 1. FORMATIONS-EMPFEHLUNG: Welche Formation gegen diesen Gegner? Basiert auf Gegner-DNA und eigener Stärke.
@@ -155,6 +154,7 @@ ERSTELLE:
 6. RISIKO-BEWERTUNG: Eigene Schwächen die besonders gegen diesen Gegner gefährlich werden könnten
 
 Sprache: Deutsch. Ton: professionell, direkt, datenbasiert.
+Nenne keine Laufstrecken, Sprints oder Geschwindigkeiten: Die App macht Einzelfotos im Abstand von 15–60 Sekunden und misst so etwas nicht.
 Wenn keine Gegner-Historie vorhanden ist, basiere die Vorbereitung NUR auf eigener Formkurve und generischen taktischen Prinzipien.`,
           },
           {
@@ -256,6 +256,9 @@ ${JSON.stringify(playerFormSummary, null, 1)}`,
     if (!toolCall) throw new Error("No structured response from AI");
 
     const preparation = JSON.parse(toolCall.function.arguments);
+    // Die Grundlage zählen wir selbst, statt sie von der KI schätzen zu lassen.
+    preparation.match_history_count = opponentMatches.length;
+    preparation.own_matches_count = recentMatches.length;
 
     // Store in DB
     const { data: stored, error: storeError } = await supabase

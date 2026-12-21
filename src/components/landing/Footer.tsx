@@ -13,7 +13,7 @@ export function Footer() {
         <nav aria-label="Hilfe">
           <p className="text-sm font-semibold">Hilfe</p>
           <ul className="mt-1">
-            <li><Link to="/tutorial" className={LINK}>Anleitung</Link></li>
+            <li><Link to="/guide" className={LINK}>Anleitung</Link></li>
             <li><Link to="/install" className={LINK}>App installieren</Link></li>
             <li><Link to="/login" className={LINK}>Anmelden</Link></li>
           </ul>

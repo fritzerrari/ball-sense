@@ -1,110 +1,63 @@
 import { useEffect, useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Apple, Smartphone, Camera, Shield } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-interface Step {
-  title: string;
-  text: string;
+type Os = "ios" | "android";
+
+const STEPS: Record<Os, { title: string; text: string }[]> = {
+  ios: [
+    { title: "Safari öffnen", text: "Am zuverlässigsten klappt es in Safari. Die FieldIQ-Adresse aufrufen und anmelden." },
+    { title: "Teilen antippen", text: "Unten in der Leiste das Teilen-Symbol antippen, das Quadrat mit dem Pfeil nach oben." },
+    { title: "Zum Home-Bildschirm", text: "Im Menü nach unten scrollen und „Zum Home-Bildschirm“ wählen, dann „Hinzufügen“." },
+    { title: "Kamera erlauben", text: "Bei der ersten Aufnahme fragt FieldIQ nach der Kamera: „Erlauben“ tippen. Falls versehentlich abgelehnt: Einstellungen, Safari, Kamera." },
+  ],
+  android: [
+    { title: "Chrome öffnen", text: "Die FieldIQ-Adresse in Chrome aufrufen und anmelden. Edge und Brave gehen auch." },
+    { title: "Installieren", text: "Meist erscheint unten „App installieren“. Sonst oben rechts das Menü mit den drei Punkten öffnen und „App installieren“ wählen." },
+    { title: "Bestätigen", text: "„Installieren“ tippen. FieldIQ liegt danach auf dem Startbildschirm und startet ohne Browserleiste." },
+    { title: "Kamera erlauben", text: "Bei der ersten Aufnahme fragt FieldIQ nach der Kamera: „Zulassen“ tippen. Falls versehentlich abgelehnt: Einstellungen, Apps, Chrome, Berechtigungen." },
+  ],
+};
+
+function detectOs(): Os {
+  return typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent) ? "ios" : "android";
 }
 
-const iosSteps: Step[] = [
-  {
-    title: "Safari öffnen",
-    text: "Öffne Safari auf deinem iPhone oder iPad. Wichtig: Andere Browser (Chrome, Firefox) unterstützen auf iOS keine PWA-Installation – du musst Safari verwenden.",
-  },
-  {
-    title: "FieldIQ aufrufen",
-    text: "Navigiere zur FieldIQ-Adresse, die du von deinem Trainer oder Verein erhalten hast. Melde dich an oder erstelle ein Konto.",
-  },
-  {
-    title: "Teilen-Button tippen",
-    text: 'Tippe unten in der Safari-Leiste auf das Teilen-Symbol (Quadrat mit Pfeil nach oben). Scrolle im Menü nach unten und tippe auf „Zum Home-Bildschirm".',
-  },
-  {
-    title: "Bestätigen & fertig",
-    text: 'Gib optional einen Namen ein (z. B. „FieldIQ") und tippe auf „Hinzufügen". Die App erscheint jetzt als Icon auf deinem Home-Bildschirm – genau wie eine normale App.',
-  },
-  {
-    title: "Kamera erlauben",
-    text: 'Beim ersten Tracking-Start fragt FieldIQ nach Kamera-Zugriff. Tippe auf „Erlauben". Falls abgelehnt: Einstellungen → Safari → Kamera → Erlauben.',
-  },
-];
-
-const androidSteps: Step[] = [
-  {
-    title: "Chrome öffnen",
-    text: "Öffne Google Chrome auf deinem Android-Smartphone. Andere Chromium-Browser (Edge, Brave) funktionieren ebenfalls.",
-  },
-  {
-    title: "FieldIQ aufrufen",
-    text: "Navigiere zur FieldIQ-Adresse. Melde dich an oder erstelle ein Konto.",
-  },
-  {
-    title: "Installieren",
-    text: 'Chrome zeigt automatisch ein Banner „App installieren" an. Falls nicht: Tippe auf die drei Punkte (⋮) oben rechts und wähle „App installieren" oder „Zum Startbildschirm hinzufügen".',
-  },
-  {
-    title: "Bestätigen & öffnen",
-    text: 'Tippe auf „Installieren". Die App wird heruntergeladen und erscheint auf deinem Startbildschirm und in der App-Übersicht.',
-  },
-  {
-    title: "Kamera erlauben",
-    text: 'Beim ersten Tracking-Start fragt FieldIQ nach Kamera-Zugriff. Tippe auf „Zulassen". Falls abgelehnt: Einstellungen → Apps → Chrome → Berechtigungen → Kamera → Erlauben.',
-  },
-];
-
-function detectOS(): "ios" | "android" {
-  const ua = navigator.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua)) return "ios";
-  return "android";
-}
-
+/** Installationsschritte für iPhone und Android; das eigene Gerät ist vorausgewählt. */
 export function OsInstallTabs() {
-  const [defaultTab, setDefaultTab] = useState<"ios" | "android">("android");
-
-  useEffect(() => {
-    setDefaultTab(detectOS());
-  }, []);
+  const [os, setOs] = useState<Os>("android");
+  useEffect(() => setOs(detectOs()), []);
 
   return (
-    <Tabs defaultValue={defaultTab} className="w-full">
-      <TabsList className="grid w-full grid-cols-2 mb-6">
-        <TabsTrigger value="ios" className="gap-2">
-          <Apple className="h-4 w-4" /> iPhone / iPad
-        </TabsTrigger>
-        <TabsTrigger value="android" className="gap-2">
-          <Smartphone className="h-4 w-4" /> Android
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="ios">
-        <StepList steps={iosSteps} />
-      </TabsContent>
-      <TabsContent value="android">
-        <StepList steps={androidSteps} />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-function StepList({ steps }: { steps: Step[] }) {
-  return (
-    <div className="space-y-4">
-      {steps.map((step, i) => (
-        <div key={i} className="glass-card p-5 space-y-2">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-              <span className="text-sm font-bold text-primary">{i + 1}</span>
+    <div className="space-y-3">
+      <div role="group" aria-label="Gerät" className="grid max-w-sm grid-cols-2 overflow-hidden rounded-md border border-border bg-card">
+        {([
+          ["ios", "iPhone und iPad"],
+          ["android", "Android"],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={os === key}
+            onClick={() => setOs(key)}
+            className={cn("h-11 text-sm font-medium", os === key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <ol className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+        {STEPS[os].map((step, i) => (
+          <li key={step.title} className="flex gap-4 px-4 py-4">
+            <span aria-hidden="true" className="w-6 shrink-0 font-display text-2xl font-bold leading-none tabular-nums text-muted-foreground">
+              {i + 1}
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-xl font-semibold leading-tight">{step.title}</h3>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
             </div>
-            <div className="flex-1">
-              <h3 className="text-base font-semibold font-display">{step.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed mt-1 whitespace-pre-line">
-                {step.text}
-              </p>
-            </div>
-          </div>
-        </div>
-      ))}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
