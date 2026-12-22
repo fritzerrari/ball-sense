@@ -3,7 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { useReportSections } from "@/hooks/use-matchday";
 import { pickRiskItems } from "@/lib/report-highlights";
 import { formatGrade, resultOf } from "@/lib/match-result";
-import { CardMarker, ClubCrest, ResultMark } from "./primitives";
+import { CardMarker, ResultMark } from "./primitives";
+import { ScoreHero } from "./ScoreHero";
 
 export interface MatchLike {
   id: string;
@@ -22,29 +23,6 @@ function parseJson(content: string | undefined): unknown {
   } catch {
     return null;
   }
-}
-
-/** Eine Zeile der Anzeigetafel: Wappen, Name, Torzahl. */
-export function ScoreRow({
-  name,
-  goals,
-  logoUrl,
-  opponent = false,
-}: {
-  name: string;
-  goals: number | null | undefined;
-  logoUrl?: string | null;
-  opponent?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-3 py-2.5">
-      <ClubCrest name={name} logoUrl={opponent ? null : logoUrl} size="sm" opponent={opponent} />
-      <span className="min-w-0 flex-1 truncate font-display text-xl font-semibold leading-tight text-foreground">{name}</span>
-      <span className="flex h-11 w-10 items-center justify-center rounded-[3px] bg-ink font-display text-3xl font-bold tabular-nums text-chalk">
-        {typeof goals === "number" ? goals : "–"}
-      </span>
-    </div>
-  );
 }
 
 /** Letztes Spiel als Ergebnistafel mit den dringendsten Baustellen. */
@@ -79,24 +57,23 @@ export function LastMatchBoard({
   const date = new Date(`${match.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
 
   return (
-    <section aria-labelledby="last-match-heading" className="rounded-md border border-border bg-card">
-      <div className="flex items-baseline justify-between gap-3 px-5 pt-5 md:px-6">
-        <h2 id="last-match-heading" className="text-sm font-medium text-muted-foreground">Letztes Spiel</h2>
-        <span className="text-sm text-muted-foreground">{date}</span>
-      </div>
-
-      <div className="mx-5 mt-3 divide-y divide-border overflow-hidden rounded-md border border-border md:mx-6">
-        <ScoreRow name={clubName ?? "Wir"} goals={match.home_score} logoUrl={clubLogoUrl} />
-        <ScoreRow name={match.away_club_name ?? "Gegner"} goals={match.away_score} opponent />
-      </div>
-
-      <div className="flex items-center gap-3 px-5 pt-3 md:px-6">
-        {result && <ResultMark result={result} />}
-        {grade && (
-          <p className="text-[15px] text-foreground">
-            Gesamtnote <span className="font-display text-xl font-bold tabular-nums">{grade}</span>
-            <span className="text-muted-foreground"> von 10</span>
-          </p>
+    <section aria-labelledby="last-match-heading" className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="dark stadium-board space-y-4 px-4 pb-4 pt-4 md:px-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="last-match-heading" className="text-sm font-medium text-muted-foreground">Letztes Spiel</h2>
+          <span className="text-sm text-muted-foreground">{date}</span>
+        </div>
+        <ScoreHero compact home={clubName ?? "Wir"} away={match.away_club_name ?? "Gegner"} homeScore={match.home_score} awayScore={match.away_score} logoUrl={clubLogoUrl} />
+        {(result || grade) && (
+          <div className="flex items-center justify-center gap-3">
+            {result && <ResultMark result={result} />}
+            {grade && (
+              <p className="text-[15px]">
+                Gesamtnote <span className="font-display text-xl font-bold tabular-nums">{grade}</span>
+                <span className="text-muted-foreground"> von 10</span>
+              </p>
+            )}
+          </div>
         )}
       </div>
 

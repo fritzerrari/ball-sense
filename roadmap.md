@@ -88,3 +88,13 @@ Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht
 - [x] Spracheingabe speichert Spieler und nutzt die Spieluhr des Trainers; Einwechselspieler zählen in der Saison
 - [ ] camera-ops und voice-event-parse deployen, danach Durchlauf mit zwei echten Handys
 - [ ] Pfiff-Erkennung bei einem echten Spiel testen (nur auf dem Handy, ohne Tonspeicherung)
+
+# Überarbeitung Design und Bedienung (Dezember 2026)
+
+- [x] Aufstellung „Wer ist dabei?“ (die App speicherte bisher keine Aufstellungen)
+- [x] Spieltag in 3 Schritten, Ergebnisbild zum Teilen, Stadiontafel-Design, Spielbericht aufgeräumt
+- [x] „Neu auswerten“ ohne Fotos bricht mit Hinweis ab, der Spielstatus bleibt erhalten
+- [x] Geprüft mit Testdaten im Browser (Handy und Desktop), nicht mit echtem Konto oder echten Geräten
+- [ ] Speicherrechte härten: `supabase/pending/storage_rechte_haerten.sql` (Freigabe offen)
+- [ ] Versuchsbegrenzung für den Kamera-Code, Elternabo-Anmeldung ohne Prüfung absichern
+- [ ] Highlight-Clips prüfen (vermutlich nach etwa 30 s Aufnahme nicht abspielbar)

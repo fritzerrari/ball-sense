@@ -90,7 +90,7 @@ export function ClubColorEditor() {
           const value = preview(slot);
           const textId = `${baseId}-${slot}`;
           return (
-            <div key={slot} className="space-y-1.5">
+            <div key={slot} className="min-w-0 space-y-1.5">
               <label htmlFor={textId} className="text-sm font-medium">
                 {SLOT_LABEL[slot]}
               </label>
@@ -116,7 +116,7 @@ export function ClubColorEditor() {
                   placeholder="keine"
                   spellCheck={false}
                   autoCapitalize="off"
-                  className="h-12 min-w-0 flex-1 rounded-md border border-input bg-background px-3 font-mono text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-12 w-0 min-w-0 flex-1 rounded-md border border-input bg-background px-3 font-mono text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {colors[slot] && (
                   <button type="button" onClick={() => set(slot, "")} className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground">

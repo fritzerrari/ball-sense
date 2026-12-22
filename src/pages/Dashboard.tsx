@@ -69,7 +69,7 @@ export default function Dashboard() {
             {lastDone && firstStepsCard}
           </div>
           <div className="space-y-5 md:space-y-6 lg:col-span-7">
-            <SeasonStrip team={team} form={form} />
+            <SeasonStrip team={team} form={form} matches={matches ?? []} />
             <TrainingFocus recs={recs} />
             <CoachHints />
           </div>

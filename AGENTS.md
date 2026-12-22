@@ -24,3 +24,6 @@
 - Match events have one write path: phones queue taps in EventOutbox (src/lib/event-outbox.ts, client-generated id and tap time) and both transports, trainer RLS client and camera-ops, save through saveMatchEvent in supabase/functions/_shared/match-event-rules.ts. That module stays import-free because Vite and Deno both load it. created_at of a match event is the moment of the tap.
 - Who is on the pitch and substitution minutes are derived from substitution events (src/lib/substitutions.ts), never written back to match_lineups.
 - Helper phones have no login, so RLS hides Realtime events from them; they poll camera-ops event-board. The home lineup reaches a helper only after the trainer's transfer authorization.
+- The home lineup is written only through useSaveLineup (src/hooks/use-lineup.ts) with the diff from lineupChanges (src/lib/lineup.ts); rows without player_id stay untouched.
+- The result share image (src/lib/share-card.ts) is drawn on the device; scorer names are off by default and first names only.
+- `.stadium-board` is used together with `dark` and marks scoreboards only; match-ball orange is the single action colour.
