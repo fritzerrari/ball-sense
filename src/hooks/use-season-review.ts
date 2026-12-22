@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
+import { withSubMinutes, type SubEvent } from "@/lib/substitutions";
 import {
   buildSeasonReview,
   inSeason,
@@ -49,7 +50,7 @@ export function useSeasonReview(clubId: string | null, seasonKey: string | null)
     enabled: !!clubId && ids.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const [events, lineups, stats, playersRes] = await Promise.all([
+      const [events, lineups, stats, subs, playersRes] = await Promise.all([
         fetchAllRows<ReviewEvent>((from, to) =>
           supabase
             .from("match_events")
@@ -59,10 +60,10 @@ export function useSeasonReview(clubId: string | null, seasonKey: string | null)
             .order("id")
             .range(from, to),
         ),
-        fetchAllRows<ReviewLineup>((from, to) =>
+        fetchAllRows<ReviewLineup & { player_name: string | null }>((from, to) =>
           supabase
             .from("match_lineups")
-            .select("id, match_id, player_id, starting, subbed_in_min")
+            .select("id, match_id, player_id, player_name, starting, subbed_in_min")
             .in("match_id", ids)
             .order("id")
             .range(from, to),
@@ -76,10 +77,31 @@ export function useSeasonReview(clubId: string | null, seasonKey: string | null)
             .order("id")
             .range(from, to),
         ),
+        fetchAllRows<SubEvent & { match_id: string }>((from, to) =>
+          supabase
+            .from("match_events")
+            .select("id, match_id, event_type, team, minute, created_at, player_id, player_name, related_player_id, related_player_name")
+            .in("match_id", ids)
+            .eq("event_type", "substitution")
+            .eq("team", "home")
+            .order("id")
+            .range(from, to),
+        ),
         supabase.from("players").select("id, name, tracking_consent_status").eq("club_id", clubId!),
       ]);
       if (playersRes.error) throw playersRes.error;
-      return { events, lineups, stats, players: (playersRes.data ?? []) as ReviewPlayer[] };
+      const players = (playersRes.data ?? []) as ReviewPlayer[];
+      const nameOf = new Map(players.map((p) => [p.id, p.name]));
+      // Einwechslungen stehen als Ereignis; ohne sie fehlten Einwechselspieler bei den Einsätzen.
+      const withSubs = ids.flatMap((matchId) =>
+        withSubMinutes(
+          lineups
+            .filter((l) => l.match_id === matchId)
+            .map((l) => ({ ...l, player_name: l.player_name ?? nameOf.get(l.player_id ?? "") ?? null })),
+          subs.filter((s) => s.match_id === matchId),
+        ),
+      );
+      return { events, lineups: withSubs, stats, players };
     },
   });
 

@@ -41,7 +41,7 @@ const MATCHDAY: Step[] = [
   },
   {
     title: "Helfer dazuholen",
-    body: "Wer möchte, teilt den Helfer-Code per WhatsApp. Bis zu drei Helfer-Handys können mitmachen, ohne eigenes Konto. Jeder wählt eine Aufgabe: Ganzes Feld filmen, Mein Kind und Szenen oder Nur Ereignisse tippen. In der Übersicht siehst du, welches Handy wann zuletzt ein Bild geschickt hat.",
+    body: "Wer möchte, teilt den Helfer-Code per WhatsApp. Bis zu drei Helfer-Handys können mitmachen, ohne eigenes Konto. Jeder wählt eine Aufgabe: Ganzes Feld filmen, Mein Kind und Szenen oder Statistik führen. In der Übersicht siehst du, welches Handy wann zuletzt ein Bild geschickt hat.",
   },
   {
     title: "Während des Spiels",

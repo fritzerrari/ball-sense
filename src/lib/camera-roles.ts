@@ -39,13 +39,13 @@ export const ROLE_COPY: Record<CameraRole, RoleCopy> = {
   },
   events: {
     role: "events",
-    title: "Nur Ereignisse tippen",
-    short: "Ereignis-Helfer",
-    description: "Kein Filmen. Du tippst Tore, Chancen, Ecken und Fouls, der Rest läuft automatisch.",
+    title: "Statistik führen",
+    short: "Statistik-Platz",
+    description: "Kein Filmen. Du tippst Tore, Ecken, Fouls, Karten und Wechsel und bestätigst, was andere melden.",
     steps: [
       "Den Bildschirm anlassen. Die Spielminute kommt vom Trainer.",
-      "Direkt nach der Szene tippen, dann stimmt die Minute.",
-      "Falsch getippt? Den letzten Eintrag kannst du gleich wieder löschen.",
+      "Erst Mannschaft, dann Ereignis tippen. Ohne Netz wird es gemerkt und später gesendet.",
+      "Falsch getippt? In der Liste löschen. Meldungen anderer Handys mit dem Haken bestätigen.",
     ],
   },
 };

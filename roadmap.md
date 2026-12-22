@@ -79,3 +79,12 @@ Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht
 - [ ] Feinschliff Schritt 3: Aufnahme am Spielfeldrand
 - [ ] Feinschliff Schritt 4: öffentliche Startseite
 - [ ] Physischer 90-Minuten-Handytest und kompletter Spieltagsdurchlauf (nur mit echten Geräten möglich)
+
+# Ereignis-Erfassung und Statistik-Platz
+
+- [x] Ausgangskorb: Tippen gilt sofort, wartet im Funkloch, übersteht Neuladen, sendet genau einmal
+- [x] Gleiche Regeln für Trainer und Helfer; Doppelmeldungen mehrerer Handys zusammenführen, fehlende Spieler ergänzen
+- [x] Statistik-Platz: neun Tasten, Torschütze/Karte nachtragen, Wechsel raus/rein, Liste aller Geräte, Bestätigen
+- [x] Spracheingabe speichert Spieler und nutzt die Spieluhr des Trainers; Einwechselspieler zählen in der Saison
+- [ ] camera-ops und voice-event-parse deployen, danach Durchlauf mit zwei echten Handys
+- [ ] Pfiff-Erkennung bei einem echten Spiel testen (nur auf dem Handy, ohne Tonspeicherung)

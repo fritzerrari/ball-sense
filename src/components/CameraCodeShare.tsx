@@ -139,7 +139,7 @@ export default function CameraCodeShare({ onDone }: CameraCodeShareProps) {
       <ol className="divide-y divide-border border-y border-border">
         {[
           "Link aus der Nachricht öffnen, oder im Browser die Kamera-Seite aufrufen und den Code eingeben.",
-          "Aufgabe wählen: „Ganzes Feld filmen“, „Mein Kind und Szenen“ oder „Nur Ereignisse tippen“.",
+          "Aufgabe wählen: „Ganzes Feld filmen“, „Mein Kind und Szenen“ oder „Statistik führen“.",
           "Handy quer halten oder befestigen. Die App führt durch die ersten Sekunden.",
         ].map((text, i) => (
           <li key={i} className="flex gap-3 py-3 text-[15px]">

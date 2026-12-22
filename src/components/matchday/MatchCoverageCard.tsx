@@ -41,7 +41,7 @@ const TACTICS_TO_RELIABILITY: Record<CoverageView["summary"]["tactics"], Reliabi
 const ROLE_TEXT: Record<string, string> = {
   overview: "Hauptkamera",
   scenes: "Eltern-Kamera",
-  events: "Ereignis-Helfer",
+  events: "Statistik-Platz",
   unknown: "Helfer-Kamera",
 };
 
