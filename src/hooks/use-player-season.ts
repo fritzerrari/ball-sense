@@ -20,7 +20,7 @@ export function usePlayerSeason(player: { id: string; name: string } | null | un
     enabled: !!playerId,
     queryFn: async () => {
       const id = playerId as string;
-      const [lineupsRes, eventsRes, namedRes] = await Promise.all([
+      const [lineupsRes, eventsRes, namedRes, subbedInRes] = await Promise.all([
         supabase
           .from("match_lineups")
           .select(`match_id, starting, subbed_in_min, subbed_out_min, matches(${MATCH_COLUMNS})`)
@@ -37,14 +37,24 @@ export function usePlayerSeason(player: { id: string; name: string } | null | un
               .eq("team", "home")
               .ilike("player_name", escapeLike(playerName))
           : Promise.resolve({ data: [], error: null }),
+        playerName
+          ? supabase
+              .from("match_events")
+              .select(`id, match_id, event_type, minute, player_id, related_player_id, matches(${MATCH_COLUMNS})`)
+              .is("related_player_id", null)
+              .eq("team", "home")
+              .eq("event_type", "substitution")
+              .ilike("related_player_name", escapeLike(playerName))
+          : Promise.resolve({ data: [], error: null }),
       ]);
       if (lineupsRes.error) throw lineupsRes.error;
       if (eventsRes.error) throw eventsRes.error;
       // Namens-Treffer sind Ereignisse dieses Spielers, nur ohne Verknüpfung.
       const named = ((namedRes.data ?? []) as SeasonEvent[]).map((e) => ({ ...e, player_id: id }));
+      const subbedIn = ((subbedInRes.data ?? []) as SeasonEvent[]).map((e) => ({ ...e, related_player_id: id }));
       return {
         lineups: (lineupsRes.data ?? []) as unknown as SeasonLineup[],
-        events: [...((eventsRes.data ?? []) as unknown as SeasonEvent[]), ...named],
+        events: [...((eventsRes.data ?? []) as unknown as SeasonEvent[]), ...named, ...subbedIn],
       };
     },
   });

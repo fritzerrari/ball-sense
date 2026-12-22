@@ -11,6 +11,7 @@ import RecordingGuard, { canStopRecording, MIN_FRAMES_FOR_ANALYSIS, RECOMMENDED_
 import CameraSetupOverlay from "@/components/CameraSetupOverlay";
 import StopConfirmDialog from "@/components/StopConfirmDialog";
 import SideSwapDialog from "@/components/SideSwapDialog";
+import { getEventOutbox } from "@/lib/match-events";
 import MatchEventQuickBar from "@/components/MatchEventQuickBar";
 import HelperQuickEvents from "@/components/HelperQuickEvents";
 import { useModuleAccess } from "@/hooks/use-module-access";
@@ -301,6 +302,14 @@ export default function CameraTrackingPage() {
     if (!stored) return;
 
     setPhase("restoring");
+    const restore = () => {
+      setMatchId(stored.matchId);
+      setSessionToken(stored.sessionToken);
+      if (isCameraRole(stored.role)) setCameraRole(stored.role);
+      if (stored.deviceLabel) setDeviceLabel(stored.deviceLabel);
+      setPhase("setup");
+      toast.info("Session wiederhergestellt");
+    };
     const CAMERA_ACCESS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-access`;
     fetch(CAMERA_ACCESS_URL, {
       method: "POST",
@@ -314,21 +323,14 @@ export default function CameraTrackingPage() {
       .then(res => res.json())
       .then(data => {
         if (data.valid) {
-          setMatchId(stored.matchId);
-          setSessionToken(stored.sessionToken);
-          if (isCameraRole(stored.role)) setCameraRole(stored.role);
-          if (stored.deviceLabel) setDeviceLabel(stored.deviceLabel);
-          setPhase("setup");
-          toast.info("Session wiederhergestellt");
+          restore();
         } else {
           clearSession();
           setPhase("code");
         }
       })
-      .catch(() => {
-        clearSession();
-        setPhase("code");
-      });
+      // Funkloch ist keine Absage: Zugang behalten, der Server prüft ihn ohnehin bei jedem Aufruf.
+      .catch(restore);
   }, [matchIdParam]);
 
   // ── Persist timing to DB ──
@@ -357,6 +359,11 @@ export default function CameraTrackingPage() {
     } else {
       await supabase.from("matches").update(fields as any).eq("id", matchId);
     }
+  }, [matchId, isHelper, sessionToken]);
+
+  // Nicht gesendete Ereignisse (Funkloch, Neuladen) weitersenden, auch wenn die Eingabe zu ist.
+  useEffect(() => {
+    if (matchId && (!isHelper || sessionToken)) getEventOutbox(matchId, isHelper ? sessionToken : null).wake();
   }, [matchId, isHelper, sessionToken]);
 
   // ── Live timer ──
@@ -1309,7 +1316,7 @@ export default function CameraTrackingPage() {
     setDeviceLabel(label);
     updateStoredSession({ role, deviceLabel: label });
     if (role === "events") {
-      // Ereignis-Helfer filmen nicht: keine Kamera, nur Tippen.
+      // Der Statistik-Platz filmt nicht: keine Kamera, nur Tippen.
       setPhase("events_only");
       return;
     }
@@ -1543,7 +1550,7 @@ export default function CameraTrackingPage() {
         onConfirm={(swapped) => startSecondHalf(swapped)}
       />
 
-      <div className="relative flex-1 bg-black">
+      <div className={`relative flex-1 bg-black ${phase === "events_only" ? "min-h-36" : ""}`}>
         <video ref={videoRef} className={`absolute inset-0 w-full h-full object-cover ${previewDimmed ? "opacity-0" : ""}`} playsInline muted autoPlay />
 
         {/* Persistent role/device badge — visible in all live phases so trainer & helpers always know who is who */}
@@ -1831,11 +1838,11 @@ export default function CameraTrackingPage() {
           </div>
         )}
 
-        {/* Ereignis-Helfer: keine Kamera, nur Tippen mit Spieluhr vom Trainer */}
+        {/* Statistik-Platz: keine Kamera, nur Tippen mit Spieluhr vom Trainer */}
         {phase === "events_only" && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-            <Hand className="h-10 w-10 text-primary" aria-hidden />
-            <p className="font-display text-2xl font-semibold">Ereignis-Helfer</p>
+            {!matchState?.h1_started_at && <Hand className="h-10 w-10 text-primary" aria-hidden />}
+            <p className="font-display text-2xl font-semibold">Statistik-Platz</p>
             <p className="text-sm text-muted-foreground tabular-nums">
               {!matchState?.h1_started_at
                 ? "Wartet auf Anpfiff. Die Spieluhr startet mit der Aufnahme des Trainers."
@@ -1916,13 +1923,11 @@ export default function CameraTrackingPage() {
       </div>
 
       {/* Helper-only big quick-event card — always visible during recording / halftime */}
-      {/* Ereignis-Helfer: große Karte direkt sichtbar (kein Kamerabild) */}
+      {/* Statistik-Platz: große Karte direkt sichtbar (kein Kamerabild) */}
       {isHelper && matchId && !eventLeadOnly && phase === "events_only" && transferAuthorized && !!matchState?.h1_started_at && (
         <HelperQuickEvents
           matchId={matchId}
           sessionToken={sessionToken}
-          recordingStartTime={recordingStartTime}
-          halfNumber={halfNumber}
           homeTeamName={homeTeamName}
           awayTeamName={awayTeamName}
           isTraining={isTraining}
@@ -1936,13 +1941,11 @@ export default function CameraTrackingPage() {
           <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-0 pt-8">
             <SheetHeader className="sr-only">
               <SheetTitle>Ereignis tippen</SheetTitle>
-              <SheetDescription>Tor, Chance, Ecke oder Foul mit der aktuellen Spielminute speichern.</SheetDescription>
+              <SheetDescription>Ereignis mit der aktuellen Spielminute speichern.</SheetDescription>
             </SheetHeader>
             <HelperQuickEvents
               matchId={matchId}
               sessionToken={sessionToken}
-              recordingStartTime={recordingStartTime}
-              halfNumber={halfNumber}
               homeTeamName={homeTeamName}
               awayTeamName={awayTeamName}
               isTraining={isTraining}

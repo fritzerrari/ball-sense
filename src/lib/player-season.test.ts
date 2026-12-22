@@ -41,6 +41,22 @@ describe("buildPlayerSeason", () => {
     expect(season.matches[1].subbedInMin).toBe(61);
   });
 
+  it("macht aus einem Wechsel-Ereignis einen Einsatz mit Einwechselminute", () => {
+    const season = buildPlayerSeason({
+      playerId: "p1",
+      now: NOW,
+      lineups: [{ match_id: "m1", starting: false, matches: M1 }, { match_id: "m2", starting: true, matches: M2 }],
+      events: [
+        { id: "s2", match_id: "m1", event_type: "substitution", minute: 70, player_id: "p3", related_player_id: "p1", matches: M1 },
+        { id: "s1", match_id: "m1", event_type: "substitution", minute: 41, player_id: "p2", related_player_id: "p1", matches: M1 },
+        { id: "s3", match_id: "m2", event_type: "substitution", minute: 60, player_id: "p2", related_player_id: "p1", matches: M2 },
+      ],
+      stats: [],
+    });
+    expect(season.matches.map((x) => [x.matchId, x.role, x.subbedInMin])).toEqual([["m1", "sub", 41], ["m2", "start", null]]);
+    expect(season.assists).toBe(0);
+  });
+
   it("zählt eine Vorlage ohne Torschützen nicht als eigenes Tor", () => {
     const season = buildPlayerSeason({
       playerId: "p1",

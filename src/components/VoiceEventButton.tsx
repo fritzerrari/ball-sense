@@ -1,5 +1,6 @@
 // VoiceEventButton — drücken & sprechen, Audio an voice-event-parse, Vorschau zur Bestätigung.
 import { useCallback, useRef, useState } from "react";
+import type { NewEvent } from "@/hooks/use-event-board";
 import { Mic, Square, Loader2, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -7,10 +8,11 @@ import { toast } from "sonner";
 interface Props {
   matchId: string;
   sessionToken: string;
-  recordingStartTime: number;
-  halfNumber: number;
+  /** Spielminute nach der Spieluhr des Trainers. */
+  getMinute: () => { minute: number };
   homeTeamName: string;
   awayTeamName: string;
+  onConfirm: (event: NewEvent) => void;
 }
 
 interface ParsedEvent {
@@ -19,13 +21,14 @@ interface ParsedEvent {
   team: "home" | "away";
   minute: number;
   player_name?: string;
+  related_player_name?: string;
   shirt_number?: number;
   confidence: number;
   notes?: string;
 }
 
 export default function VoiceEventButton({
-  matchId, sessionToken, recordingStartTime, halfNumber, homeTeamName, awayTeamName,
+  matchId, sessionToken, getMinute, homeTeamName, awayTeamName, onConfirm,
 }: Props) {
   const [recording, setRecording] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -34,14 +37,23 @@ export default function VoiceEventButton({
   const chunksRef = useRef<Blob[]>([]);
   const stopTimerRef = useRef<number | null>(null);
 
+  /** Finger noch auf dem Knopf? Das Mikrofon öffnet verzögert und darf danach nicht hängen bleiben. */
+  const pressedRef = useRef(false);
+
   const stop = useCallback(() => {
+    pressedRef.current = false;
     if (stopTimerRef.current) { clearTimeout(stopTimerRef.current); stopTimerRef.current = null; }
     recRef.current?.state === "recording" && recRef.current.stop();
   }, []);
 
   const start = useCallback(async () => {
+    if (pressedRef.current || recRef.current?.state === "recording") return;
+    pressedRef.current = true;
+    // Minute beim Drücken, nicht erst nach Sprechen und Erkennen.
+    const { minute } = getMinute();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (!pressedRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
       const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
         : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm";
       const rec = new MediaRecorder(stream, { mimeType: mime });
@@ -58,8 +70,6 @@ export default function VoiceEventButton({
           let bin = ""; const bytes = new Uint8Array(buf);
           for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
           const b64 = btoa(bin);
-          const elapsedMin = Math.max(1, Math.round((Date.now() - recordingStartTime) / 60000));
-          const minute = halfNumber === 2 ? 45 + elapsedMin : elapsedMin;
           const { data, error } = await supabase.functions.invoke("voice-event-parse", {
             // session_token weist Helfer-Handys ohne Login für genau dieses Spiel aus.
             body: { audio_base64: b64, mime_type: mime, match_id: matchId, current_minute: minute, home_team: homeTeamName, away_team: awayTeamName, session_token: sessionToken || undefined },
@@ -78,41 +88,32 @@ export default function VoiceEventButton({
       // Auto-stop nach 8s
       stopTimerRef.current = window.setTimeout(() => stop(), 8000);
     } catch (e) {
+      pressedRef.current = false;
       toast.error("Mikrofon nicht verfügbar");
       console.error(e);
     }
-  }, [matchId, recordingStartTime, halfNumber, homeTeamName, awayTeamName, sessionToken, stop]);
+  }, [matchId, getMinute, homeTeamName, awayTeamName, sessionToken, stop]);
 
-  const confirm = useCallback(async () => {
+  const confirm = useCallback(() => {
     if (!proposal) return;
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/camera-ops`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-          body: JSON.stringify({
-            action: "log-event", session_token: sessionToken, match_id: matchId,
-            event_type: proposal.event_type, minute: proposal.minute, team: proposal.team,
-            player_name: proposal.player_name, notes: proposal.notes,
-          }),
-        },
-      );
-      if (!res.ok) throw new Error("Speichern fehlgeschlagen");
-      toast.success(`✓ ${proposal.event_type} (Min. ${proposal.minute})`);
-      if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
-      setProposal(null);
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Fehler");
-    }
-  }, [proposal, matchId, sessionToken]);
+    onConfirm({
+      eventType: proposal.event_type,
+      team: proposal.team,
+      minute: proposal.minute,
+      playerName: proposal.player_name || null,
+      relatedPlayerName: proposal.related_player_name || null,
+      shirtNumber: proposal.shirt_number ?? null,
+      notes: proposal.notes || null,
+    });
+    setProposal(null);
+  }, [proposal, onConfirm]);
 
   return (
     <div className="space-y-2">
       <button
-        onMouseDown={start} onMouseUp={stop} onTouchStart={start} onTouchEnd={stop}
+        onPointerDown={start} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onContextMenu={(e) => e.preventDefault()}
         disabled={parsing}
-        className={`w-full rounded-xl px-4 py-4 flex items-center justify-center gap-2 font-bold transition-all min-h-[64px] shadow-md select-none ${
+        className={`w-full rounded-xl px-4 py-4 flex items-center justify-center gap-2 font-bold transition-all min-h-[64px] shadow-md select-none touch-none ${
           recording ? "bg-destructive text-destructive-foreground animate-pulse"
           : parsing ? "bg-muted text-muted-foreground"
           : "bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98]"

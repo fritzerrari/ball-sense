@@ -10,7 +10,7 @@ const corsHeaders = {
 };
 
 const EVENT_TYPES = [
-  "goal", "own_goal", "shot_on_target", "shot_off_target", "corner",
+  "goal", "own_goal", "shot_on_target", "shot", "corner",
   "foul", "yellow_card", "red_card", "substitution", "offside", "save", "free_kick", "penalty",
 ];
 
@@ -104,6 +104,7 @@ Antworte NUR über das Tool extract_event. Wenn kein Event erkennbar ist, setze 
                 team: { type: "string", enum: ["home", "away"] },
                 minute: { type: "number", description: "Spielminute (1-120)" },
                 player_name: { type: "string", description: "Spielername falls erwähnt, sonst leer." },
+                related_player_name: { type: "string", description: "Zweiter Spieler: bei substitution der eingewechselte (player_name ist dann der ausgewechselte), bei goal der Vorlagengeber. Sonst leer." },
                 shirt_number: { type: "number", description: "Trikotnummer falls erwähnt." },
                 confidence: { type: "number", description: "0-1 Sicherheit der Erkennung." },
                 notes: { type: "string", description: "Zusatzkontext (z.B. 'Kopfball nach Ecke')." },

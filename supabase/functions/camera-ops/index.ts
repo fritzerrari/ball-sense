@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { durationFromValidTimestamps } from "../_shared/frame-timing.ts";
+import { findInRoster, parseEventInput, type RosterRow, saveMatchEvent } from "../_shared/match-event-rules.ts";
 import {
   analysisJobKindForPhase,
   loadLatestLivePartialPreview,
@@ -57,6 +58,23 @@ async function validateSession(supabaseAdmin: any, sessionToken: string, matchId
   }
 
   return session;
+}
+
+async function loadRoster(supabaseAdmin: any, matchId: string): Promise<(RosterRow & { starting: boolean })[]> {
+  const { data, error } = await supabaseAdmin
+    .from("match_lineups")
+    .select("id, team, player_id, player_name, shirt_number, starting, players(name, number)")
+    .eq("match_id", matchId);
+  if (error) throw error;
+  // deno-lint-ignore no-explicit-any
+  return (data ?? []).map((l: any) => {
+    const p = Array.isArray(l.players) ? l.players[0] : l.players;
+    return {
+      id: l.id, team: l.team, player_id: l.player_id, starting: !!l.starting,
+      player_name: l.player_name ?? p?.name ?? null,
+      shirt_number: l.shirt_number ?? p?.number ?? null,
+    };
+  });
 }
 
 function json(body: unknown, status = 200): Response {
@@ -338,7 +356,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const session = await validateSession(supabaseAdmin, session_token, match_id, action !== "heartbeat");
+    const session = await validateSession(supabaseAdmin, session_token, match_id, action !== "heartbeat" && action !== "event-board");
     if (!session) {
       return new Response(JSON.stringify({ error: "Invalid or expired session" }), {
         status: 401,
@@ -370,7 +388,7 @@ Deno.serve(async (req) => {
     // ── ACTION: heartbeat ──
     // Bilder und Ereignisse erst nach Freigabe durch den Trainer annehmen.
     // Vorher war die Freigabe nur ein Knopf in der Helfer-App.
-    const NEEDS_AUTHORIZATION = new Set(["upload-frames", "append-frames", "log-event", "delete-event"]);
+    const NEEDS_AUTHORIZATION = new Set(["upload-frames", "append-frames", "log-event", "delete-event", "event-board", "confirm-event"]);
     if (NEEDS_AUTHORIZATION.has(action) && !session.transfer_authorized) {
       return json({ error: "Der Trainer hat dieses Handy noch nicht freigegeben." }, 403);
     }
@@ -547,63 +565,77 @@ Deno.serve(async (req) => {
       );
     }
 
-    // ── ACTION: log-event (with 8s server-side dedup across all devices) ──
+    // ── ACTION: log-event (genau einmal; Regeln in _shared/match-event-rules.ts) ──
     if (action === "log-event") {
-      const { event_type, minute, team } = payload;
+      const parsed = parseEventInput(payload, Date.now(), () => crypto.randomUUID());
+      if ("error" in parsed) return json({ error: parsed.error }, 400);
+      const input = parsed.value;
 
-      if (!event_type || minute == null) {
-        return new Response(JSON.stringify({ error: "event_type and minute required" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+      // Spieler serverseitig aus der Aufstellung auflösen: Das Handy schickt nur Auswahl oder gesprochenen Namen.
+      const wantsPlayer = payload.lineup_id || payload.related_lineup_id || payload.shirt_number != null
+        || input.player_name || input.related_player_name;
+      if (wantsPlayer) {
+        const roster = await loadRoster(supabaseAdmin, match_id);
+        const player = findInRoster(roster, input.team, {
+          lineupId: payload.lineup_id, number: payload.shirt_number, name: input.player_name,
         });
+        const related = findInRoster(roster, input.team, {
+          lineupId: payload.related_lineup_id, name: input.related_player_name,
+        });
+        if (player) {
+          input.player_id = player.player_id;
+          input.player_name = player.player_name ?? input.player_name;
+        }
+        if (related) {
+          input.related_player_id = related.player_id;
+          input.related_player_name = related.player_name ?? input.related_player_name;
+        }
       }
 
-      const teamSafe = team ?? "home";
-      const DEDUP_WINDOW_SEC = 8;
-      const sinceIso = new Date(Date.now() - DEDUP_WINDOW_SEC * 1000).toISOString();
-
-      // Look for an existing event of same (match, type, team) within the dedup window.
-      const { data: existing } = await supabaseAdmin
-        .from("match_events")
-        .select("id")
-        .eq("match_id", match_id)
-        .eq("event_type", event_type)
-        .eq("team", teamSafe)
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (existing?.id) {
-        return new Response(
-          JSON.stringify({ success: true, id: existing.id, deduplicated: true }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
-      }
-
-      const { data: inserted, error: eventError } = await supabaseAdmin
-        .from("match_events")
-        .insert({
-          match_id,
-          event_type,
-          minute,
-          team: teamSafe,
-        })
-        .select("id")
-        .single();
-
-      if (eventError) {
+      try {
+        return json({ success: true, ...await saveMatchEvent(supabaseAdmin, match_id, input) });
+      } catch (eventError) {
         console.error("Event insert error:", eventError);
-        return new Response(JSON.stringify({ error: "Event logging failed" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return json({ error: "Ereignis konnte nicht gespeichert werden" }, 500);
       }
+    }
 
-      return new Response(
-        JSON.stringify({ success: true, id: inserted?.id, deduplicated: false }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+    // ── ACTION: event-board (Statistik-Platz: alle Ereignisse, auf Wunsch die eigene Aufstellung) ──
+    // Helfer haben kein Login; Realtime liefert ihnen wegen der Leserechte keine Ereignisse.
+    if (action === "event-board") {
+      const [eventsRes, roster] = await Promise.all([
+        supabaseAdmin
+          .from("match_events")
+          .select("id, event_type, team, minute, player_id, player_name, related_player_id, related_player_name, auto_detected, verified, created_at")
+          .eq("match_id", match_id)
+          .order("created_at", { ascending: false })
+          .limit(200),
+        payload.want_roster === true ? loadRoster(supabaseAdmin, match_id) : Promise.resolve(null),
+      ]);
+      if (eventsRes.error) {
+        console.error("Event board error:", eventsRes.error);
+        return json({ error: "Ereignisse konnten nicht geladen werden" }, 500);
+      }
+      return json({
+        success: true,
+        events: eventsRes.data ?? [],
+        ...(roster ? { roster: roster.filter((r) => r.team === "home") } : {}),
+      });
+    }
+
+    // ── ACTION: confirm-event (zweites Augenpaar bestätigt eine Meldung) ──
+    if (action === "confirm-event") {
+      if (!payload.event_id) return json({ error: "event_id required" }, 400);
+      const { error: confirmError } = await supabaseAdmin
+        .from("match_events")
+        .update({ verified: true })
+        .eq("id", payload.event_id)
+        .eq("match_id", match_id);
+      if (confirmError) {
+        console.error("Event confirm error:", confirmError);
+        return json({ error: "Bestätigen fehlgeschlagen" }, 500);
+      }
+      return json({ success: true });
     }
 
     // ── ACTION: delete-event (helper-driven undo via session token) ──

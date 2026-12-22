@@ -174,6 +174,12 @@ export function buildPlayerSeason({
     if (own && ASSIST.has(e.event_type)) row.assists += 1;
     if (own && YELLOW.has(e.event_type)) row.yellow += 1;
     if (own && RED.has(e.event_type)) row.red += 1;
+    // Eingewechselt laut Wechsel-Ereignis (erste Einwechslung zählt, Startelf bleibt Startelf).
+    if (e.event_type === "substitution" && e.related_player_id === playerId && row.role !== "start") {
+      const minute = num(e.minute);
+      row.role = "sub";
+      if (minute !== null) row.subbedInMin = row.subbedInMin === null ? minute : Math.min(row.subbedInMin, minute);
+    }
     // Vorlage am Tor-Ereignis hinterlegt (Torschütze ist dann jemand anderes).
     if (GOAL.has(e.event_type) && e.related_player_id === playerId && e.player_id !== playerId) row.assists += 1;
   }
