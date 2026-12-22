@@ -185,7 +185,10 @@ function AppFrame({ children }: { children: ReactNode }) {
         key={key}
         to={area.href}
         aria-current={active ? "page" : undefined}
-        className={cn("flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-foreground" : "text-muted-foreground")}
+        className={cn(
+          "relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs",
+          active ? "font-semibold text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-primary before:content-['']" : "font-medium text-muted-foreground",
+        )}
       >
         <area.icon className="h-6 w-6" aria-hidden="true" />
         <span>{label ?? area.label}</span>
@@ -199,7 +202,7 @@ function AppFrame({ children }: { children: ReactNode }) {
 
   return (
     // minmax(0,1fr) + min-w-0: breite Inhalte (Tabellen) scrollen in ihrem Bereich statt die Seite seitlich zu verschieben.
-    <div className="min-h-screen bg-background md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-screen bg-background md:grid md:grid-cols-[264px_minmax(0,1fr)]">
       {/* Desktop: Seitenleiste mit fünf Bereichen */}
       <aside className="hidden border-r border-sidebar-border bg-sidebar md:sticky md:top-0 md:flex md:h-screen md:flex-col">
         <div className="px-5 pb-4 pt-5">
@@ -213,6 +216,13 @@ function AppFrame({ children }: { children: ReactNode }) {
               <p className="text-xs text-muted-foreground">Paket {planLabel}</p>
             </div>
           </div>
+        </div>
+
+        <div className="px-3 pb-4">
+          <Link to="/matches/new" className="flex h-12 items-center justify-center gap-2.5 rounded-lg bg-primary font-display text-lg font-bold text-primary-foreground shadow-[0_10px_24px_-12px_hsl(var(--primary))] transition-colors hover:bg-primary/90">
+            <span className="h-3 w-3 rounded-full bg-primary-foreground" aria-hidden="true" />
+            Spiel aufnehmen
+          </Link>
         </div>
 
         <nav aria-label="Hauptbereiche" className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
@@ -243,7 +253,7 @@ function AppFrame({ children }: { children: ReactNode }) {
       {/* Inhalt */}
       <main className="min-h-[100dvh] min-w-0 pb-28 md:pb-0">
         {/* Im iPhone-App-Modus klebt der Header unter der Statusleiste; ::before füllt die Fläche darüber. */}
-        <header className="sticky top-[env(safe-area-inset-top)] z-30 border-b border-border bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background before:content-[''] md:border-b-0 md:bg-transparent">
+        <header className="sticky top-[env(safe-area-inset-top)] z-30 border-b border-border bg-background/85 backdrop-blur-xl before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background before:content-[''] md:border-b-0 md:bg-transparent">
           <div className="flex h-14 items-center gap-3 px-4 md:h-12 md:justify-end md:px-8">
             <Link to="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2.5 md:hidden">
               <ClubCrest name={clubName} logoUrl={clubLogoUrl} size="sm" />
@@ -278,7 +288,7 @@ function AppFrame({ children }: { children: ReactNode }) {
       </main>
 
       {/* Handy: Daumen-Navigation mit Aufnahme-Knopf in der Mitte */}
-      <nav aria-label="Hauptnavigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Hauptnavigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-5 items-end px-1">
           {bottomArea("start")}
           {bottomArea("spiele")}
@@ -287,8 +297,8 @@ function AppFrame({ children }: { children: ReactNode }) {
             aria-label="Spiel aufnehmen"
             className="flex min-h-14 flex-col items-center justify-end gap-1 pb-1.5 text-xs font-semibold text-foreground"
           >
-            <span className="-mt-6 flex h-16 w-16 items-center justify-center rounded-full border-4 border-background bg-primary">
-              <span className="h-5 w-5 rounded-full bg-red-card" aria-hidden="true" />
+            <span className="-mt-6 flex h-16 w-16 items-center justify-center rounded-full border-4 border-background bg-primary shadow-[0_10px_28px_-8px_hsl(var(--primary))]">
+              <span className="h-6 w-6 rounded-full border-[3px] border-primary-foreground bg-primary-foreground/30" aria-hidden="true" />
             </span>
             <span>Aufnehmen</span>
           </Link>

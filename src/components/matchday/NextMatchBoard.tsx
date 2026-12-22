@@ -59,7 +59,7 @@ export function NextMatchBoard({
   const opponent = fixture ? (fixture.is_home ? fixture.away_team_name : fixture.home_team_name)?.trim() : undefined;
 
   return (
-    <section aria-labelledby="next-match-heading" className="relative overflow-hidden rounded-md border border-border bg-card">
+    <section aria-labelledby="next-match-heading" className="dark stadium-board relative overflow-hidden rounded-2xl border border-border">
       <ClubStripe />
       <PitchLines />
       <div className="relative space-y-6 p-5 md:p-7">
@@ -68,7 +68,7 @@ export function NextMatchBoard({
           {loading ? (
             <div className="mt-2 h-10 w-40 animate-pulse rounded bg-muted" />
           ) : fixture && countdown ? (
-            <p className="mt-1 font-display text-[2.75rem] font-bold leading-none text-foreground md:text-6xl">{countdown}</p>
+            <p className="mt-1 font-display text-6xl font-bold leading-[0.95] text-foreground md:text-8xl">{countdown}</p>
           ) : (
             <p className="mt-1 font-display text-3xl font-bold leading-tight text-foreground">
               {hasTeam ? "Kein Termin im Spielplan" : "Spielplan noch nicht verbunden"}
@@ -115,7 +115,7 @@ export function NextMatchBoard({
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild size="lg" className="h-12 text-base font-semibold">
                 <Link to="/matches/new">
-                  <span className="mr-2 h-3 w-3 rounded-full bg-red-card" aria-hidden="true" />
+                  <span className="mr-2 h-3 w-3 rounded-full bg-primary-foreground" aria-hidden="true" />
                   Aufnahme vorbereiten
                 </Link>
               </Button>

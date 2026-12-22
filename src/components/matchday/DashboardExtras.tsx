@@ -18,33 +18,48 @@ interface FormRow {
   match_date?: string | null;
 }
 
-/** Saison auf einen Blick: Tabellenplatz, Punkte, Tordifferenz, Form. */
-export function SeasonStrip({ team, form }: { team: TeamLike | null | undefined; form: FormRow[] | undefined }) {
-  if (!team) return null;
+interface OwnResult {
+  status: string;
+  match_type?: string | null;
+  home_score?: number | null;
+  away_score?: number | null;
+}
+
+/** Ohne fussball.de-Tabelle: Siege und Tore aus den eigenen Spielen statt leerer Striche. */
+function ownTotals(matches: OwnResult[]) {
+  const played = matches.filter((m) => m.match_type !== "training" && m.status === "done" && typeof m.home_score === "number" && typeof m.away_score === "number");
+  if (played.length === 0) return null;
+  return {
+    wins: played.filter((m) => m.home_score! > m.away_score!).length,
+    played: played.length,
+    goals: `${played.reduce((n, m) => n + m.home_score!, 0)}:${played.reduce((n, m) => n + m.away_score!, 0)}`,
+  };
+}
+
+/** Saison auf einen Blick: Tabelle, Punkte, Tordifferenz und Form. */
+export function SeasonStrip({ team, form, matches = [] }: { team: TeamLike | null | undefined; form: FormRow[] | undefined; matches?: OwnResult[] }) {
+  const hasTable = !!team && (team.table_position != null || team.points != null);
+  const own = hasTable ? null : ownTotals(matches);
+  if (!hasTable && !own) return null;
   const results = (form ?? [])
     .map((r) => (r.is_home ? resultOf(r.home_score, r.away_score) : resultOf(r.away_score, r.home_score)))
     .filter((r): r is NonNullable<typeof r> => r !== null);
 
   return (
-    <section aria-labelledby="season-heading" className="rounded-md border border-border bg-card p-5 md:p-6">
+    <section aria-labelledby="season-heading" className="rounded-2xl border border-border bg-card p-5 md:p-6">
       <h2 id="season-heading" className="text-sm font-medium text-muted-foreground">
-        Saison {team.name ? `der ${team.name}` : ""}
+        {hasTable ? `Saison ${team?.name ? `der ${team.name}` : ""}` : "Eure ausgewerteten Spiele"}
       </h2>
       <dl className="mt-3 grid grid-cols-3 gap-4">
-        <div>
-          <dt className="text-sm text-muted-foreground">Tabelle</dt>
-          <dd className="font-display text-4xl font-bold leading-none tabular-nums">
-            {team.table_position ? `${team.table_position}.` : "–"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Punkte</dt>
-          <dd className="font-display text-4xl font-bold leading-none tabular-nums">{team.points ?? "–"}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Tordifferenz</dt>
-          <dd className="font-display text-4xl font-bold leading-none tabular-nums">{team.goal_difference ?? "–"}</dd>
-        </div>
+        {(own
+          ? [["Spiele", own.played], ["Siege", own.wins], ["Tore", own.goals]]
+          : [["Tabelle", team?.table_position ? `${team.table_position}.` : "–"], ["Punkte", team?.points ?? "–"], ["Tordifferenz", team?.goal_difference ?? "–"]]
+        ).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="font-display text-4xl font-bold leading-none tabular-nums">{value}</dd>
+          </div>
+        ))}
       </dl>
       {results.length > 0 && (
         <div className="mt-5 flex items-center gap-3">
@@ -66,7 +81,7 @@ export function SeasonStrip({ team, form }: { team: TeamLike | null | undefined;
 export function TrainingFocus({ recs }: { recs: TrainingRecRow[] | undefined }) {
   if (!recs || recs.length === 0) return null;
   return (
-    <section aria-labelledby="training-heading" className="rounded-md border border-border bg-card">
+    <section aria-labelledby="training-heading" className="overflow-hidden rounded-2xl border border-border bg-card">
       <h2 id="training-heading" className="px-5 pt-5 font-display text-xl font-semibold md:px-6">Fürs Training</h2>
       <ul className="mt-2 divide-y divide-border">
         {recs.map((rec) => (

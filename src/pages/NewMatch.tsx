@@ -11,8 +11,10 @@ import { Progress } from "@/components/ui/progress";
 import { captureFramesFromFile, type FrameCaptureResult } from "@/lib/frame-capture";
 import MatchRecordingChoice from "@/components/MatchRecordingChoice";
 import CameraCodeShare from "@/components/CameraCodeShare";
+import { LineupEditor } from "@/components/lineup/LineupEditor";
+import { localDateString } from "@/lib/dates";
 
-type Step = "info" | "choice" | "code" | "upload" | "processing";
+type Step = "info" | "squad" | "choice" | "code" | "upload" | "processing";
 
 export default function NewMatch() {
   const navigate = useNavigate();
@@ -22,7 +24,8 @@ export default function NewMatch() {
   const [step, setStep] = useState<Step>("info");
 
   // Step 1: Match info
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(localDateString());
+  const [kickoff, setKickoff] = useState("");
   const [fieldId, setFieldId] = useState("");
   const [awayName, setAwayName] = useState("");
   const [teamIdentity, setTeamIdentity] = useState<string>("");
@@ -66,7 +69,7 @@ export default function NewMatch() {
       .select("*")
       .eq("team_id", selectedTeamId)
       .eq("status", "scheduled")
-      .gte("match_date", new Date().toISOString().split("T")[0])
+      .gte("match_date", localDateString())
       .order("match_date", { ascending: true })
       .limit(1)
       .maybeSingle()
@@ -74,6 +77,8 @@ export default function NewMatch() {
         setNextFixture(data);
         if (data) {
           setDate(data.match_date);
+          const time = (data as { kickoff_time?: string | null }).kickoff_time;
+          if (time) setKickoff(time.slice(0, 5));
           const opp = data.is_home ? data.away_team_name : data.home_team_name;
           if (opp && !awayName) setAwayName(opp);
         }
@@ -125,6 +130,7 @@ export default function NewMatch() {
         .from("matches")
         .insert({
           date,
+          kickoff: kickoff || null,
           field_id: fieldId,
           away_club_name: awayName || null,
           home_club_id: clubId,
@@ -144,7 +150,7 @@ export default function NewMatch() {
       if (nextFixture?.id) {
         await supabase.from("team_fixtures").update({ used_for_match_id: newMatch.id }).eq("id", nextFixture.id);
       }
-      setStep("choice");
+      setStep("squad");
       toast.success("Spiel angelegt");
     } catch (err: any) {
       toast.error(err.message ?? "Fehler beim Erstellen");
@@ -238,8 +244,8 @@ export default function NewMatch() {
     }
   };
 
-  const flowSteps = ["Spieldaten", "Aufnahme", step === "upload" ? "Video" : "Los geht's"];
-  const currentIndex = step === "info" ? 0 : step === "choice" ? 1 : 2;
+  const flowSteps = ["Spiel", "Wer ist dabei?", "Aufnahme"];
+  const currentIndex = step === "info" ? 0 : step === "squad" ? 1 : 2;
   const canProceed = Boolean(date && fieldId);
   const ids = { team: useId(), opponent: useId(), date: useId(), field: useId() };
   const inputClass =
@@ -349,6 +355,12 @@ export default function NewMatch() {
                 <input id={ids.date} type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
               </div>
               <div>
+                <label htmlFor={`${ids.date}-time`} className="mb-1.5 block text-sm font-medium">
+                  Anstoß <span className="font-normal text-muted-foreground">(optional)</span>
+                </label>
+                <input id={`${ids.date}-time`} type="time" value={kickoff} onChange={(e) => setKickoff(e.target.value)} className={inputClass} />
+              </div>
+              <div className="col-span-2">
                 <label htmlFor={ids.field} className="mb-1.5 block text-sm font-medium">Platz</label>
                 <select id={ids.field} required value={fieldId} onChange={(e) => setFieldId(e.target.value)} className={inputClass}>
                   {!fields?.length && <option value="">Noch kein Platz</option>}
@@ -365,6 +377,15 @@ export default function NewMatch() {
               </p>
             )}
 
+            <details className="group rounded-lg border border-border bg-card">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium">
+                <span>Trikotfarben und Spielidee <span className="font-normal text-muted-foreground">(optional)</span></span>
+                <span aria-hidden="true" className="flex gap-1">
+                  <span className="h-4 w-4 rounded-full" style={{ backgroundColor: homeJerseyColor }} />
+                  <span className="h-4 w-4 rounded-full" style={{ backgroundColor: awayJerseyColor }} />
+                </span>
+              </summary>
+              <div className="space-y-5 border-t border-border p-4">
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium">Trikotfarben</legend>
               <p className="mb-2 text-sm text-muted-foreground">Damit die KI beide Teams auf den Fotos auseinanderhält.</p>
@@ -409,6 +430,9 @@ export default function NewMatch() {
               <p className="mt-2 text-sm text-muted-foreground">Das Entscheidungs-Cockpit im Bericht misst das Spiel dann an eurem Plan.</p>
             </fieldset>
 
+              </div>
+            </details>
+
             <p className="border-t border-border pt-4 text-sm text-muted-foreground">
               Einzelwerte aus den Fotos gibt es nur für Spieler mit Einwilligung im{" "}
               <Link to="/players" className="font-medium text-foreground underline underline-offset-4">Kader</Link>.
@@ -416,9 +440,16 @@ export default function NewMatch() {
 
             <Button type="submit" disabled={!canProceed || creating} className="h-12 w-full text-base">
               {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-              {creating ? "Wird angelegt …" : "Spiel anlegen"}
+              {creating ? "Wird angelegt …" : "Weiter"}
             </Button>
           </form>
+        )}
+
+        {step === "squad" && matchId && <LineupEditor matchId={matchId} onDone={() => setStep("choice")} doneLabel="Speichern und weiter" />}
+        {step === "squad" && (
+          <button type="button" onClick={() => setStep("choice")} className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-muted-foreground hover:text-foreground">
+            Ohne Aufstellung weiter
+          </button>
         )}
 
         {step === "choice" && <MatchRecordingChoice onSelect={handleRecordingChoice} />}

@@ -2,7 +2,7 @@ import AppLayout from "@/components/AppLayout";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useState, useEffect, useMemo, useRef, lazy, Suspense, type ReactNode } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { ArrowLeft, Brain, AlertTriangle, Loader2, RefreshCw, Download } from "lucide-react";
+import { ArrowLeft, Brain, AlertTriangle, Loader2, RefreshCw, Download, MoreHorizontal, Share2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,10 @@ import PostMatchEventEditor from "@/components/PostMatchEventEditor";
 import AISuggestionsPanel from "@/components/AISuggestionsPanel";
 import VideoBackfillUpload from "@/components/VideoBackfillUpload";
 import PendingFramesRecoveryBanner from "@/components/PendingFramesRecoveryBanner";
-import PreFlightCheckCard from "@/components/PreFlightCheckCard";
+import { MatchdayGuide } from "@/components/matchday/MatchdayGuide";
+import { LineupSheet } from "@/components/lineup/LineupSheet";
+import { ShareResultSheet } from "@/components/ShareResultSheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMatch, useMatchEvents } from "@/hooks/use-matches";
 import { useAuth } from "@/components/AuthProvider";
 import { SkeletonCard } from "@/components/SkeletonCard";
@@ -197,6 +200,7 @@ export default function MatchReport() {
     return compareToAverage(numbers, previous);
   }, [numbers, clubHistory, match]);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<"share" | "lineup" | "more" | null>(null);
   const { hasAccess: hasHighlights } = useModuleAccess("video_highlights");
   const { data: opponentProfile } = useOpponentHistory(match?.away_club_name);
   const { exportPdf, exporting } = usePdfExport();
@@ -322,7 +326,15 @@ export default function MatchReport() {
   const handleReprocess = async () => {
     if (!id) return;
     setReprocessing(true);
+    const previousStatus = match?.status;
     try {
+      // Nach der Auswertung werden die Spielfotos gelöscht. Ohne Fotos gar nicht erst umschalten,
+      // sonst hängt ein fertiges Spiel auf „Auswertung läuft“.
+      const { data: files, error: listError } = await supabase.storage.from("match-frames").list("", { search: id, limit: 1 });
+      if (!listError && files && files.length === 0) {
+        toast.info("Zu diesem Spiel liegen keine Fotos vor. Nach einer Auswertung werden sie gelöscht; unter „Mehr“ kannst du ein Video nachladen.", { duration: 8000 });
+        return;
+      }
       const { data: newJob, error } = await supabase.from("analysis_jobs").insert({
         match_id: id, status: "queued", progress: 0,
       }).select().single();
@@ -344,6 +356,7 @@ export default function MatchReport() {
             await supabase.from("analysis_jobs")
               .update({ status: "failed", error_message: fnError.message })
               .eq("id", newJob.id);
+            if (previousStatus) await supabase.from("matches").update({ status: previousStatus }).eq("id", id);
           }
           console.warn("[MatchReport] analyze-match:", fnError);
         });
@@ -388,19 +401,62 @@ export default function MatchReport() {
 
   const isProcessing = !!job?.status && !TERMINAL_JOB_STATUSES.includes(job.status as typeof TERMINAL_JOB_STATUSES[number]);
   const hasReport = sections.length > 0;
+  const showGuide = !hasReport && !isProcessing && match.status === "setup";
+
+  const cameraTools = (
+    <>
+        {/* Camera Remote */}
+        {id && <Safe label="Kamera-Fernsteuerung"><Suspense fallback={null}><CameraRemotePanel matchId={id} /></Suspense></Safe>}
+
+        {/* Camera Coverage Timeline (only renders when 2+ cameras contributed) */}
+        {id && !coverageResult && <Safe label="Kamera-Zeitleiste"><Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense></Safe>}
+
+        {/* Camera Coverage Map: visual pitch with detection heatmap, blind zones & camera FOV rectangles */}
+        {id && (
+          <Safe label="Kamera-Abdeckung">
+            <Suspense fallback={null}>
+              <CameraCoverageMap
+                matchId={id}
+                framePositions={(framePositions?.data as any)?.frames ?? null}
+              />
+            </Suspense>
+          </Safe>
+        )}
+
+    </>
+  );
 
   return (
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-5">
         <PendingFramesRecoveryBanner />
-        {/* Kopf: Titel und Werkzeuge (mobil seitlich wischbar statt umbrechend) */}
-        <div className="flex items-center gap-2">
-          <Link to="/matches" aria-label="Zurück zu den Spielen" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-muted">
+        {/* Kopf: Gegner als Titel, darunter nur die häufigsten Handgriffe */}
+        <div className="flex items-start gap-2">
+          <Link to="/matches" aria-label="Zurück zu den Spielen" className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted">
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <h1 className="font-display text-3xl font-bold leading-none">Spielbericht</h1>
+          <div className="min-w-0 pt-1">
+            <h1 className="font-display text-3xl font-bold leading-none">
+              {match.match_type === "training" ? "Training" : match.away_club_name ? `Gegen ${match.away_club_name}` : "Spiel"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {new Date(`${match.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}
+              {match.kickoff ? `, ${String(match.kickoff).slice(0, 5)} Uhr` : ""}
+            </p>
+          </div>
         </div>
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        <div className="flex flex-wrap items-center gap-2">
+          {typeof match.home_score === "number" && typeof match.away_score === "number" && (
+            <Button size="sm" className="gap-2" onClick={() => setPanel("share")}>
+              <Share2 className="h-4 w-4" aria-hidden="true" /> Teilen
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" className="gap-2" onClick={() => setPanel("lineup")}>
+            <UsersRound className="h-4 w-4" aria-hidden="true" /> Aufstellung
+          </Button>
+          <Button variant="secondary" size="sm" className="gap-2" onClick={() => setPanel("more")}>
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> Mehr
+          </Button>
           {(() => {
             const cov = (match as any)?.fields?.calibration?.coverage as string | undefined;
             if (!cov || cov === "full") return null;
@@ -408,10 +464,31 @@ export default function MatchReport() {
             return (
               <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning gap-1">
                 <AlertTriangle className="h-3 w-3" />
-                Halbfeld-Analyse · {label}
+                Nur {label} im Bild
               </Badge>
             );
           })()}
+        </div>
+
+        <LineupSheet matchId={match.id} open={panel === "lineup"} onOpenChange={(o) => setPanel(o ? "lineup" : null)} />
+        {typeof match.home_score === "number" && typeof match.away_score === "number" && (
+          <ShareResultSheet
+            open={panel === "share"}
+            onOpenChange={(o) => setPanel(o ? "share" : null)}
+            opponent={match.away_club_name || "Gegner"}
+            homeScore={match.home_score}
+            awayScore={match.away_score}
+            date={match.date}
+            events={matchEvents ?? []}
+          />
+        )}
+        <Sheet open={panel === "more"} onOpenChange={(o) => setPanel(o ? "more" : null)}>
+          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
+            <SheetHeader className="mb-4 text-left">
+              <SheetTitle className="font-display text-3xl">Mehr zum Spiel</SheetTitle>
+              <SheetDescription>Ereignisse nachtragen, Video nachladen, Bericht speichern.</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-col items-stretch gap-2">
           {id && <PostMatchEventEditor matchId={id} onEventsChanged={loadReportData} />}
           {id && <VideoBackfillUpload matchId={id} onComplete={loadReportData} />}
           {hasReport && id && (
@@ -419,7 +496,7 @@ export default function MatchReport() {
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-1.5" disabled={exporting}>
                   {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                  PDF
+                  Bericht als PDF
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-56 p-2" align="end">
@@ -444,27 +521,13 @@ export default function MatchReport() {
           )}
           <Button variant="outline" size="sm" onClick={handleReprocess} disabled={reprocessing || !!isProcessing} className="gap-1.5">
             <RefreshCw className={`h-3.5 w-3.5 ${reprocessing ? "animate-spin" : ""}`} />
-            Neu analysieren
+            Fotos neu auswerten
           </Button>
-        </div>
+            </div>
+          </SheetContent>
+        </Sheet>
 
-        {/* Camera Remote */}
-        {id && <Safe label="Kamera-Fernsteuerung"><Suspense fallback={null}><CameraRemotePanel matchId={id} /></Suspense></Safe>}
-
-        {/* Camera Coverage Timeline (only renders when 2+ cameras contributed) */}
-        {id && !coverageResult && <Safe label="Kamera-Zeitleiste"><Suspense fallback={null}><CameraCoverageTimeline matchId={id} /></Suspense></Safe>}
-
-        {/* Camera Coverage Map: visual pitch with detection heatmap, blind zones & camera FOV rectangles */}
-        {id && (
-          <Safe label="Kamera-Abdeckung">
-            <Suspense fallback={null}>
-              <CameraCoverageMap
-                matchId={id}
-                framePositions={(framePositions?.data as any)?.frames ?? null}
-              />
-            </Suspense>
-          </Safe>
-        )}
+        {!hasReport && cameraTools}
 
         {/* AI Suggestions: Scenes & Goal candidates from Phase 3 */}
         {id && <Safe label="KI-Vorschläge"><AISuggestionsPanel matchId={id} onEventsChanged={loadReportData} /></Safe>}
@@ -486,27 +549,19 @@ export default function MatchReport() {
           </Card>
         )}
 
-        {/* Pre-Match Readiness Check (only when match is in setup phase) */}
-        {!hasReport && !isProcessing && match?.status === "setup" && id && (
-          <PreFlightCheckCard
-            matchId={id}
-            homeClubId={match.home_club_id ?? null}
-            fieldId={match.field_id ?? null}
-            awayClubName={match.away_club_name ?? null}
-          />
-        )}
+        {showGuide && <MatchdayGuide matchId={match.id} onAnalyze={handleReprocess} analyzing={reprocessing} />}
 
         {/* No report yet */}
-        {!hasReport && !isProcessing && (
+        {!hasReport && !isProcessing && !showGuide && (
           <Card>
             <CardContent className="py-12 text-center space-y-4">
               <Brain className="h-12 w-12 text-muted-foreground/30 mx-auto" />
               <div>
-                <h2 className="font-semibold font-display text-lg">Noch kein Report</h2>
-                <p className="text-sm text-muted-foreground mt-1">Lade ein Video hoch oder starte eine neue Analyse.</p>
+                <h2 className="font-semibold font-display text-lg">Noch kein Bericht</h2>
+                <p className="text-sm text-muted-foreground mt-1">Lade unter „Mehr“ ein Video nach oder starte die Auswertung.</p>
               </div>
               <Button onClick={handleReprocess} disabled={reprocessing} className="gap-2">
-                <Brain className="h-4 w-4" /> Analyse starten
+                <Brain className="h-4 w-4" /> Auswertung starten
               </Button>
             </CardContent>
           </Card>
@@ -553,6 +608,8 @@ export default function MatchReport() {
                 onOpenTab={openTab}
               />
             </Safe>
+
+            {cameraTools}
 
             {numbers && (
               <Safe label="Spiel in Zahlen">

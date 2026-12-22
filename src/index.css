@@ -10,49 +10,49 @@
      Gelb/Rot wie die Karten: Gelb = bald angehen, Rot = sofort angehen.
      Vereinsfarben (--club, --club-2) erscheinen nur als Streifen, nie als Fließtext. */
   :root {
-    --background: 90 21% 95%;
-    --foreground: 156 50% 11%;
+    --background: 96 18% 95%;
+    --foreground: 162 45% 9%;
 
     --card: 0 0% 100%;
-    --card-foreground: 156 50% 11%;
+    --card-foreground: 162 45% 9%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 156 50% 11%;
 
-    --primary: 156 50% 11%;
-    --primary-foreground: 80 24% 93%;
+    --primary: 19 88% 40%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 105 16% 90%;
+    --secondary: 110 14% 90%;
     --secondary-foreground: 156 50% 11%;
 
-    --muted: 105 16% 90%;
+    --muted: 110 14% 90%;
     --muted-foreground: 149 14% 36%;
 
-    --accent: 105 16% 90%;
+    --accent: 110 14% 90%;
     --accent-foreground: 156 50% 11%;
 
-    --destructive: 357 65% 43%;
+    --destructive: 352 72% 44%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 114 13% 84%;
+    --border: 130 12% 85%;
     --input: 143 10% 53%;
-    --ring: 156 50% 11%;
+    --ring: 19 88% 40%;
 
-    --radius: 0.375rem;
+    --radius: 0.875rem;
 
     --chalk: 80 24% 93%;
     --ink: 156 50% 11%;
-    --raised: 90 25% 97%;
+    --raised: 96 20% 97%;
     --yellow-card: 44 90% 61%;
-    --red-card: 357 65% 43%;
+    --red-card: 352 72% 44%;
     --win: 150 61% 30%;
     --club: 156 50% 11%;
     --club-2: 156 50% 11%;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 156 50% 11%;
-    --sidebar-primary: 156 50% 11%;
-    --sidebar-primary-foreground: 80 24% 93%;
+    --sidebar-primary: 19 88% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 105 16% 90%;
     --sidebar-accent-foreground: 156 50% 11%;
     --sidebar-border: 114 13% 84%;
@@ -77,51 +77,51 @@
   }
 
   .dark {
-    --background: 156 50% 11%;
-    --foreground: 80 24% 93%;
+    --background: 162 46% 6%;
+    --foreground: 80 24% 95%;
 
-    --card: 159 48% 14%;
-    --card-foreground: 80 24% 93%;
+    --card: 159 38% 10%;
+    --card-foreground: 80 24% 95%;
 
-    --popover: 158 46% 18%;
-    --popover-foreground: 80 24% 93%;
+    --popover: 158 34% 13%;
+    --popover-foreground: 80 24% 95%;
 
-    --primary: 80 24% 93%;
-    --primary-foreground: 156 50% 11%;
+    --primary: 25 100% 62%;
+    --primary-foreground: 162 60% 6%;
 
-    --secondary: 158 46% 18%;
+    --secondary: 157 28% 16%;
     --secondary-foreground: 80 24% 93%;
 
-    --muted: 158 46% 18%;
-    --muted-foreground: 146 16% 69%;
+    --muted: 157 28% 16%;
+    --muted-foreground: 148 13% 68%;
 
-    --accent: 158 46% 18%;
+    --accent: 157 28% 16%;
     --accent-foreground: 80 24% 93%;
 
     /* Hell genug für Text auf Dunkelgrün; Knöpfe bekommen dunkle Schrift. */
-    --destructive: 0 100% 71%;
-    --destructive-foreground: 156 50% 11%;
+    --destructive: 352 100% 72%;
+    --destructive-foreground: 162 46% 6%;
 
-    --border: 157 28% 24%;
-    --input: 153 15% 49%;
-    --ring: 80 24% 93%;
+    --border: 156 22% 18%;
+    --input: 153 14% 44%;
+    --ring: 25 100% 62%;
 
     --chalk: 80 24% 93%;
     --ink: 156 50% 11%;
-    --raised: 158 46% 18%;
+    --raised: 157 30% 14%;
     --yellow-card: 44 90% 61%;
-    --red-card: 0 100% 71%;
+    --red-card: 352 100% 70%;
     --win: 148 52% 58%;
     --club: 80 24% 93%;
     --club-2: 80 24% 93%;
 
-    --sidebar-background: 156 50% 11%;
+    --sidebar-background: 162 46% 5%;
     --sidebar-foreground: 80 24% 93%;
-    --sidebar-primary: 80 24% 93%;
-    --sidebar-primary-foreground: 156 50% 11%;
-    --sidebar-accent: 159 48% 14%;
+    --sidebar-primary: 25 100% 62%;
+    --sidebar-primary-foreground: 162 60% 6%;
+    --sidebar-accent: 158 34% 12%;
     --sidebar-accent-foreground: 80 24% 93%;
-    --sidebar-border: 157 28% 24%;
+    --sidebar-border: 156 22% 15%;
     --sidebar-ring: 80 24% 93%;
 
     --pitch: 155 43% 21%;
@@ -149,6 +149,8 @@
 
   body {
     @apply bg-background text-foreground;
+    background-image: radial-gradient(90rem 28rem at 60% -12rem, hsl(150 60% 60% / 0.07), transparent 70%);
+    background-repeat: no-repeat;
     font-family: var(--font-body);
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
@@ -163,6 +165,7 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   /* Hinweis: Der frühere Block "@supports (display-mode: standalone)" war ungültig
@@ -171,6 +174,22 @@
 }
 
 @layer components {
+  /* Anzeigetafel: Flutlicht von oben, gemähte Rasenstreifen. Immer dunkel (Klasse "dark" dazu). */
+  .stadium-board {
+    color: hsl(var(--foreground));
+    background:
+      radial-gradient(120% 80% at 50% -20%, hsl(150 70% 82% / 0.2), transparent 62%),
+      repeating-linear-gradient(90deg, hsl(0 0% 100% / 0.028) 0 3.5rem, transparent 3.5rem 7rem),
+      linear-gradient(180deg, hsl(159 44% 13%), hsl(162 48% 7%));
+    box-shadow: 0 1px 0 hsl(0 0% 100% / 0.07) inset, 0 24px 48px -28px hsl(162 80% 3% / 0.8);
+  }
+
+  /* Die Vereinsfarben vom Seitenwurzel-Element behalten ("dark" setzt sie sonst zurück). */
+  .stadium-board.dark {
+    --club: inherit;
+    --club-2: inherit;
+  }
+
   .recording-dark-screen {
     background: hsl(var(--recording-dark));
     color: hsl(var(--recording-dark-foreground));
