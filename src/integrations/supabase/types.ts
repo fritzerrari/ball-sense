@@ -722,6 +722,25 @@ export type Database = {
           },
         ]
       }
+      camera_code_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          ip_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          ip_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ip_hash?: string
+        }
+        Relationships: []
+      }
       changelog: {
         Row: {
           change_type: string
@@ -2844,6 +2863,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      create_parent_subscription: {
+        Args: { _email: string; _name?: string; _player_id: string }
+        Returns: Json
       }
       create_user_club: { Args: { _name: string }; Returns: string }
       current_portal_player_id: {

@@ -27,3 +27,4 @@
 - The home lineup is written only through useSaveLineup (src/hooks/use-lineup.ts) with the diff from lineupChanges (src/lib/lineup.ts); rows without player_id stay untouched.
 - The result share image (src/lib/share-card.ts) is drawn on the device; scorer names are off by default and first names only.
 - `.stadium-board` is used together with `dark` and marks scoreboards only; match-ball orange is the single action colour.
+- Camera code lookups are rate limited per caller address by the pure rule in camera-access/attempts.ts (failed attempts stored hashed in camera_code_attempts, service-role only); parent subscriptions are created only through the create_parent_subscription RPC, which derives the club server-side.

@@ -27,25 +27,25 @@ export default function ParentSubscribeDialog({ open, onOpenChange, playerId, cl
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.from("parent_subscriptions").insert({
-        player_id: playerId,
-        club_id: clubId,
-        parent_email: email.toLowerCase().trim(),
-        parent_name: name.trim() || null,
-      }).select("manage_token").maybeSingle();
-      if (error) {
-        if (error.code === "23505") {
-          toast.info("Diese E-Mail ist bereits angemeldet");
-        } else {
-          throw error;
-        }
-      } else {
-        const link = `${window.location.origin}/parent/manage?token=${data?.manage_token}`;
+      // Der Server bestimmt den Verein und prüft, dass der Spieler dazugehört.
+      const { data, error } = await supabase.rpc("create_parent_subscription", {
+        _player_id: playerId,
+        _email: email.trim(),
+        _name: name.trim() || null,
+      });
+      if (error) throw error;
+      const result = data as { status?: string; manage_token?: string } | null;
+      if (result?.status === "exists") {
+        toast.info("Diese E-Mail ist bereits angemeldet");
+      } else if (result?.manage_token) {
+        const link = `${window.location.origin}/parent/manage?token=${result.manage_token}`;
         try { await navigator.clipboard.writeText(link); } catch (_) {}
         toast.success("Eltern-Benachrichtigung aktiviert", {
           description: "Magic-Link zur Verwaltung wurde in die Zwischenablage kopiert.",
           duration: 8000,
         });
+      } else {
+        throw new Error("Anmeldung wurde nicht bestätigt");
       }
       setEmail("");
       setName("");

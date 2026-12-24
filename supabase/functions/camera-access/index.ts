@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeDeviceId, pickHelperSlot } from "./slots.ts";
+import { ATTEMPT_WINDOW_MS, MAX_FAILED_ATTEMPTS, attemptDecision, blockedMessage, clientAddress } from "./attempts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,6 +43,33 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Versuchsbegrenzung: gesperrte Anschlüsse dürfen gar nicht erst raten.
+      const ipHash = await sha256Hex(`camera-code:${clientAddress(req.headers)}`);
+      const { data: failures, error: failuresError } = await supabase
+        .from("camera_code_attempts")
+        .select("created_at")
+        .eq("ip_hash", ipHash)
+        .gt("created_at", new Date(Date.now() - ATTEMPT_WINDOW_MS).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(MAX_FAILED_ATTEMPTS);
+      if (failuresError) {
+        console.error("Attempt lookup error:", failuresError);
+        return new Response(
+          JSON.stringify({ error: "Code kann gerade nicht geprüft werden. Bitte gleich noch einmal versuchen." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const limit = attemptDecision((failures ?? []).map((f) => f.created_at), Date.now());
+      if (limit.blocked) {
+        return new Response(
+          JSON.stringify({ error: blockedMessage(limit.retryAfterSec) }),
+          {
+            status: 429,
+            headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": String(limit.retryAfterSec) },
+          }
+        );
+      }
+
       const codeHash = await sha256Hex(code);
 
       // Find active code
@@ -52,7 +80,22 @@ Deno.serve(async (req) => {
         .eq("active", true)
         .maybeSingle();
 
-      if (codeError || !accessCode) {
+      if (codeError) {
+        console.error("Code lookup error:", codeError);
+        return new Response(
+          JSON.stringify({ error: "Code kann gerade nicht geprüft werden. Bitte gleich noch einmal versuchen." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!accessCode) {
+        const { error: attemptError } = await supabase.from("camera_code_attempts").insert({ ip_hash: ipHash });
+        if (attemptError) console.error("Attempt insert error:", attemptError);
+        // Alte Einträge räumt der nächste Fehlversuch mit auf; es braucht keinen eigenen Zeitplan.
+        await supabase
+          .from("camera_code_attempts")
+          .delete()
+          .lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
         return new Response(
           JSON.stringify({ error: "Code ungültig oder abgelaufen. Frag deinen Trainer nach einem neuen Code." }),
           { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }

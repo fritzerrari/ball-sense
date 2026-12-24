@@ -86,7 +86,8 @@ Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht
 - [x] Gleiche Regeln für Trainer und Helfer; Doppelmeldungen mehrerer Handys zusammenführen, fehlende Spieler ergänzen
 - [x] Statistik-Platz: neun Tasten, Torschütze/Karte nachtragen, Wechsel raus/rein, Liste aller Geräte, Bestätigen
 - [x] Spracheingabe speichert Spieler und nutzt die Spieluhr des Trainers; Einwechselspieler zählen in der Saison
-- [ ] camera-ops und voice-event-parse deployen, danach Durchlauf mit zwei echten Handys
+- [x] camera-ops und voice-event-parse deployt (Stand 53ec200)
+- [ ] Durchlauf mit zwei echten Handys
 - [ ] Pfiff-Erkennung bei einem echten Spiel testen (nur auf dem Handy, ohne Tonspeicherung)
 
 # Überarbeitung Design und Bedienung (Dezember 2026)
@@ -95,6 +96,7 @@ Physische Temperatur-/90-Minuten-Abnahme steht aus. Der Dunkelmodus regelt nicht
 - [x] Spieltag in 3 Schritten, Ergebnisbild zum Teilen, Stadiontafel-Design, Spielbericht aufgeräumt
 - [x] „Neu auswerten“ ohne Fotos bricht mit Hinweis ab, der Spielstatus bleibt erhalten
 - [x] Geprüft mit Testdaten im Browser (Handy und Desktop), nicht mit echtem Konto oder echten Geräten
-- [ ] Speicherrechte härten: `supabase/pending/storage_rechte_haerten.sql` (Freigabe offen)
-- [ ] Versuchsbegrenzung für den Kamera-Code, Elternabo-Anmeldung ohne Prüfung absichern
+- [x] Speicherrechte gehärtet (war bereits aktiv, am 24.12. erneut abgefragt; veraltete SQL-Datei entfernt)
+- [x] Kamera-Code: nach 5 falschen Codes 15 Minuten Sperre je Anschluss (live geprüft: 5 × 404, dann 429; vorgetäuschte Adressen wirkungslos)
+- [x] Elternabo-Anmeldung über geprüfte Server-Funktion: nur Spieler des eigenen Vereins, E-Mail geprüft (in zurückgerollter Datenbank-Probe und ohne Login geprüft, nicht per Klick im Formular)
 - [ ] Highlight-Clips prüfen (vermutlich nach etwa 30 s Aufnahme nicht abspielbar)

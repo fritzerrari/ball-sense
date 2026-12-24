@@ -22,6 +22,13 @@
       "when": 1797864901780,
       "tag": "0002_secure_parent_notify_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798122182366,
+      "tag": "0003_camera_code_attempt_limit_and_parent_subscription_check",
+      "breakpoints": true
     }
   ]
 }
